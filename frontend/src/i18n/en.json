@@ -1,0 +1,142 @@
+{
+  "app": {
+    "name": "APNA MART",
+    "tagline": "Apni Dukaan, Ab Aapke Paas."
+  },
+  "common": {
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "continue": "Continue",
+    "back": "Go back",
+    "close": "Close",
+    "save": "Save",
+    "loading": "Loading…",
+    "seeAll": "Show all",
+    "search": "Search…",
+    "filter": "Filters",
+    "clear": "Clear",
+    "done": "Done",
+    "yes": "Yes",
+    "no": "No",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "comingSoon": "This screen is being built in phase {{phase}}.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "You're offline. Check your internet connection.",
+    "timeout": "The server took too long to respond. Please try again.",
+    "server": "Our server ran into a problem. Please try again shortly.",
+    "unauthorized": "Your session has expired. Please log in again.",
+    "forbidden": "You don't have access to this.",
+    "notFound": "We couldn't find what you were looking for.",
+    "notConfigured": "The app is not connected to a server yet.",
+    "errorBoundaryTitle": "Something broke on this screen",
+    "errorBoundaryBody": "Please try again. If it keeps happening, contact support."
+  },
+  "offline": {
+    "banner": "No internet connection"
+  },
+  "location": {
+    "radiusNotice": "Showing stores within {{radius}} of your location"
+  },
+  "tabs": {
+    "home": "Home",
+    "stores": "Stores",
+    "orders": "Orders",
+    "favourites": "Favourites",
+    "profile": "Profile",
+    "dashboard": "Dashboard",
+    "products": "Products",
+    "inventory": "Inventory",
+    "more": "More",
+    "assigned": "Assigned",
+    "history": "History"
+  },
+  "admin": {
+    "dashboard": "Dashboard",
+    "customers": "Customers",
+    "stores": "Stores",
+    "orders": "Orders",
+    "delivery": "Delivery",
+    "products": "Products & Categories",
+    "commissions": "Commissions",
+    "reports": "Reports",
+    "settings": "Settings"
+  },
+  "store": {
+    "open": "Open",
+    "closed": "Closed",
+    "delivery": "Home Delivery",
+    "pickup": "Store Pickup",
+    "deliveryAvailable": "Delivery",
+    "pickupAvailable": "Pickup",
+    "viewStore": "View store"
+  },
+  "product": {
+    "addToCart": "Add to Cart",
+    "add": "Add",
+    "inStock": "In stock",
+    "lowStock": "Only {{count}} left",
+    "outOfStock": "Out of stock",
+    "new": "New",
+    "increase": "Increase quantity",
+    "decrease": "Decrease quantity",
+    "quantity": "Quantity {{count}}",
+    "addNamed": "Add {{name}} to cart"
+  },
+  "cart": {
+    "viewCart": "View Cart",
+    "cart": "Cart",
+    "cartWithCount": "Cart, {{count}} items"
+  },
+  "order": {
+    "subtotal": "Subtotal",
+    "deliveryFee": "Delivery fee",
+    "discount": "Discount",
+    "otherCharges": "Other charges",
+    "total": "Total",
+    "status": {
+      "placed": "Order placed",
+      "confirmed": "Store confirmed",
+      "preparing": "Preparing",
+      "ready": "Ready",
+      "assigned": "Partner assigned",
+      "picked_up": "Picked up",
+      "out_for_delivery": "Out for delivery",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled",
+      "rejected": "Rejected",
+      "ready_for_pickup": "Ready for pickup",
+      "collected": "Collected"
+    }
+  },
+  "empty": {
+    "title": "Nothing here yet",
+    "body": "Check back soon."
+  },
+  "dev": {
+    "title": "Developer tools",
+    "gallery": "Component gallery",
+    "previewRole": "Preview {{role}} app",
+    "exitPreview": "Exit preview",
+    "devOnly": "Development build only. Not available in release builds.",
+    "landingPlaceholder": "Landing, login and sign-up arrive in F2."
+  },
+  "roles": {
+    "customer": "Customer",
+    "shopkeeper": "Shopkeeper",
+    "delivery": "Delivery partner",
+    "admin": "Admin"
+  },
+  "language": {
+    "title": "Language"
+  },
+  "auth": {
+    "login": "Login",
+    "signup": "Sign Up"
+  }
+}

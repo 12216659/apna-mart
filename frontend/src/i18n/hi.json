@@ -1,0 +1,142 @@
+{
+  "app": {
+    "name": "APNA MART",
+    "tagline": "Apni Dukaan, Ab Aapke Paas."
+  },
+  "common": {
+    "retry": "फिर से कोशिश करें",
+    "cancel": "रद्द करें",
+    "confirm": "पुष्टि करें",
+    "continue": "जारी रखें",
+    "back": "वापस जाएँ",
+    "close": "बंद करें",
+    "save": "सेव करें",
+    "loading": "लोड हो रहा है…",
+    "seeAll": "सभी देखें",
+    "search": "खोजें…",
+    "filter": "फ़िल्टर",
+    "clear": "हटाएँ",
+    "done": "हो गया",
+    "yes": "हाँ",
+    "no": "नहीं",
+    "items_one": "{{count}} आइटम",
+    "items_other": "{{count}} आइटम",
+    "comingSoon": "यह स्क्रीन चरण {{phase}} में बनाई जा रही है।",
+    "showPassword": "पासवर्ड दिखाएँ",
+    "hidePassword": "पासवर्ड छिपाएँ"
+  },
+  "errors": {
+    "generic": "कुछ गलत हो गया। कृपया फिर से कोशिश करें।",
+    "network": "आप ऑफ़लाइन हैं। अपना इंटरनेट कनेक्शन जाँचें।",
+    "timeout": "सर्वर ने जवाब देने में बहुत समय लिया। फिर से कोशिश करें।",
+    "server": "हमारे सर्वर में समस्या आई है। थोड़ी देर बाद कोशिश करें।",
+    "unauthorized": "आपका सेशन समाप्त हो गया है। कृपया फिर से लॉगिन करें।",
+    "forbidden": "आपको इसकी अनुमति नहीं है।",
+    "notFound": "आप जो ढूँढ रहे थे वह नहीं मिला।",
+    "notConfigured": "ऐप अभी किसी सर्वर से नहीं जुड़ा है।",
+    "errorBoundaryTitle": "इस स्क्रीन में कुछ गड़बड़ हुई",
+    "errorBoundaryBody": "कृपया फिर से कोशिश करें। समस्या बनी रहे तो सपोर्ट से संपर्क करें।"
+  },
+  "offline": {
+    "banner": "इंटरनेट कनेक्शन नहीं है"
+  },
+  "location": {
+    "radiusNotice": "आपकी लोकेशन से {{radius}} के अंदर की दुकानें"
+  },
+  "tabs": {
+    "home": "होम",
+    "stores": "दुकानें",
+    "orders": "ऑर्डर",
+    "favourites": "पसंदीदा",
+    "profile": "प्रोफ़ाइल",
+    "dashboard": "डैशबोर्ड",
+    "products": "उत्पाद",
+    "inventory": "स्टॉक",
+    "more": "और",
+    "assigned": "सौंपे गए",
+    "history": "इतिहास"
+  },
+  "admin": {
+    "dashboard": "डैशबोर्ड",
+    "customers": "ग्राहक",
+    "stores": "दुकानें",
+    "orders": "ऑर्डर",
+    "delivery": "डिलीवरी",
+    "products": "उत्पाद और श्रेणियाँ",
+    "commissions": "कमीशन",
+    "reports": "रिपोर्ट",
+    "settings": "सेटिंग्स"
+  },
+  "store": {
+    "open": "खुला है",
+    "closed": "बंद है",
+    "delivery": "होम डिलीवरी",
+    "pickup": "स्टोर पिकअप",
+    "deliveryAvailable": "डिलीवरी",
+    "pickupAvailable": "पिकअप",
+    "viewStore": "दुकान देखें"
+  },
+  "product": {
+    "addToCart": "कार्ट में डालें",
+    "add": "डालें",
+    "inStock": "स्टॉक में है",
+    "lowStock": "केवल {{count}} बचे हैं",
+    "outOfStock": "स्टॉक में नहीं",
+    "new": "नया",
+    "increase": "मात्रा बढ़ाएँ",
+    "decrease": "मात्रा घटाएँ",
+    "quantity": "मात्रा {{count}}",
+    "addNamed": "{{name}} कार्ट में डालें"
+  },
+  "cart": {
+    "viewCart": "कार्ट देखें",
+    "cart": "कार्ट",
+    "cartWithCount": "कार्ट, {{count}} आइटम"
+  },
+  "order": {
+    "subtotal": "उप-योग",
+    "deliveryFee": "डिलीवरी शुल्क",
+    "discount": "छूट",
+    "otherCharges": "अन्य शुल्क",
+    "total": "कुल",
+    "status": {
+      "placed": "ऑर्डर हो गया",
+      "confirmed": "दुकान ने पुष्टि की",
+      "preparing": "तैयार हो रहा है",
+      "ready": "तैयार है",
+      "assigned": "डिलीवरी पार्टनर तय हुआ",
+      "picked_up": "पिकअप हो गया",
+      "out_for_delivery": "डिलीवरी के लिए निकला",
+      "delivered": "डिलीवर हो गया",
+      "cancelled": "रद्द किया गया",
+      "rejected": "अस्वीकार किया गया",
+      "ready_for_pickup": "पिकअप के लिए तैयार",
+      "collected": "ले लिया गया"
+    }
+  },
+  "empty": {
+    "title": "अभी यहाँ कुछ नहीं है",
+    "body": "जल्द ही फिर देखें।"
+  },
+  "dev": {
+    "title": "डेवलपर टूल्स",
+    "gallery": "कंपोनेंट गैलरी",
+    "previewRole": "{{role}} ऐप प्रीव्यू",
+    "exitPreview": "प्रीव्यू बंद करें",
+    "devOnly": "केवल डेवलपमेंट बिल्ड में।",
+    "landingPlaceholder": "लैंडिंग, लॉगिन और साइन अप F2 में आएँगे।"
+  },
+  "roles": {
+    "customer": "ग्राहक",
+    "shopkeeper": "दुकानदार",
+    "delivery": "डिलीवरी पार्टनर",
+    "admin": "एडमिन"
+  },
+  "language": {
+    "title": "भाषा"
+  },
+  "auth": {
+    "login": "लॉगिन",
+    "signup": "साइन अप"
+  }
+}

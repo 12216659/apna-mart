@@ -1,0 +1,33 @@
+// Deep links. Because only the current role's navigator is mounted, a link to another role's
+// route simply doesn't resolve. Screen params are re-validated against the backend by each screen.
+import * as ExpoLinking from 'expo-linking';
+
+const linking = {
+  prefixes: [ExpoLinking.createURL('/'), 'apnamart://'],
+  config: {
+    screens: {
+      // customer
+      StoreDetails: 'store/:storeId',
+      ProductDetails: 'product/:productId',
+      OrderDetails: 'order/:orderId',
+      OrderTracking: 'order/:orderId/track',
+      Notifications: 'notifications',
+      // shopkeeper
+      ShopOrderDetails: 'shop/order/:orderId',
+      // delivery
+      AssignmentDetails: 'delivery/assignment/:assignmentId',
+      // admin (web paths)
+      AdminDashboard: 'admin',
+      AdminCustomers: 'admin/customers',
+      AdminStores: 'admin/stores',
+      AdminOrders: 'admin/orders',
+      AdminDelivery: 'admin/delivery',
+      AdminProducts: 'admin/products',
+      AdminCommissions: 'admin/commissions',
+      AdminReports: 'admin/reports',
+      AdminSettings: 'admin/settings',
+    },
+  },
+};
+
+export default linking;

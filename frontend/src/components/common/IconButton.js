@@ -1,0 +1,84 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import AppText from './AppText';
+import { colors, radius, shadows, touchTarget } from '../../theme';
+
+/**
+ * Circular icon button. `variant`: 'surface' (white + soft shadow, as the image's back button),
+ * 'primary' (green), 'dark' (small black cart button on cards), 'plain'.
+ * `badge` renders a count pill (e.g. cart count).
+ */
+export default function IconButton({
+  icon,
+  onPress,
+  accessibilityLabel,
+  variant = 'surface',
+  size = touchTarget,
+  iconSize,
+  badge,
+  rounded = 'circle',
+  disabled,
+  style,
+  testID,
+}) {
+  const palette = {
+    surface: { bg: colors.surface, fg: colors.textPrimary, shadow: shadows.soft },
+    primary: { bg: colors.primary, fg: colors.textOnPrimary, shadow: shadows.none },
+    dark: { bg: colors.dark, fg: colors.textOnPrimary, shadow: shadows.none },
+    tint: { bg: colors.primaryTint, fg: colors.primary, shadow: shadows.none },
+    plain: { bg: 'transparent', fg: colors.textPrimary, shadow: shadows.none },
+  }[variant];
+
+  const hit = Math.max(0, (touchTarget - size) / 2);
+
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={hit}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [
+        styles.base,
+        palette.shadow,
+        {
+          width: size,
+          height: size,
+          borderRadius: rounded === 'circle' ? radius.pill : radius.sm,
+          backgroundColor: palette.bg,
+          opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
+        },
+        style,
+      ]}
+    >
+      <Ionicons name={icon} size={iconSize || Math.round(size * 0.45)} color={palette.fg} />
+      {badge ? (
+        <View style={styles.badge} importantForAccessibility="no-hide-descendants">
+          <AppText variant="micro" color={colors.textOnPrimary}>
+            {badge > 99 ? '99+' : badge}
+          </AppText>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: { alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+  },
+});
