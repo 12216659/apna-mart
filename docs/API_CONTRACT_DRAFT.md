@@ -289,5 +289,54 @@ Rejecting restores the stock and shows `rejectReason` to the customer. 409 `INVA
 ### Earnings
 `GET /shopkeeper/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: last 7 days) → `{ from, to, commissionRate, orders, gross, commission, net, days: [{ date, orders, gross, commission, net }] }` for **completed** orders by completion date. `commission = round(total × commissionRate)`; the rate is set by admin (F10) — the dev mock uses a sample 5 %.
 
+## Delivery partner (F8)
+
+Every `/delivery/*` endpoint except `register` needs `role: "delivery"` **and** `approvalStatus: "approved"` (401 · 403 `FORBIDDEN` · 403 `NOT_APPROVED`).
+
+### Registration
+`POST /delivery/register` (no auth) — `{ fullName, username, phone, password, vehicle: { type: bicycle|ebike|scooter|motorcycle, number? } }` → 201 OTP object (purpose `signup`). `number` (Indian registration format, e.g. `TS09AB1234`) is required for scooter/motorcycle. Creates `role: "delivery"`, `approvalStatus: "pending"` + an application for admin review (F10). Field errors: signup keys + `vehicleType`, `vehicleNumber`. Photo / ID documents need an upload endpoint (not in the draft yet).
+
+### Status & location
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `GET /delivery/me` | – | `{ online, vehicle: { type, number }, lastLocationAt, payPerDelivery }` | – |
+| `PATCH /delivery/status` | `{ online }` | `{ online }` (going offline also forgets the last location) | 409 `HAS_ACTIVE_DELIVERY` (can't go offline mid-delivery) |
+| `POST /delivery/location` | `{ latitude, longitude, accuracy? }` | `{ received: true }` | 409 `OFFLINE` · 400 |
+
+The app sends location **only while online**, in the foreground, every ~15 s / 25 m (after explaining why and asking permission). Background tracking needs a development build (F13). During an active delivery the backend uses these fixes for customer tracking (F9).
+
+### Dashboard & offers
+`GET /delivery/dashboard` → `{ online, hasLocation, today: { deliveries, earnings, cashCollected }, active: Assignment | null }`.
+`GET /delivery/offers` → `{ items: Offer[], reason: null | "OFFLINE" | "NO_LOCATION" }`. Offers are **ready** delivery orders with no partner, whose store is within **3 km** of the partner's last location (≤ 10 min old), nearest first, excluding ones this partner declined.
+```json
+// Offer — the customer's exact address is shown only after accepting
+{ "orderId": "ord_1", "orderNumber": "AM1001", "store": { "name": "…", "address": "…", "distanceFromYouMetres": 420 },
+  "dropArea": "Ameerpet, Hyderabad", "tripDistanceMetres": 260, "itemCount": 3, "cashToCollect": 210, "earning": 25, "readyAt": "ISO-8601" }
+```
+`POST /delivery/offers/:orderId/accept` → Assignment; order becomes `assigned`. 409 `OFFER_TAKEN` (someone else was first / no longer ready) · 409 `HAS_ACTIVE_DELIVERY` (one at a time) · 409 `OFFLINE`.
+`POST /delivery/offers/:orderId/decline` → `{ declined: true }` (hidden for this partner).
+
+### Active delivery
+```json
+// Assignment
+{ "orderId", "orderNumber", "status", "step": "to_store | to_customer | delivered | closed",
+  "store": { "name", "address", "latitude", "longitude" },
+  "customer": { "name", "phoneMasked", "address": Address, "latitude", "longitude", "instructions" },
+  "items": [{ "name", "unitLabel", "quantity" }], "itemCount", "cashToCollect", "paymentLabel", "earning",
+  "assignedAt", "pickedUpAt", "deliveredAt", "otpAttemptsLeft", "allowedActions": ["pickup","release"] | ["deliver"] | [] }
+```
+| Method & path | Body | Result | Errors |
+|---|---|---|---|
+| `GET /delivery/assignments/current` | – | Assignment or `null` | – |
+| `GET /delivery/assignments/:orderId` | – | Assignment (own deliveries only) | 404 |
+| `POST /delivery/assignments/:orderId/pickup` | – | order → `picked_up` → `out_for_delivery` | 409 `INVALID_TRANSITION` |
+| `POST /delivery/assignments/:orderId/release` | `{ reason }` (before pickup only) | `{ released: true }`; order back to `ready` for other partners | 400 · 409 |
+| `POST /delivery/assignments/:orderId/deliver` | `{ otp }` | order → `delivered`, COD marked paid, `cashCollected` + `earning` recorded | 400 `OTP_INVALID` (`details.attemptsLeft`) · 429 `OTP_ATTEMPTS_EXCEEDED` (after 5 wrong codes → support) · 409 |
+
+**Delivery code:** a 4-digit code is created when a partner accepts. It is **never returned by any partner endpoint**; the customer sees it in their app (`GET /orders/:id/delivery-otp`, F9) and reads it to the partner. Orders returned to customers and shops expose only `delivery: { partnerName, assignedAt, pickedUpAt, deliveredAt }`.
+
+### History
+`GET /delivery/history?page&pageSize` → Page<`{ orderId, orderNumber, storeName, dropArea, deliveredAt, earning, cashCollected }`> (newest first) + `summary: { today, week }` each `{ deliveries, earnings, cashCollected }`. Payout per delivery is set by admin (F10); the dev mock uses a sample ₹25.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

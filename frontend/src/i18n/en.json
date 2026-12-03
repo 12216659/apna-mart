@@ -626,8 +626,9 @@
         "mark_collected": "Order completed"
       },
       "changed": "This order changed in the meantime. The latest status is shown.",
-      "waitingPartner": "Ready. A delivery partner will pick it up (delivery partners arrive in a later update).",
-      "waitingCustomer": "Ready for pickup. Hand it over when the customer arrives."
+      "waitingPartner": "Ready. Waiting for a delivery partner to accept.",
+      "waitingCustomer": "Ready for pickup. Hand it over when the customer arrives.",
+      "partner": "Delivery partner: {{name}}"
     },
     "products": {
       "title": "Products",
@@ -756,6 +757,147 @@
       "business": "Business",
       "earningsHint": "Sales, commission and your earnings",
       "settingsHint": "Hours, delivery, pickup and store details"
+    }
+  },
+  "rider": {
+    "vehicles": {
+      "bicycle": "Bicycle",
+      "ebike": "E-bike",
+      "scooter": "Scooter",
+      "motorcycle": "Motorcycle"
+    },
+    "v": {
+      "vehicleType": "Choose your vehicle.",
+      "vehicleNumber": "Enter the registration number, e.g. TS09AB1234."
+    },
+    "reg": {
+      "title": "Deliver with Apna Mart",
+      "subtitle": "Earn by delivering orders from stores near you.",
+      "namePlaceholder": "As on your ID",
+      "yourVehicle": "Your vehicle",
+      "vehicleNumber": "Vehicle registration number",
+      "reviewNote": "After you verify your mobile number, our team reviews your details. You can start delivering once approved."
+    },
+    "online": {
+      "on": "You're online",
+      "off": "You're offline",
+      "onHint": "You'll see delivery requests near you.",
+      "offHint": "Go online to receive delivery requests.",
+      "switch": "Online for deliveries",
+      "goOnline": "Go online",
+      "offTitle": "You're offline",
+      "offBody": "Go online when you're ready to deliver.",
+      "explainTitle": "Share your location while online",
+      "why1": "We use it to show you orders from stores near you.",
+      "why2": "Customers see where their order is while you deliver it.",
+      "why3": "Sharing stops as soon as you go offline.",
+      "allow": "Allow location & go online",
+      "needLocation": "Location permission is needed to go online.",
+      "noFix": "We couldn't get your location. Check that location is turned on and try again.",
+      "nowOnline": "You're online",
+      "nowOffline": "You're offline – location sharing stopped",
+      "finishFirst": "Finish your current delivery first."
+    },
+    "stats": {
+      "deliveries": "Deliveries",
+      "earnings": "Earnings",
+      "cash": "Cash collected"
+    },
+    "offer": {
+      "title": "Delivery requests near you",
+      "none": "No requests right now",
+      "noneBody": "Stay online – new requests appear here automatically.",
+      "noLocation": "Waiting for your location…",
+      "away": "{{distance}} from you",
+      "youEarn": "you earn",
+      "dropTo": "Drop: {{area}}",
+      "collect": "Collect {{amount}} cash",
+      "prepaid": "Already paid",
+      "accept": "Accept",
+      "decline": "Skip",
+      "accepted": "Delivery accepted – head to the store",
+      "taken": "Another partner took this delivery."
+    },
+    "active": {
+      "title": "Current delivery",
+      "continue": "Continue",
+      "none": "No active delivery",
+      "noneBody": "Accept a request from your dashboard to start."
+    },
+    "steps": {
+      "to_store": "Go to the store",
+      "to_customer": "Deliver to the customer",
+      "delivered": "Delivered",
+      "short": {
+        "to_store": "Pick up",
+        "to_customer": "Deliver",
+        "delivered": "Done"
+      }
+    },
+    "nav": {
+      "pickupFrom": "Pick up from",
+      "deliverTo": "Deliver to",
+      "openMaps": "Open in Maps",
+      "noMapsApp": "Couldn't open a maps app."
+    },
+    "cash": {
+      "collect": "Collect {{amount}} in cash ({{method}})."
+    },
+    "items_one": "{{count}} item to check",
+    "items_other": "{{count}} items to check",
+    "pickup": {
+      "hint": "Check every item with the store before confirming.",
+      "confirm": "Picked up – start delivery",
+      "confirmTitle": "Confirm pickup?",
+      "confirmBody_one": "You have {{count}} item from {{store}}.",
+      "confirmBody_other": "You have all {{count}} items from {{store}}.",
+      "done": "Pickup confirmed – head to the customer"
+    },
+    "release": {
+      "cta": "I can't do this delivery",
+      "title": "Give up this delivery?",
+      "body": "It goes back to other partners. Too many give-ups can affect your account.",
+      "confirm": "Give up delivery",
+      "done": "Delivery released",
+      "reasons": {
+        "vehicleIssue": "Vehicle problem",
+        "tooFar": "Too far for me",
+        "personal": "Personal emergency",
+        "other": "Other reason"
+      }
+    },
+    "otp": {
+      "title": "Enter delivery code",
+      "body": "Ask {{name}} for the 4-digit code shown in their Apna Mart app.",
+      "complete": "Complete delivery",
+      "wrong_one": "Wrong code. {{count}} try left.",
+      "wrong_other": "Wrong code. {{count}} tries left.",
+      "locked": "Too many wrong codes. Call Apna Mart support to complete this delivery."
+    },
+    "done": {
+      "title": "Delivered!",
+      "body": "Great job. The customer has been notified.",
+      "earned": "You earned",
+      "cash": "Cash collected",
+      "next": "Back to dashboard"
+    },
+    "details": "Delivery",
+    "notFound": "We couldn't find this delivery.",
+    "history": {
+      "title": "History",
+      "count_one": "{{count}} delivery",
+      "count_other": "{{count}} deliveries",
+      "cash": "Cash {{amount}}",
+      "deliveredAt": "Delivered {{time}}",
+      "empty": "No deliveries yet",
+      "emptyBody": "Completed deliveries and earnings show up here."
+    },
+    "profile": {
+      "work": "Work",
+      "vehicle": "Vehicle",
+      "pay": "Pay per delivery",
+      "payNote": "Sample rate for development – the real rate is set by Apna Mart.",
+      "logoutOffline": "You'll go offline and stop sharing your location."
     }
   }
 }

@@ -95,7 +95,9 @@ function summary(o) {
 }
 
 const sameRequest = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const publicOrder = ({ userId: _u, ...o }) => o;
+/** Partner details others may see (no ids, no live location – tracking comes with F9). */
+export const deliveryView = (d) => (d ? { partnerName: d.partnerName, assignedAt: d.assignedAt, pickedUpAt: d.pickedUpAt ?? null, deliveredAt: d.deliveredAt ?? null } : null);
+const publicOrder = ({ userId: _u, delivery, ...o }) => ({ ...o, delivery: deliveryView(delivery) });
 
 export async function handleOrders(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/checkout') && !path.startsWith('/orders')) return null;

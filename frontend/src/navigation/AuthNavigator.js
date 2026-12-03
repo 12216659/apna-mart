@@ -7,11 +7,11 @@ import OtpScreen from '../screens/auth/OtpScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import ShopkeeperRegisterScreen from '../screens/auth/ShopkeeperRegisterScreen';
+import DeliveryRegisterScreen from '../screens/auth/DeliveryRegisterScreen';
 import LocationPickerScreen from '../screens/location/LocationPickerScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 import env from '../config/env';
-import { placeholder } from './placeholder';
 
 const Stack = createNativeStackNavigator();
 
@@ -29,7 +29,7 @@ export default function AuthNavigator({ onboarded }) {
       <Stack.Screen name="ShopkeeperRegister" component={ShopkeeperRegisterScreen} />
       {/* Map pin for the store location during registration (mode 'pin'). */}
       <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
-      <Stack.Screen name="DeliveryRegister" component={placeholder('DeliveryRegister', 'landing.deliverCta', 'F8', { back: true })} />
+      <Stack.Screen name="DeliveryRegister" component={DeliveryRegisterScreen} />
       {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
     </Stack.Navigator>
   );

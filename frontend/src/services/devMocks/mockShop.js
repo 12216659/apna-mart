@@ -6,6 +6,7 @@
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
 import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
+import { deliveryView } from './mockOrders';
 
 export const COMMISSION_RATE = 0.05; // sample platform commission for dev; the real value is set by admin (F10)
 const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
@@ -103,8 +104,8 @@ function shopOrderSummary(db, o) {
 
 function shopOrder(db, o) {
   const customer = db.users.find((u) => u.id === o.userId);
-  const { userId: _u, ...rest } = o;
-  return { ...rest, customer: { name: customer?.fullName || 'Customer', phoneMasked: maskPhone(customer?.phone || '') }, allowedActions: allowedActions(o) };
+  const { userId: _u, delivery, ...rest } = o;
+  return { ...rest, delivery: deliveryView(delivery), customer: { name: customer?.fullName || 'Customer', phoneMasked: maskPhone(customer?.phone || '') }, allowedActions: allowedActions(o) };
 }
 
 const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();

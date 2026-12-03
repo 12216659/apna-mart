@@ -23,7 +23,7 @@
 | F5 | Product details, filters, favourites | Favourites survive location change (out-of-range items flagged, not hidden) |
 | F6 | Cart, store-switch dialog, address selection, delivery/pickup, checkout, COD, idempotent place-order, confirmation, basic My Orders | No duplicate orders on retry ✔ (same Idempotency-Key per attempt; tested) |
 | F7 | Shopkeeper app | Only backend-listed order actions shown; stock never negative (tested) |
-| F8 | Delivery partner app | |
+| F8 | Delivery partner app | Code never sent to partner; one delivery at a time; location only while online (tested) |
 | F9 | Order details, live tracking (socket + polling), delivery OTP, completion | |
 | F10 | Admin interface (responsive web + mobile) | |
 | F11 | Push notifications, full localisation, notification preferences | |

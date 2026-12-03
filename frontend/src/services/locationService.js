@@ -44,4 +44,16 @@ export async function getCurrentPosition({ timeoutMs = 12000 } = {}) {
   }
 }
 
+/**
+ * Foreground position updates (delivery partners while online, F8). Calls `onFix` with
+ * { latitude, longitude, accuracy, at }. Returns a stop() function. Foreground only: background
+ * tracking needs a development build with the background-location permission (F13).
+ */
+export async function watchPosition(onFix, { timeInterval = 15000, distanceInterval = 25 } = {}) {
+  const sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval, distanceInterval }, (pos) =>
+    onFix({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy, at: new Date(pos.timestamp || Date.now()).toISOString() })
+  );
+  return () => sub?.remove?.();
+}
+
 export { reverseGeocode, searchPlaces, isGeocoderConfigured };

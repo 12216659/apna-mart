@@ -102,6 +102,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
 
           {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapMd} /> : null}
           {o.status === 'ready' ? <InlineAlert tone="info" message={t('shop.order.waitingPartner')} style={styles.gapMd} /> : null}
+          {o.delivery?.partnerName ? <InlineAlert tone="info" message={t('shop.order.partner', { name: o.delivery.partnerName })} style={styles.gapMd} /> : null}
           {o.status === 'ready_for_pickup' ? <InlineAlert tone="info" message={t('shop.order.waitingCustomer')} style={styles.gapMd} /> : null}
 
           {!isPickup && o.address ? (

@@ -39,13 +39,13 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 30 | Shop orders | shopkeeper | F7 | — | shopkeeper/orders | ☑ |
 | 31 | Earnings | shopkeeper | F7 | — | earnings | ☑ |
 | 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☑ (notification prefs F11) |
-| 33 | Partner registration + pending | delivery | F8 | — | delivery/register | ☐ |
-| 34 | Partner dashboard | delivery | F8 | — | delivery status | ☐ |
-| 35 | Assigned orders | delivery | F8 | — | assignments | ☐ |
-| 36 | Navigation | delivery | F8 | — | routing, assignment | ☐ |
-| 37 | Pickup confirmation | delivery | F8 | — | assignment pickup | ☐ |
-| 38 | Delivery completion + OTP entry | delivery | F8 | — | verify-otp | ☐ |
-| 39 | Delivery history | delivery | F8 | — | history | ☐ |
+| 33 | Partner registration + pending | delivery | F8 | — | delivery/register | ☑ (photo/ID need an upload API) |
+| 34 | Partner dashboard | delivery | F8 | — | delivery status | ☑ (online/offline + offers) |
+| 35 | Assigned orders | delivery | F8 | — | assignments | ☑ |
+| 36 | Navigation | delivery | F8 | — | routing, assignment | ◐ (destination map + hand-off to phone maps; in-app route needs ROUTING_URL) |
+| 37 | Pickup confirmation | delivery | F8 | — | assignment pickup | ☑ |
+| 38 | Delivery completion + OTP entry | delivery | F8 | — | verify-otp | ☑ |
+| 39 | Delivery history | delivery | F8 | — | history | ☑ |
 | 40 | Admin login | admin | F10 | — | auth | ☐ |
 | 41 | Admin dashboard | admin | F10 | — | admin/dashboard | ☐ |
 | 42 | Customers | admin | F10 | — | admin/customers | ☐ |
