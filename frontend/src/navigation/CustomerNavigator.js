@@ -17,6 +17,10 @@ import CategoriesScreen from '../screens/customer/categories/CategoriesScreen';
 import SearchScreen from '../screens/customer/search/SearchScreen';
 import ProductDetailsScreen from '../screens/customer/product/ProductDetailsScreen';
 import FavouritesScreen from '../screens/customer/favourites/FavouritesScreen';
+import CartScreen from '../screens/customer/cart/CartScreen';
+import CheckoutScreen from '../screens/customer/checkout/CheckoutScreen';
+import OrderConfirmationScreen from '../screens/customer/orders/OrderConfirmationScreen';
+import MyOrdersScreen from '../screens/customer/orders/MyOrdersScreen';
 import env from '../config/env';
 import { placeholder } from './placeholder';
 
@@ -29,7 +33,7 @@ function CustomerTabs() {
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: t('tabs.home'), tabBarIconName: 'home' }} />
       <Tab.Screen name="StoresTab" component={NearbyStoresScreen} options={{ title: t('tabs.stores'), tabBarIconName: 'storefront' }} />
-      <Tab.Screen name="OrdersTab" component={placeholder('OrdersTab', 'tabs.orders', 'F6/F9')} options={{ title: t('tabs.orders'), tabBarIconName: 'receipt' }} />
+      <Tab.Screen name="OrdersTab" component={MyOrdersScreen} options={{ title: t('tabs.orders'), tabBarIconName: 'receipt' }} />
       <Tab.Screen name="FavouritesTab" component={FavouritesScreen} options={{ title: t('tabs.favourites'), tabBarIconName: 'heart' }} />
       <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: t('tabs.profile'), tabBarIconName: 'person' }} />
     </Tab.Navigator>
@@ -38,9 +42,6 @@ function CustomerTabs() {
 
 // Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
 const STACK_ROUTES = [
-  ['Cart', 'Cart', 'F6'],
-  ['Checkout', 'Checkout', 'F6'],
-  ['OrderConfirmation', 'Order placed', 'F6'],
   ['OrderDetails', 'Order details', 'F9'],
   ['OrderTracking', 'Track order', 'F9'],
   ['DeliveryOtp', 'Delivery OTP', 'F9'],
@@ -69,6 +70,9 @@ export default function CustomerNavigator() {
       <Stack.Screen name="Categories" component={CategoriesScreen} />
       <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
       <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
+      <Stack.Screen name="Cart" component={CartScreen} />
+      <Stack.Screen name="Checkout" component={CheckoutScreen} />
+      <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false }} />
       {STACK_ROUTES.map(([name, title, phase]) => (
         <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
       ))}

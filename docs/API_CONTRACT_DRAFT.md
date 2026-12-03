@@ -180,5 +180,65 @@ A **store favourite** is keyed by store id. A **product favourite** is keyed by 
 | `POST /favourites/products/:storeProductId` | `{ id, kind: "products", favourited: true }` | 404 · 409 `FAVOURITES_LIMIT` |
 | `DELETE /favourites/products/:storeProductId` | `{ id, kind: "products", favourited: false }` | 404 |
 
+## Cart, checkout & orders (F6)
+
+All endpoints require a customer session. The backend computes every amount; the app only displays them.
+
+### Checkout preview
+`POST /checkout/preview` — body `{ fulfilment?: "delivery" | "pickup", addressId? }`. Reads the server cart; nothing is saved. Used by both the Cart and Checkout screens. 409 `CART_EMPTY` when the cart is empty.
+```json
+{ "cartId": "cart_1",
+  "store": { "id": "st_1", "name": "…", "isOpen": true, "address": "…", "minOrderAmount": 100 },
+  "fulfilment": "delivery",
+  "fulfilmentOptions": { "delivery": { "available": true, "feeLabel": "₹20 delivery fee", "description": "…" },
+                         "pickup":   { "available": true, "instructions": "…" } },
+  "items": [ CartItem + { "issue": null | "OUT_OF_STOCK" | "QUANTITY_UNAVAILABLE" } ],
+  "itemCount": 3,
+  "addresses": [ Address + { "distanceMetres": 140, "eligible": true, "reason": null } ],   // every saved address, checked against THIS store (500 m)
+  "address": Address | null,            // the requested addressId (delivery only)
+  "pickup": { "storeAddress": "…", "instructions": "…" } | null,
+  "paymentMethods": [{ "id": "cod", "label": "Cash on Delivery", "description": "…", "available": true }],
+  "priceLines": [{ "key": "subtotal", "amount": 120 }, { "key": "deliveryFee", "amount": 20, "label": null }],
+  "total": 140,
+  "couponsSupported": false,
+  "canPlace": false,
+  "blockers": [{ "code": "STORE_CLOSED | ITEM_UNAVAILABLE | BELOW_MINIMUM | ADDRESS_REQUIRED | ADDRESS_OUT_OF_RANGE", "message": "…", "details": {} }] }
+```
+If the requested `fulfilment` isn't offered, the cart's own fulfilment is used (`fulfilment` in the response says which). Coupons are not supported yet (`couponsSupported: false`); the app hides the coupon field until the backend supports them.
+
+`GET /checkout/payment-methods` → `[{ id, label, description, available }]`. Only `cod` for now.
+
+### Place order (idempotent)
+`POST /orders` with header **`Idempotency-Key: <uuid>`** (required, 400 `IDEMPOTENCY_KEY_REQUIRED` without it).
+Body `{ fulfilment, addressId (delivery), paymentMethod: "cod", instructions? (≤ 200 chars), expectedTotal }`.
+- Success: **201** `Order`, and the cart is emptied. Stock is decremented at this moment, after re-checking it.
+- **Same key + same body again** (e.g. a retry after a timeout): **200** with the *same* order and `meta.replayed: true` — never a second order. Keys are scoped to the user and kept for at least 24 h.
+- Same key + different body: 422 `IDEMPOTENCY_KEY_REUSED`.
+- `expectedTotal` ≠ current total: 409 `PRICE_CHANGED` (`details.total`) — the app re-fetches the preview and asks the shopper to review.
+- Any preview blocker: 409 with that blocker's `code` (`details.blockers` lists all). 409 `CART_EMPTY`. 400 `VALIDATION_ERROR` (`fieldErrors`).
+
+The app creates one key per checkout attempt and **reuses it for every retry of that attempt**; it makes a new key only when the shopper changes something that affects the order (fulfilment, address, payment, instructions, total).
+
+```json
+// Order
+{ "id": "ord_1", "orderNumber": "AM1001", "status": "placed", "statusHistory": [{ "status": "placed", "at": "ISO-8601" }],
+  "fulfilment": "delivery", "store": { "id": "st_1", "name": "…", "address": "…" },
+  "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null, "price": 32, "quantity": 2, "lineTotal": 64 }],
+  "itemCount": 2, "priceLines": [...], "total": 84,
+  "payment": { "method": "cod", "status": "pending", "label": "Cash on Delivery", "amountDue": 84 },
+  "address": Address | null, "pickup": { "storeAddress": "…", "instructions": "…" } | null,
+  "instructions": "Ring the bell" | null, "placedAt": "ISO-8601", "canCancel": true }
+
+// OrderSummary (lists)
+{ "id", "orderNumber", "storeName", "placedAt", "itemCount", "total", "status", "fulfilment", "paymentStatusLabel" }
+```
+
+| Method & path | Query | Success `data` |
+|---|---|---|
+| `GET /orders` | `status=active|completed|cancelled` (omit = all), `page`, `pageSize` | Page<OrderSummary>, newest first |
+| `GET /orders/:id` | – | Order. 404 `NOT_FOUND` (also for another user's order) |
+
+Status groups: active = placed, confirmed, preparing, ready, ready_for_pickup, assigned, picked_up, out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected. Cancel, tracking and delivery OTP come in F9.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

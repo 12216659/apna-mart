@@ -160,7 +160,18 @@
     "outOfStock": "This item is out of stock.",
     "storeClosed": "This store is closed right now.",
     "cartWithCount_one": "Cart, {{count}} item",
-    "cartWithCount_other": "Cart, {{count}} items"
+    "cartWithCount_other": "Cart, {{count}} items",
+    "title": "Cart",
+    "emptyTitle": "Your cart is empty",
+    "emptyBody": "Add items from a store near you to get started.",
+    "clear": "Clear cart",
+    "clearTitle": "Clear cart?",
+    "clearBody": "All items from {{store}} will be removed.",
+    "from": "Ordering from",
+    "addMore": "Add more",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "checkout": "Checkout"
   },
   "order": {
     "subtotal": "Subtotal",
@@ -431,5 +442,55 @@
     "emptyProductsBody": "Tap the heart on a product to save it here.",
     "emptyStores": "No favourite stores yet",
     "emptyStoresBody": "Tap the heart on a store page to save it here."
+  },
+  "checkout": {
+    "title": "Checkout",
+    "bill": "Bill details",
+    "itemsEdit_one": "{{count}} item · Edit cart",
+    "itemsEdit_other": "{{count}} items · Edit cart",
+    "deliverTo": "Deliver to",
+    "manageAddresses": "Manage",
+    "noAddresses": "Add a delivery address within 500 m of this store.",
+    "noEligibleAddress": "None of your saved addresses is within 500 m of {{store}}. Add one nearby, or choose Store Pickup.",
+    "addAddress": "Add new address",
+    "addressTooFar": "More than 500 m from {{store}}",
+    "fromStore": "{{distance}} from the store",
+    "pickupFrom": "Pick up from",
+    "instructions": "Instructions (optional)",
+    "instructionsHintDelivery": "e.g. Ring the bell, leave at the gate",
+    "instructionsHintPickup": "e.g. I will come at 6 pm",
+    "instructionsTooLong": "Keep it under {{max}} characters",
+    "payment": "Payment",
+    "toPay": "To pay",
+    "placeOrder": "Place Order",
+    "retryBody": "We couldn't confirm your order because of a connection problem. Tap Try again – it is safe, you won't get a duplicate order.",
+    "priceChanged": "Prices or stock changed. Please check the new total and place the order again."
+  },
+  "orders": {
+    "order": "Order",
+    "notFound": "We couldn't find this order.",
+    "myOrders": "My Orders",
+    "orderNumber": "Order #{{number}}",
+    "placedTitle": "Order placed!",
+    "placedBodyDelivery": "{{store}} has received your order. It will be delivered to your address.",
+    "placedBodyPickup": "{{store}} has received your order. Collect it from the store.",
+    "payOnArrival": "Pay {{amount}} · {{method}}",
+    "yourNote": "Your note: {{note}}",
+    "viewMyOrders": "View my orders",
+    "continueShopping": "Continue shopping",
+    "trackingSoon": "Live order tracking is coming in a later update.",
+    "tabs": {
+      "all": "All",
+      "active": "Active",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "emptyTitle": "No orders yet",
+    "emptyBody": "Your orders will show up here.",
+    "empty": {
+      "active": "No active orders",
+      "completed": "No completed orders yet",
+      "cancelled": "No cancelled orders"
+    }
   }
 }

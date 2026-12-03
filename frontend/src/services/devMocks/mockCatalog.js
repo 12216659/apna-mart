@@ -9,7 +9,15 @@ import { devImage } from './devImages';
 
 const RADIUS_M = 500;
 export const INVENTORY = buildInventory();
-const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
+INVENTORY.forEach((i) => (i.baseQuantity = i.availableQuantity));
+
+/** Applies units sold by mock orders (persisted in db.sold) to the in-memory stock. */
+export function syncStock(db) {
+  db.sold = db.sold || {};
+  INVENTORY.forEach((i) => (i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0))));
+}
+
+export const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
 export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
 const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
 
@@ -19,7 +27,7 @@ const point = (q) => {
   return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
 };
 
-const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
+export const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
 
 export function storeSummary(s, at) {
   return {
@@ -100,7 +108,7 @@ const matches = (text, q) => text.toLowerCase().includes(q.toLowerCase());
 // ---- cart ----
 const EMPTY_CART = { id: null, store: null, fulfilment: null, items: [], itemCount: 0, subtotal: 0 };
 
-function presentCart(raw) {
+export function presentCart(raw) {
   if (!raw || !raw.items.length) return { ...EMPTY_CART };
   const items = raw.items.map((it) => {
     const inv = INVENTORY.find((i) => i.storeId === raw.storeId && i.productId === it.productId);
@@ -141,6 +149,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   if (!isCatalog) return null;
   const db = await load();
   db.carts = db.carts || {};
+  syncStock(db);
   const at = point(query);
 
   const categories = () => SEED_CATEGORIES.map((c) => ({ ...c, imageUrl: devImage(c.id) }));

@@ -1,0 +1,32 @@
+// /checkout and /orders – docs/API_CONTRACT_DRAFT.md (F6). Totals always come from the backend.
+import * as Crypto from 'expo-crypto';
+
+import api from './apiClient';
+
+const unwrap = (res) => res?.data ?? res;
+
+/** New Idempotency-Key for one checkout attempt (reused for every retry of that attempt). */
+export function newIdempotencyKey() {
+  try {
+    if (typeof Crypto.randomUUID === 'function') return Crypto.randomUUID();
+  } catch {
+    // fall through
+  }
+  return `ik_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export const getCheckoutPreview = async ({ fulfilment, addressId } = {}, { signal } = {}) =>
+  unwrap(await api.post('/checkout/preview', { fulfilment, addressId }, { signal }));
+
+export const getPaymentMethods = async ({ signal } = {}) => unwrap(await api.get('/checkout/payment-methods', { signal }));
+
+/** POST /orders. `idempotencyKey` is required; resending the same key + body returns the same order. */
+export async function placeOrder({ fulfilment, addressId, paymentMethod, instructions, expectedTotal }, idempotencyKey) {
+  if (!idempotencyKey) throw new Error('placeOrder needs an idempotency key');
+  return unwrap(await api.post('/orders', { fulfilment, addressId: addressId || undefined, paymentMethod, instructions: instructions || undefined, expectedTotal }, { idempotencyKey }));
+}
+
+export const getOrders = async ({ status, page = 1, pageSize = 20, signal } = {}) =>
+  unwrap(await api.get('/orders', { query: { status: status || undefined, page, pageSize }, signal }));
+
+export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}`, { signal }));

@@ -160,7 +160,18 @@
     "outOfStock": "यह सामान स्टॉक में नहीं है।",
     "storeClosed": "यह दुकान अभी बंद है।",
     "cartWithCount_one": "कार्ट, {{count}} आइटम",
-    "cartWithCount_other": "कार्ट, {{count}} आइटम"
+    "cartWithCount_other": "कार्ट, {{count}} आइटम",
+    "title": "कार्ट",
+    "emptyTitle": "आपका कार्ट खाली है",
+    "emptyBody": "शुरू करने के लिए पास के स्टोर से सामान जोड़ें।",
+    "clear": "कार्ट खाली करें",
+    "clearTitle": "कार्ट खाली करें?",
+    "clearBody": "{{store}} के सभी सामान हटा दिए जाएँगे।",
+    "from": "ऑर्डर इस स्टोर से",
+    "addMore": "और जोड़ें",
+    "items_one": "{{count}} सामान",
+    "items_other": "{{count}} सामान",
+    "checkout": "चेकआउट"
   },
   "order": {
     "subtotal": "उप-योग",
@@ -431,5 +442,55 @@
     "emptyProductsBody": "किसी उत्पाद पर दिल दबाकर उसे यहाँ सहेजें।",
     "emptyStores": "अभी कोई पसंदीदा स्टोर नहीं",
     "emptyStoresBody": "स्टोर पेज पर दिल दबाकर उसे यहाँ सहेजें।"
+  },
+  "checkout": {
+    "title": "चेकआउट",
+    "bill": "बिल विवरण",
+    "itemsEdit_one": "{{count}} सामान · कार्ट बदलें",
+    "itemsEdit_other": "{{count}} सामान · कार्ट बदलें",
+    "deliverTo": "डिलीवरी पता",
+    "manageAddresses": "प्रबंधित करें",
+    "noAddresses": "इस स्टोर से 500 मी. के अंदर डिलीवरी पता जोड़ें।",
+    "noEligibleAddress": "आपका कोई भी सहेजा पता {{store}} से 500 मी. के अंदर नहीं है। पास का पता जोड़ें या स्टोर पिकअप चुनें।",
+    "addAddress": "नया पता जोड़ें",
+    "addressTooFar": "{{store}} से 500 मी. से ज़्यादा दूर",
+    "fromStore": "स्टोर से {{distance}}",
+    "pickupFrom": "यहाँ से लें",
+    "instructions": "निर्देश (वैकल्पिक)",
+    "instructionsHintDelivery": "जैसे घंटी बजाएँ, गेट पर छोड़ दें",
+    "instructionsHintPickup": "जैसे मैं शाम 6 बजे आऊँगा",
+    "instructionsTooLong": "{{max}} अक्षरों से कम रखें",
+    "payment": "भुगतान",
+    "toPay": "देय राशि",
+    "placeOrder": "ऑर्डर करें",
+    "retryBody": "कनेक्शन की समस्या के कारण हम आपका ऑर्डर पक्का नहीं कर सके। फिर से कोशिश करें दबाएँ – यह सुरक्षित है, डुप्लिकेट ऑर्डर नहीं बनेगा।",
+    "priceChanged": "दाम या स्टॉक बदल गए हैं। नई राशि देखकर फिर से ऑर्डर करें।"
+  },
+  "orders": {
+    "order": "ऑर्डर",
+    "notFound": "यह ऑर्डर नहीं मिला।",
+    "myOrders": "मेरे ऑर्डर",
+    "orderNumber": "ऑर्डर #{{number}}",
+    "placedTitle": "ऑर्डर हो गया!",
+    "placedBodyDelivery": "{{store}} को आपका ऑर्डर मिल गया है। यह आपके पते पर डिलीवर होगा।",
+    "placedBodyPickup": "{{store}} को आपका ऑर्डर मिल गया है। इसे स्टोर से लें।",
+    "payOnArrival": "{{amount}} चुकाएँ · {{method}}",
+    "yourNote": "आपका नोट: {{note}}",
+    "viewMyOrders": "मेरे ऑर्डर देखें",
+    "continueShopping": "खरीदारी जारी रखें",
+    "trackingSoon": "लाइव ऑर्डर ट्रैकिंग जल्द आएगी।",
+    "tabs": {
+      "all": "सभी",
+      "active": "चालू",
+      "completed": "पूरे हुए",
+      "cancelled": "रद्द"
+    },
+    "emptyTitle": "अभी कोई ऑर्डर नहीं",
+    "emptyBody": "आपके ऑर्डर यहाँ दिखेंगे।",
+    "empty": {
+      "active": "कोई चालू ऑर्डर नहीं",
+      "completed": "अभी कोई पूरा ऑर्डर नहीं",
+      "cancelled": "कोई रद्द ऑर्डर नहीं"
+    }
   }
 }

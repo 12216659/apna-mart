@@ -23,6 +23,12 @@ if (!i18n.isInitialized) {
     interpolation: { escapeValue: false }, // React already escapes output
     returnNull: false,
   });
+} else {
+  // Fast Refresh re-runs this file when a translation JSON changes: load the new strings
+  // into the running instance and re-render, instead of showing raw keys until a reload.
+  Object.entries({ en, te, hi }).forEach(([lng, strings]) => i18n.addResourceBundle(lng, 'translation', strings, true, true));
+  // eslint-disable-next-line import/no-named-as-default-member -- re-render with the new strings
+  i18n.changeLanguage(i18n.language);
 }
 
 export default i18n;

@@ -1,0 +1,197 @@
+// DEV-ONLY fake /checkout and /orders endpoints (docs/API_CONTRACT_DRAFT.md, F6).
+// Applies the rules the real backend must apply: totals computed server-side, delivery address
+// within 500 m of the store, store open, stock re-checked at placement, minimum order, and
+// Idempotency-Key on POST /orders so a retried request never creates a second order.
+import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
+import { distanceMetres } from './mockLocation';
+import { STORE, presentCart, syncStock } from './mockCatalog';
+
+const RADIUS_M = 500;
+const MAX_INSTRUCTIONS = 200;
+const PAYMENT_METHODS = [{ id: 'cod', label: 'Cash on Delivery', description: 'Pay in cash when you receive your order.', available: true }];
+const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
+const COMPLETED = ['delivered', 'collected'];
+const CANCELLED = ['cancelled', 'rejected'];
+
+const codLabel = (fulfilment) => (fulfilment === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery');
+
+function addressSnapshot(a) {
+  const { userId: _u, serviceability: _s, isDefault: _d, ...rest } = a;
+  return rest;
+}
+
+/** Everything the checkout screen needs, computed from the server cart. */
+function buildPreview(db, user, { fulfilment, addressId }) {
+  const raw = db.carts?.[user.id];
+  const cart = presentCart(raw);
+  if (!cart.items.length) return { empty: true };
+  const s = STORE[raw.storeId];
+  const method = ['delivery', 'pickup'].includes(fulfilment) && s[fulfilment].available ? fulfilment : cart.fulfilment;
+  const blockers = [];
+
+  const addresses = db.addresses
+    .filter((a) => a.userId === user.id)
+    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
+    .map((a) => {
+      const d = Math.round(distanceMetres(a, s));
+      return { ...addressSnapshot(a), isDefault: a.isDefault, distanceMetres: d, eligible: d <= RADIUS_M, reason: d <= RADIUS_M ? null : 'More than 500 m from this store.' };
+    });
+  const address = method === 'delivery' ? addresses.find((a) => a.id === addressId) || null : null;
+
+  const items = cart.items.map((it) => {
+    const issue = it.availableQuantity <= 0 ? 'OUT_OF_STOCK' : it.quantity > it.availableQuantity ? 'QUANTITY_UNAVAILABLE' : null;
+    return { ...it, issue };
+  });
+
+  if (!s.isOpen) blockers.push({ code: 'STORE_CLOSED', message: 'This store is closed right now.' });
+  if (items.some((i) => i.issue)) blockers.push({ code: 'ITEM_UNAVAILABLE', message: 'Some items are no longer available in this quantity. Update your cart to continue.' });
+  if (cart.subtotal < s.minOrderAmount) {
+    blockers.push({ code: 'BELOW_MINIMUM', message: `Minimum order is ₹${s.minOrderAmount}. Add ₹${s.minOrderAmount - cart.subtotal} more.`, details: { minOrderAmount: s.minOrderAmount, shortBy: s.minOrderAmount - cart.subtotal } });
+  }
+  if (method === 'delivery' && !address) blockers.push({ code: 'ADDRESS_REQUIRED', message: 'Choose a delivery address.' });
+  if (address && !address.eligible) blockers.push({ code: 'ADDRESS_OUT_OF_RANGE', message: 'This address is more than 500 m from the store.' });
+
+  const deliveryFee = method === 'delivery' ? s.delivery.fee || 0 : 0;
+  const priceLines = [{ key: 'subtotal', amount: cart.subtotal }];
+  if (method === 'delivery') priceLines.push({ key: 'deliveryFee', amount: deliveryFee, label: deliveryFee ? null : 'Delivery fee (free)' });
+  const total = cart.subtotal + deliveryFee;
+
+  return {
+    empty: false,
+    cartId: cart.id,
+    store: { id: s.id, name: s.name, isOpen: s.isOpen, address: s.address, minOrderAmount: s.minOrderAmount },
+    fulfilment: method,
+    fulfilmentOptions: {
+      delivery: { available: s.delivery.available, feeLabel: s.delivery.feeLabel, description: s.delivery.description },
+      pickup: { available: s.pickup.available, instructions: s.pickup.instructions },
+    },
+    items,
+    itemCount: cart.itemCount,
+    addresses,
+    address,
+    pickup: method === 'pickup' ? { storeAddress: s.address, instructions: s.pickup.instructions } : null,
+    paymentMethods: PAYMENT_METHODS.map((m) => ({ ...m, label: codLabel(method), description: method === 'pickup' ? 'Pay in cash when you collect your order.' : m.description })),
+    priceLines,
+    total,
+    couponsSupported: false,
+    canPlace: blockers.length === 0,
+    blockers,
+  };
+}
+
+function summary(o) {
+  return {
+    id: o.id,
+    orderNumber: o.orderNumber,
+    storeName: o.store.name,
+    placedAt: o.placedAt,
+    itemCount: o.itemCount,
+    total: o.total,
+    status: o.status,
+    fulfilment: o.fulfilment,
+    paymentStatusLabel: o.payment.label,
+  };
+}
+
+const sameRequest = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const publicOrder = ({ userId: _u, ...o }) => o;
+
+export async function handleOrders(method, path, { body = {}, query = {}, headers = {} }) {
+  if (!path.startsWith('/checkout') && !path.startsWith('/orders')) return null;
+  const db = await load();
+  db.carts = db.carts || {};
+  db.orders = db.orders || [];
+  db.idempotency = db.idempotency || {};
+  syncStock(db);
+  const user = userFromAuth(headers);
+  if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
+
+  if (method === 'POST' && path === '/checkout/preview') {
+    const preview = buildPreview(db, user, body);
+    if (preview.empty) return fail(409, 'CART_EMPTY', 'Your cart is empty.');
+    return ok(preview);
+  }
+
+  if (method === 'GET' && path === '/checkout/payment-methods') return ok(PAYMENT_METHODS);
+
+  if (method === 'POST' && path === '/orders') {
+    const key = headers['Idempotency-Key'];
+    if (!key) return fail(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required.');
+    const request = { fulfilment: body.fulfilment, addressId: body.addressId || null, paymentMethod: body.paymentMethod, instructions: (body.instructions || '').trim(), expectedTotal: body.expectedTotal };
+    const seen = db.idempotency[`${user.id}:${key}`];
+    if (seen) {
+      if (!sameRequest(seen.request, request)) return fail(422, 'IDEMPOTENCY_KEY_REUSED', 'This request key was already used for a different order.');
+      const existing = db.orders.find((o) => o.id === seen.orderId);
+      return { status: 200, body: { data: publicOrder(existing), meta: { replayed: true } } };
+    }
+
+    const fieldErrors = {};
+    if (!['delivery', 'pickup'].includes(request.fulfilment)) fieldErrors.fulfilment = 'Choose delivery or pickup.';
+    if (!PAYMENT_METHODS.some((m) => m.id === request.paymentMethod)) fieldErrors.paymentMethod = 'Choose a payment method.';
+    if (request.instructions.length > MAX_INSTRUCTIONS) fieldErrors.instructions = `Keep instructions under ${MAX_INSTRUCTIONS} characters.`;
+    if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+
+    const preview = buildPreview(db, user, request);
+    if (preview.empty) return fail(409, 'CART_EMPTY', 'Your cart is empty.');
+    if (preview.fulfilment !== request.fulfilment) return fail(400, 'VALIDATION_ERROR', 'This store does not offer that option.');
+    if (!preview.canPlace) {
+      const b = preview.blockers[0];
+      return fail(409, b.code, b.message, { details: { blockers: preview.blockers } });
+    }
+    if (Number(request.expectedTotal) !== preview.total) {
+      return fail(409, 'PRICE_CHANGED', 'Prices in your cart have changed. Please review the new total.', { details: { total: preview.total } });
+    }
+
+    db.orderSeq = (db.orderSeq || 1000) + 1;
+    const now = new Date().toISOString();
+    const order = {
+      id: randomIdFor('ord'),
+      orderNumber: `AM${db.orderSeq}`,
+      userId: user.id,
+      status: 'placed',
+      statusHistory: [{ status: 'placed', at: now }],
+      fulfilment: preview.fulfilment,
+      store: { id: preview.store.id, name: preview.store.name, address: preview.store.address },
+      items: preview.items.map(({ issue: _i, availableQuantity: _a, stockStatus: _s, ...it }) => it),
+      itemCount: preview.itemCount,
+      priceLines: preview.priceLines,
+      total: preview.total,
+      payment: { method: 'cod', status: 'pending', label: codLabel(preview.fulfilment), amountDue: preview.total },
+      address: preview.address ? addressSnapshot(preview.address) : null,
+      pickup: preview.pickup,
+      instructions: request.instructions || null,
+      placedAt: now,
+      canCancel: true,
+    };
+    order.items.forEach((it) => {
+      db.sold[it.storeProductId] = (db.sold[it.storeProductId] || 0) + it.quantity;
+    });
+    db.orders.unshift(order);
+    db.idempotency[`${user.id}:${key}`] = { request, orderId: order.id };
+    delete db.carts[user.id];
+    syncStock(db);
+    await save();
+    return ok(publicOrder(order), 201);
+  }
+
+  const mine = () => db.orders.filter((o) => o.userId === user.id);
+
+  if (method === 'GET' && path === '/orders') {
+    const groups = { active: ACTIVE, completed: COMPLETED, cancelled: CANCELLED };
+    const list = query.status && groups[query.status] ? mine().filter((o) => groups[query.status].includes(o.status)) : mine();
+    const page = Math.max(1, Number(query.page) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(query.pageSize) || 20));
+    const items = list.slice((page - 1) * pageSize, page * pageSize).map(summary);
+    return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
+  }
+
+  const m = /^\/orders\/([^/]+)$/.exec(path);
+  if (method === 'GET' && m) {
+    const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
+    if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
+    return ok(publicOrder(order));
+  }
+
+  return null;
+}
+
