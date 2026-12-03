@@ -6,12 +6,20 @@
 //
 // NOTE: this calls an external service directly (not our backend). The query text and an
 // approximate location bias are sent to that provider.
+import { Platform } from 'react-native';
+
 import env from '../config/env';
 import { ApiError } from './apiClient';
 import { ERROR_CODES } from '../config/errorCodes';
 
 const INDIA_BBOX = '68.1,6.5,97.4,35.7'; // minLon,minLat,maxLon,maxLat
 const TIMEOUT_MS = 8000;
+
+// Public OSM services (e.g. photon.komoot.io) reject the default Android client user agent
+// ("okhttp/x") with 403, so phones identify the app instead. Browsers don't allow setting
+// User-Agent (and send their own), so it is only added on native. No personal data in it.
+export const GEOCODER_USER_AGENT = 'ApnaMart/1.0 (React Native)';
+export const geocoderHeaders = (os = Platform.OS) => (os === 'web' ? { Accept: 'application/json' } : { Accept: 'application/json', 'User-Agent': GEOCODER_USER_AGENT });
 
 export const isGeocoderConfigured = () => Boolean(env.geocoderUrl);
 
@@ -21,7 +29,7 @@ async function getJson(url, signal) {
   const onAbort = () => controller.abort('caller');
   signal?.addEventListener?.('abort', onAbort);
   try {
-    const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    const res = await fetch(url, { headers: geocoderHeaders(), signal: controller.signal });
     if (!res.ok) throw new ApiError({ code: res.status >= 500 ? ERROR_CODES.SERVER : ERROR_CODES.UNKNOWN, status: res.status });
     return await res.json();
   } catch (e) {

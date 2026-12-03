@@ -201,7 +201,9 @@ export default function LocationPickerScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.surfaceMuted },
-  mapArea: { ...StyleSheet.absoluteFillObject },
+  // Explicit fill: StyleSheet.absoluteFillObject no longer exists in React Native 0.88, and
+  // spreading it silently collapsed the map to zero height on phones.
+  mapArea: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   top: { position: 'absolute', left: spacing.lg, right: spacing.lg, top: 0 },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   searchShell: { borderRadius: radius.pill },

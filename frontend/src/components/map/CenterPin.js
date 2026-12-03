@@ -24,7 +24,7 @@ export default function CenterPin({ lifted = false }) {
 const PIN_H = 52;
 
 const styles = StyleSheet.create({
-  wrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  wrap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   // Shift up so the stem's tip sits exactly on the centre point.
   pin: { alignItems: 'center', marginBottom: PIN_H },
   lifted: { transform: [{ translateY: -10 }] },

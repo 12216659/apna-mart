@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import '../i18n';
-import { fromPhoton, searchPlaces } from '../services/geocoder';
+import { GEOCODER_USER_AGENT, fromPhoton, geocoderHeaders, searchPlaces } from '../services/geocoder';
 import * as addresses from '../services/addressService';
 import * as auth from '../services/authService';
 import { resetMockDb } from '../services/devMocks/mockAuth';
@@ -65,6 +65,13 @@ describe('geocoder (Photon adapter)', () => {
     expect(url.searchParams.get('bbox')).toBe('68.1,6.5,97.4,35.7');
     expect(url.searchParams.get('lat')).toBe('17.4');
     expect(res).toHaveLength(1);
+  });
+
+  it('identifies the app on phones (public Photon returns 403 for the default okhttp agent)', async () => {
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ features: [] }) }));
+    await searchPlaces('ameerpet');
+    expect(global.fetch.mock.calls[0][1].headers['User-Agent']).toBe(GEOCODER_USER_AGENT);
+    expect(geocoderHeaders('web')['User-Agent']).toBeUndefined(); // browsers send their own
   });
 
   it('turns network failures into NETWORK_ERROR', async () => {
