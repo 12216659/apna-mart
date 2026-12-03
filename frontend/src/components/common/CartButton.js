@@ -1,20 +1,19 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
 import { useCart } from '../../context/CartContext';
-import { colors, radius, shadows, spacing } from '../../theme';
+import { colors, radius } from '../../theme';
 
 /**
- * Header cart pill with live count from CartContext (synced everywhere).
- * `onDark` = white pill on the green Home header; default = green pill on white headers.
+ * Header cart button (identity v2): bag icon in a rounded square with a marigold count badge.
+ * `onDark` = translucent white on the teal header; default = outlined on white headers.
+ * The count comes from CartContext (synced everywhere).
  */
 export default function CartButton({ onPress, onDark = false, testID }) {
   const { t } = useTranslation();
   const { itemCount } = useCart();
-  const bg = onDark ? colors.surface : colors.primary;
-  const fg = onDark ? colors.textPrimary : colors.textOnPrimary;
   return (
     <Pressable
       testID={testID}
@@ -22,25 +21,37 @@ export default function CartButton({ onPress, onDark = false, testID }) {
       accessibilityRole="button"
       accessibilityLabel={t('cart.cartWithCount', { count: itemCount })}
       hitSlop={4}
-      style={({ pressed }) => [styles.pill, onDark && shadows.soft, { backgroundColor: bg, opacity: pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => [styles.box, onDark ? styles.onDark : styles.onLight, pressed && styles.pressed]}
     >
-      <Ionicons name="cart-outline" size={20} color={fg} />
-      <AppText variant="h3" color={fg} style={styles.count}>
-        {itemCount}
-      </AppText>
+      <Ionicons name="bag-handle-outline" size={21} color={onDark ? colors.textOnPrimary : colors.textPrimary} />
+      {itemCount > 0 ? (
+        <View style={styles.badge} importantForAccessibility="no-hide-descendants">
+          <AppText variant="micro" weight="extrabold" color={colors.dark}>
+            {itemCount > 99 ? '99+' : itemCount}
+          </AppText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: {
-    height: 44,
-    minWidth: 64,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    flexDirection: 'row',
+  box: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  onLight: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  onDark: { backgroundColor: colors.onPrimarySubtle },
+  pressed: { opacity: 0.75 },
+  badge: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.surface,
   },
-  count: { marginLeft: spacing.xs },
 });

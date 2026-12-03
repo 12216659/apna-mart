@@ -1,28 +1,37 @@
-// Brand palette (docs/DESIGN_SYSTEM.md §2). Components must use these tokens, never raw hex.
+// Apna Mart visual identity v2 ("Fresh Kirana", docs/DESIGN_SYSTEM.md §2).
+// Deep teal brand + marigold highlights on cool neutrals. Components must use these tokens,
+// never raw hex. Token NAMES are stable so every screen picks up the new identity.
 const colors = Object.freeze({
-  primary: '#159447',
-  primaryDark: '#107438',
-  primaryTint: '#E6F4EC',
-  accent: '#F5A623',
-  accentTint: '#FFF3DC',
-  background: '#F5F7F5',
+  primary: '#0F766E', // deep teal – brand, primary actions, selected states
+  primaryDark: '#115E59', // pressed states, text on tint
+  primaryTint: '#E6F4F1', // selected chips, success fills, price pills
+  primarySoft: '#CCEAE4', // borders on tinted surfaces
+  accent: '#F5A524', // marigold – savings, highlights, badges
+  accentTint: '#FFF4DC',
+  accentText: '#8A5300', // readable text on accentTint (4.5:1)
+  background: '#F5F6F8',
   surface: '#FFFFFF',
-  surfaceMuted: '#F1F3F1',
-  textPrimary: '#202820',
-  textSecondary: '#5F685F', // darkened from brand #727B72 for 4.5:1 on white/background (see textMuted)
-  textMuted: '#727B72', // brand secondary – use for large text (>=18pt) or non-essential hints only
+  surfaceMuted: '#F0F2F5',
+  textPrimary: '#111827',
+  textSecondary: '#4B5563', // 7:1 on white
+  textMuted: '#6B7280', // 4.8:1 – hints, captions
   textOnPrimary: '#FFFFFF',
-  border: '#E3E7E3',
-  danger: '#D64545',
-  dangerTint: '#FCE8E8',
-  success: '#159447',
-  info: '#2F80ED',
-  infoTint: '#E5EFFD',
-  dark: '#1E1F1E',
-  overlay: 'rgba(20, 28, 20, 0.45)',
-  onPrimarySubtle: 'rgba(255, 255, 255, 0.16)', // chips/controls sitting on green
-  skeleton: '#E7EBE7',
-  pastel: ['#DFF5E1', '#FDE3D6', '#FFF2C9', '#FCE1E4', '#DDEBFA', '#ECE3FA'],
+  border: '#E5E7EB',
+  borderStrong: '#D1D5DB',
+  danger: '#DC2626',
+  dangerTint: '#FDECEC',
+  success: '#0F766E',
+  info: '#2563EB',
+  infoTint: '#E8F0FE',
+  dark: '#0B1F1E', // ink – dark pills, overlays on images
+  overlay: 'rgba(11, 31, 30, 0.5)',
+  onPrimarySubtle: 'rgba(255, 255, 255, 0.16)', // chips/controls sitting on teal
+  onPrimaryMuted: 'rgba(255, 255, 255, 0.78)', // secondary text on teal
+  headerTop: '#0F766E', // gradient for the customer header
+  headerBottom: '#134E4A',
+  skeleton: '#E9ECEF',
+  // Soft, food-friendly backdrops for product/category images.
+  pastel: ['#E7F5EF', '#FDEFE4', '#FFF6D9', '#FBE9EC', '#E6F0FB', '#EFEAF9'],
 });
 
 // Deterministic pastel per id so a card keeps its colour across renders.

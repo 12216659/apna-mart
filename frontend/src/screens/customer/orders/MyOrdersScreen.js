@@ -1,5 +1,5 @@
 // My Orders (F6, basic): the customer's orders from GET /orders with status tabs, pagination and
-// pull-to-refresh. Tapping an order opens the order summary (full details + tracking in F9).
+// pull-to-refresh. Tapping opens Order details; active orders get a Track button (F9).
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { AsyncContent, CartButton, Header, Screen, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
 import OrderCard from '../../../components/order/OrderCard';
 import { flattenPages } from '../../../hooks/useCatalog';
-import { useOrders } from '../../../hooks/useOrders';
+import { isActive, useOrders } from '../../../hooks/useOrders';
 import { colors, spacing } from '../../../theme';
 
 const TABS = ['all', 'active', 'completed', 'cancelled'];
@@ -57,7 +57,9 @@ export default function MyOrdersScreen({ navigation }) {
               total={item.total}
               status={item.status}
               paymentStatusLabel={item.paymentStatusLabel}
-              onPress={() => navigation.navigate('OrderConfirmation', { orderId: item.id })}
+              onPress={() => navigation.navigate('OrderDetails', { orderId: item.id })}
+              onTrack={isActive(item.status) ? () => navigation.navigate('OrderTracking', { orderId: item.id }) : undefined}
+              trackLabel={item.fulfilment === 'pickup' ? t('track.viewPickup') : t('track.track')}
             />
           )}
         />

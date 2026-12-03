@@ -26,3 +26,16 @@ export function formatDate(value, lang = 'en', opts = { day: 'numeric', month: '
 export function formatDateTime(value, lang = 'en') {
   return formatDate(value, lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
+
+/** Display-only discount derived from the backend's price and MRP (e.g. 12 → "12% OFF"). */
+export function discountPercent(price, mrp) {
+  const p = Number(price);
+  const m = Number(mrp);
+  if (!Number.isFinite(p) || !Number.isFinite(m) || m <= 0 || p >= m) return 0;
+  return Math.floor(((m - p) / m) * 100);
+}
+
+/** Time of day, e.g. "4:21 pm" (tracking "updated at"). */
+export function formatTime(value, lang = 'en') {
+  return formatDate(value, lang, { hour: 'numeric', minute: '2-digit' });
+}

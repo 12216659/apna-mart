@@ -23,7 +23,8 @@
     "items_other": "{{count}} items",
     "comingSoon": "This screen is being built in phase {{phase}}.",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "searchFor": "Search for \"{{term}}\""
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -147,7 +148,9 @@
     "soldBy": "Sold by {{store}}",
     "soldByLabel": "Sold by",
     "moreFromStore": "More from this store",
-    "viewDetails": "View full details"
+    "viewDetails": "View full details",
+    "offTag": "{{percent}}% OFF",
+    "addCaps": "ADD"
   },
   "cart": {
     "viewCart": "View Cart",
@@ -395,7 +398,8 @@
     "noStoresTitle": "No stores within 500 m yet",
     "noStoresBody": "Apna Mart only shows stores within 500 m of your location. Try another location nearby.",
     "changeLocation": "Change location",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "radiusShort": "Stores within {{radius}}"
   },
   "stores": {
     "title": "Stores near you",
@@ -478,7 +482,6 @@
     "yourNote": "Your note: {{note}}",
     "viewMyOrders": "View my orders",
     "continueShopping": "Continue shopping",
-    "trackingSoon": "Live order tracking is coming in a later update.",
     "tabs": {
       "all": "All",
       "active": "Active",
@@ -898,6 +901,89 @@
       "pay": "Pay per delivery",
       "payNote": "Sample rate for development – the real rate is set by Apna Mart.",
       "logoutOffline": "You'll go offline and stop sharing your location."
+    }
+  },
+  "track": {
+    "track": "Track order",
+    "viewPickup": "Pickup status",
+    "viewDetails": "View order details",
+    "updatedAt": "Updated {{time}}",
+    "noEta": "Arrival time isn't available yet.",
+    "partnerRole": "Delivery partner",
+    "partnerIs": "{{name}} is delivering your order",
+    "waitingPartner": "Your order is ready. We're finding a delivery partner nearby.",
+    "pickupReady": "Your order is ready – collect it from {{store}}.",
+    "pickupNotYet": "We'll let you know when your order is ready for pickup.",
+    "paid": "Paid",
+    "toPay": "To pay",
+    "placedAt": "Placed {{time}} at {{store}}",
+    "map": {
+      "home": "Your address"
+    },
+    "title": {
+      "placed": "Order placed",
+      "confirmed": "Store accepted your order",
+      "preparing": "Packing your order",
+      "ready": "Ready – finding a partner",
+      "ready_for_pickup": "Ready for pickup",
+      "assigned": "Partner on the way to the store",
+      "picked_up": "Order picked up",
+      "out_for_delivery": "On the way to you",
+      "delivered": "Delivered",
+      "collected": "Collected",
+      "cancelled": "Order cancelled",
+      "rejected": "Store couldn't take this order"
+    },
+    "hint": {
+      "placed": "Waiting for {{store}} to accept.",
+      "confirmed": "{{store}} will start packing soon.",
+      "preparing": "{{store}} is packing your items.",
+      "ready": "Packed and waiting for a delivery partner.",
+      "ready_for_pickup": "Show your order number at {{store}}.",
+      "assigned": "{{partner}} is heading to {{store}}.",
+      "picked_up": "{{partner}} has your order.",
+      "out_for_delivery": "{{partner}} is on the way. Keep your delivery code ready.",
+      "delivered": "Enjoy your order!",
+      "collected": "You collected this order.",
+      "cancelled": "This order was cancelled.",
+      "rejected": "The store couldn't take this order."
+    },
+    "banner": {
+      "offline": "You're offline – showing the last known status.",
+      "partnerOffline": "{{name}} seems to be offline. The map will update when they're back.",
+      "noLocation": "Waiting for {{name}}'s location…",
+      "stale": "{{name}}'s location hasn't updated for a few minutes."
+    },
+    "code": {
+      "title": "Delivery code",
+      "hint": "Share this code with the delivery partner only when you receive your order.",
+      "fullHint": "Show or read this code to {{name}} when you receive your order.",
+      "a11y": "Delivery code {{code}}",
+      "unavailable": "The code will appear here shortly.",
+      "notYet": "The code appears once a delivery partner is on the way.",
+      "triesLeft_one": "{{count}} try left for the partner",
+      "triesLeft_other": "{{count}} tries left for the partner"
+    },
+    "cancel": {
+      "cta": "Cancel order",
+      "title": "Cancel this order?",
+      "body": "You can cancel until the store accepts it. Nothing is charged for Cash on Delivery ({{amount}}).",
+      "confirm": "Cancel order",
+      "done": "Order cancelled",
+      "tooLate": "The store has already accepted this order, so it can't be cancelled in the app.",
+      "placeholder": "Tell us why",
+      "youCancelled": "You cancelled this order: {{reason}}",
+      "reasons": {
+        "changedMind": "Changed my mind",
+        "orderedByMistake": "Ordered by mistake",
+        "tooLong": "Taking too long",
+        "other": "Other reason"
+      }
+    },
+    "success": {
+      "title": "Order Delivered Successfully!",
+      "body": "Your order from {{store}} was delivered by {{partner}}.",
+      "paid": "Paid · {{method}}"
     }
   }
 }

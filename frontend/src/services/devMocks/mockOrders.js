@@ -190,13 +190,74 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
   }
 
-  const m = /^\/orders\/([^/]+)$/.exec(path);
-  if (method === 'GET' && m) {
-    const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
-    if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
+  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/cancel)?$/.exec(path);
+  if (!m) return null;
+  const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
+  if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
+
+  if (method === 'GET' && !m[2]) return ok(publicOrder(order));
+
+  // ---- F9: live tracking (polled every ~10 s; a socket pushes the same shape later) ----
+  if (method === 'GET' && m[2] === '/tracking') return ok(tracking(db, order));
+
+  // The customer reads this code to the delivery partner; never exposed on partner/shop endpoints.
+  if (method === 'GET' && m[2] === '/delivery-otp') {
+    const code = (db.deliveryOtps || {})[order.id];
+    if (!code || !OTP_VISIBLE.includes(order.status)) return fail(409, 'OTP_NOT_AVAILABLE', 'The delivery code appears once a delivery partner is assigned.');
+    return ok({ code: code.code, attemptsLeft: code.attemptsLeft });
+  }
+
+  if (method === 'POST' && m[2] === '/cancel') {
+    if (order.status !== 'placed') return fail(409, 'CANNOT_CANCEL', 'The store has already started on this order, so it can’t be cancelled in the app. Please contact support.');
+    const reason = String(body.reason || '').trim();
+    if (reason.length < 3 || reason.length > 200) return fail(400, 'VALIDATION_ERROR', 'Tell us why (3–200 characters).', { fieldErrors: { reason: 'Tell us why (3–200 characters).' } });
+    order.status = 'cancelled';
+    order.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() });
+    order.cancelReason = reason;
+    order.canCancel = false;
+    order.items.forEach((it) => {
+      db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
+      syncCatalog(db);
+      const inv = INVENTORY.find((i) => i.id === it.storeProductId);
+      recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: order.orderNumber, balance: inv?.availableQuantity });
+    });
+    await save();
     return ok(publicOrder(order));
   }
 
   return null;
+}
+
+const OTP_VISIBLE = ['assigned', 'picked_up', 'out_for_delivery'];
+const LOCATION_STALE_MS = 2 * 60 * 1000;
+
+/** Live view of one order: map points, partner (name, vehicle, last fix) and status. */
+function tracking(db, o) {
+  const s = STORE[o.store.id];
+  const d = o.delivery;
+  const partnerState = d ? (db.partners || {})[d.partnerId] : null;
+  const last = d?.lastLocation || null;
+  const live = OTP_VISIBLE.includes(o.status);
+  return {
+    orderId: o.id,
+    orderNumber: o.orderNumber,
+    status: o.status,
+    fulfilment: o.fulfilment,
+    statusHistory: o.statusHistory,
+    store: { name: s.name, address: s.address, latitude: s.latitude, longitude: s.longitude },
+    destination: o.fulfilment === 'delivery' && o.address ? { latitude: o.address.latitude, longitude: o.address.longitude, label: [o.address.house, o.address.area].filter(Boolean).join(', ') } : null,
+    partner: d
+      ? {
+          name: d.partnerName,
+          vehicleType: partnerState?.vehicle?.type ?? null,
+          online: Boolean(partnerState?.online),
+          location: live && last ? { latitude: last.latitude, longitude: last.longitude, at: last.at } : null,
+          locationStale: live && last ? Date.now() - new Date(last.at).getTime() > LOCATION_STALE_MS : null,
+        }
+      : null,
+    etaMinutes: null, // no routing provider yet – never invented
+    pollAfterSeconds: live ? 10 : 30,
+    updatedAt: new Date().toISOString(),
+  };
 }
 

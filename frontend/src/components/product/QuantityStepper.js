@@ -11,7 +11,7 @@ import { colors, radius } from '../../theme';
  */
 export default function QuantityStepper({ value, onIncrement, onDecrement, max, busy = false, size = 'md', testID }) {
   const { t } = useTranslation();
-  const dims = size === 'sm' ? { h: 32, icon: 16, w: 32 } : { h: 40, icon: 18, w: 40 };
+  const dims = size === 'sm' ? { h: 32, icon: 16, w: 30 } : { h: 42, icon: 18, w: 40 };
   const atMax = max != null && value >= max;
 
   return (
@@ -50,7 +50,7 @@ export default function QuantityStepper({ value, onIncrement, onDecrement, max, 
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  wrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primary, borderRadius: radius.sm, alignSelf: 'flex-start' },
   btn: { height: '100%', alignItems: 'center', justifyContent: 'center' },
   value: { minWidth: 24, alignItems: 'center' },
 });

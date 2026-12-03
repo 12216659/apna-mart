@@ -30,16 +30,10 @@ import OpenStatusBadge from '../../../components/store/OpenStatusBadge';
 import useCartActions from '../../../hooks/useCartActions';
 import useFavourites from '../../../hooks/useFavourites';
 import { flattenPages, useStore, useStoreProduct, useStoreProducts } from '../../../hooks/useCatalog';
-import { formatCurrency, formatDistance } from '../../../utils/format';
+import { discountPercent, formatCurrency, formatDistance } from '../../../utils/format';
 import { colors, pastelFor, radius, shadows, spacing } from '../../../theme';
 
-/** Display-only discount derived from the backend's price and MRP. */
-export function discountPercent(price, mrp) {
-  const p = Number(price);
-  const m = Number(mrp);
-  if (!Number.isFinite(p) || !Number.isFinite(m) || m <= 0 || p >= m) return 0;
-  return Math.floor(((m - p) / m) * 100);
-}
+export { discountPercent }; // kept for existing imports/tests
 
 function Stat({ label, value, onPress }) {
   const body = (

@@ -338,5 +338,30 @@ The app sends location **only while online**, in the foreground, every ~15 s / 2
 ### History
 `GET /delivery/history?page&pageSize` → Page<`{ orderId, orderNumber, storeName, dropArea, deliveredAt, earning, cashCollected }`> (newest first) + `summary: { today, week }` each `{ deliveries, earnings, cashCollected }`. Payout per delivery is set by admin (F10); the dev mock uses a sample ₹25.
 
+## Order details, tracking & delivery code (F9)
+
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `GET /orders/:id/tracking` | – | Tracking (below) | 404 |
+| `GET /orders/:id/delivery-otp` | – | `{ code, attemptsLeft }` | 409 `OTP_NOT_AVAILABLE` (no partner yet / already delivered) · 404 |
+| `POST /orders/:id/cancel` | `{ reason }` (3–200) | Order (`status: "cancelled"`, `cancelReason`) — stock is restored | 409 `CANNOT_CANCEL` (only while `placed`, i.e. before the store accepts) · 400 |
+
+```json
+// Tracking
+{ "orderId", "orderNumber", "status", "fulfilment", "statusHistory": [{ "status", "at" }],
+  "store": { "name", "address", "latitude", "longitude" },
+  "destination": { "latitude", "longitude", "label" } | null,          // delivery only
+  "partner": { "name", "vehicleType", "online",
+               "location": { "latitude", "longitude", "at" } | null,  // only while assigned / picked up / out for delivery
+               "locationStale": true | false | null } | null,           // last fix older than 2 min
+  "etaMinutes": null,                                                   // null until a routing provider exists – never invented
+  "pollAfterSeconds": 10, "updatedAt": "ISO-8601" }
+```
+**Live updates:** the app polls `/tracking` every `pollAfterSeconds` (10 s during an active delivery) while the screen is open and the app is in the foreground. When `SOCKET_URL` is configured the backend should push the same Tracking shape as `order:status` / `order:location` on room `order:<id>`; polling stays as the fallback. Banners: device offline, partner offline, partner location stale.
+
+**Delivery code:** shown to the customer from `assigned` until delivered, together with how many tries the partner has left. It is the same 4-digit code the partner must enter (F8); it never appears in partner or shop responses.
+
+Order objects also carry `cancelReason` (customer cancelled) and `rejectReason` (store rejected) when set.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

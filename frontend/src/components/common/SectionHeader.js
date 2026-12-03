@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
@@ -14,9 +15,12 @@ export default function SectionHeader({ title, actionLabel, onAction, style }) {
       </AppText>
       {onAction ? (
         <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${actionLabel || t('common.seeAll')}: ${title}`}>
-          <AppText variant="bodySm" color={colors.textSecondary}>
-            {actionLabel || t('common.seeAll')}
-          </AppText>
+          <View style={styles.action}>
+            <AppText variant="label" color={colors.primary}>
+              {actionLabel || t('common.seeAll')}
+            </AppText>
+            <Ionicons name="chevron-forward" size={14} color={colors.primary} />
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -24,6 +28,7 @@ export default function SectionHeader({ title, actionLabel, onAction, style }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xxl, marginBottom: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   title: { flex: 1 },
 });

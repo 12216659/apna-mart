@@ -17,7 +17,7 @@ export default function IconButton({
   size = touchTarget,
   iconSize,
   badge,
-  rounded = 'circle',
+  rounded = 'square', // identity v2: rounded squares; pass 'circle' for round buttons
   disabled,
   style,
   testID,
@@ -25,7 +25,7 @@ export default function IconButton({
   accessibilityState,
 }) {
   const palette = {
-    surface: { bg: colors.surface, fg: colors.textPrimary, shadow: shadows.soft },
+    surface: { bg: colors.surface, fg: colors.textPrimary, shadow: shadows.none, border: colors.border },
     primary: { bg: colors.primary, fg: colors.textOnPrimary, shadow: shadows.none },
     dark: { bg: colors.dark, fg: colors.textOnPrimary, shadow: shadows.none },
     tint: { bg: colors.primaryTint, fg: colors.primary, shadow: shadows.none },
@@ -50,7 +50,9 @@ export default function IconButton({
         {
           width: size,
           height: size,
-          borderRadius: rounded === 'circle' ? radius.pill : radius.sm,
+          borderRadius: rounded === 'circle' ? radius.pill : radius.md,
+          borderWidth: palette.border ? 1 : 0,
+          borderColor: palette.border,
           backgroundColor: palette.bg,
           opacity: disabled ? 0.4 : pressed ? 0.75 : 1,
         },

@@ -1,8 +1,12 @@
-// Customer Home (reference: centre phone). Everything shown comes from GET /home for the
-// selected point; no ratings, delivery times or stock are invented when absent.
+// Customer Home (identity v2, quick-commerce layout): teal header with location + cart, a search
+// bar that stays pinned while scrolling (cycling the backend's popular searches), offers, category
+// grid, "Popular near you" product rail with ADD buttons, and nearby stores. Everything shown comes
+// from GET /home for the selected point; no ratings, delivery times or stock are invented.
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -25,39 +29,55 @@ import {
 import CategoryTile from '../../../components/product/CategoryTile';
 import ProductCard from '../../../components/product/ProductCard';
 import StoreCard from '../../../components/store/StoreCard';
-import RadiusNotice from '../../../components/store/RadiusNotice';
-import { useHome } from '../../../hooks/useCatalog';
+import { useHome, usePopularSearches } from '../../../hooks/useCatalog';
 import useCartActions from '../../../hooks/useCartActions';
 import { useNotifications } from '../../../context/NotificationContext';
 import { categoryIcon } from '../../../utils/categoryIcon';
+import { formatDistance } from '../../../utils/format';
 import { colors, radius, spacing } from '../../../theme';
 
-function Header({ navigation }) {
+const GRADIENT = [colors.headerTop, colors.headerBottom];
+
+function TopBar({ navigation, radiusMetres }) {
   const { t } = useTranslation();
   const { unreadCount } = useNotifications();
   return (
-    <SafeAreaView edges={['top']} style={styles.header}>
-      <View style={styles.topRow}>
-        <LocationBar onPress={() => navigation.navigate('AddressList', { mode: 'select' })} />
-        <View style={styles.actions}>
-          <IconButton icon="notifications-outline" variant="onDark" size={40} badge={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} accessibilityLabel={t('home.notifications')} />
-          <CartButton onDark onPress={() => navigation.navigate('Cart')} testID="home-cart" />
+    <LinearGradient colors={GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }}>
+      <SafeAreaView edges={['top']} style={styles.topBar}>
+        <View style={styles.topRow}>
+          <LocationBar onPress={() => navigation.navigate('AddressList', { mode: 'select' })} />
+          <View style={styles.actions}>
+            <IconButton icon="notifications-outline" variant="onDark" size={44} rounded="square" badge={unreadCount || undefined} onPress={() => navigation.navigate('Notifications')} accessibilityLabel={t('home.notifications')} />
+            <CartButton onDark onPress={() => navigation.navigate('Cart')} testID="home-cart" />
+          </View>
         </View>
-      </View>
-      <SearchBar onPress={() => navigation.navigate('Search')} placeholder={t('home.searchPlaceholder')} testID="home-search" />
-      <AppText variant="h1" color={colors.textOnPrimary} style={styles.headline} accessibilityRole="header">
-        {t('home.headline')}
-      </AppText>
-    </SafeAreaView>
+        <View style={styles.radiusPill} accessible accessibilityLabel={t('location.radiusNotice', { radius: formatDistance(radiusMetres) })}>
+          <Ionicons name="navigate-circle" size={14} color={colors.accent} />
+          <AppText variant="caption" color={colors.onPrimaryMuted}>
+            {t('home.radiusShort', { radius: formatDistance(radiusMetres) })}
+          </AppText>
+        </View>
+      </SafeAreaView>
+    </LinearGradient>
+  );
+}
+
+/** Pinned while the page scrolls (ScrollView stickyHeaderIndices). */
+function StickySearch({ navigation, hints }) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.searchWrap}>
+      <SearchBar onPress={() => navigation.navigate('Search')} placeholder={t('home.searchPlaceholder')} hints={hints} testID="home-search" />
+    </View>
   );
 }
 
 function LoadingBody() {
   return (
     <View style={styles.body}>
+      <Skeleton height={120} borderRadius={radius.lg} style={styles.skBanner} />
       <Skeleton width="45%" height={20} style={styles.skTitle} />
       <SkeletonTileGrid count={8} />
-      <Skeleton height={128} borderRadius={radius.lg} style={styles.skBanner} />
       <SkeletonStoreRow />
       <SkeletonStoreRow />
     </View>
@@ -67,6 +87,7 @@ function LoadingBody() {
 export default function HomeScreen({ navigation }) {
   const { t } = useTranslation();
   const home = useHome();
+  const popular = usePopularSearches();
   const cart = useCartActions();
   const data = home.data;
   const noStores = data && !data.nearbyStores?.length;
@@ -80,10 +101,12 @@ export default function HomeScreen({ navigation }) {
       <StatusBar style="light" />
       <ScrollView
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={[1]}
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={home.refetch} tintColor={colors.primary} />}
       >
-        <Header navigation={navigation} />
+        <TopBar navigation={navigation} radiusMetres={data?.radiusMetres ?? 500} />
+        <StickySearch navigation={navigation} hints={popular.data} />
 
         {home.isLoading ? (
           <LoadingBody />
@@ -104,29 +127,18 @@ export default function HomeScreen({ navigation }) {
           </View>
         ) : (
           <View style={styles.body}>
-            <RadiusNotice />
-
-            <SectionHeader title={t('home.shopByCategory')} onAction={() => navigation.navigate('Categories')} />
-            <View style={styles.grid}>
-              {(data.categories || []).slice(0, 8).map((c) => (
-                <CategoryTile key={c.id} id={c.id} name={c.name} imageUrl={c.imageUrl} isNew={c.isNew} fallbackIcon={categoryIcon(c.slug)} onPress={() => openCategory(c)} />
-              ))}
-            </View>
-
             {data.banners?.length ? (
               <View style={styles.banners}>
                 <BannerCarousel banners={data.banners} onPress={(b) => b.target?.type === 'category' && openCategory({ id: b.target.id })} />
               </View>
             ) : null}
 
-            <SectionHeader title={t('home.nearbyStores')} onAction={() => navigation.navigate('StoresTab')} />
-            <Card padded={false} style={styles.storeCard}>
-              {data.nearbyStores.slice(0, 5).map((s, i) => (
-                <View key={s.id} style={i > 0 && styles.divider}>
-                  <StoreCard {...s} onPress={() => openStore(s.id)} />
-                </View>
+            <SectionHeader title={t('home.shopByCategory')} actionLabel={t('common.seeAll')} onAction={() => navigation.navigate('Categories')} />
+            <View style={styles.grid}>
+              {(data.categories || []).slice(0, 8).map((c) => (
+                <CategoryTile key={c.id} id={c.id} name={c.name} imageUrl={c.imageUrl} isNew={c.isNew} fallbackIcon={categoryIcon(c.slug)} onPress={() => openCategory(c)} />
               ))}
-            </Card>
+            </View>
 
             {data.popularProducts?.length ? (
               <>
@@ -136,30 +148,39 @@ export default function HomeScreen({ navigation }) {
                   data={data.popularProducts}
                   keyExtractor={(p) => p.id}
                   showsHorizontalScrollIndicator={false}
+                  style={styles.rail}
                   contentContainerStyle={styles.products}
                   renderItem={({ item }) => (
-                    <View style={styles.productWrap}>
-                      <ProductCard
-                        id={item.productId}
-                        name={item.name}
-                        unitLabel={`${item.unitLabel} · ${item.storeName}`}
-                        imageUrl={item.imageUrl}
-                        price={item.price}
-                        mrp={item.mrp}
-                        outOfStock={item.stockStatus === 'out_of_stock'}
-                        maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
-                        quantityInCart={cart.quantityOf(item)}
-                        busy={cart.isBusy(item)}
-                        onPress={() => openProduct(item.storeId, item.productId)}
-                        onAdd={() => cart.add(item)}
-                        onIncrement={() => cart.increment(item)}
-                        onDecrement={() => cart.decrement(item)}
-                      />
-                    </View>
+                    <ProductCard
+                      compact
+                      id={item.productId}
+                      name={item.name}
+                      unitLabel={item.unitLabel}
+                      imageUrl={item.imageUrl}
+                      price={item.price}
+                      mrp={item.mrp}
+                      outOfStock={item.stockStatus === 'out_of_stock'}
+                      maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+                      quantityInCart={cart.quantityOf(item)}
+                      busy={cart.isBusy(item)}
+                      onPress={() => openProduct(item.storeId, item.productId)}
+                      onAdd={() => cart.add(item)}
+                      onIncrement={() => cart.increment(item)}
+                      onDecrement={() => cart.decrement(item)}
+                    />
                   )}
                 />
               </>
             ) : null}
+
+            <SectionHeader title={t('home.nearbyStores')} actionLabel={t('common.seeAll')} onAction={() => navigation.navigate('StoresTab')} />
+            <Card padded={false} style={styles.storeCard}>
+              {data.nearbyStores.slice(0, 5).map((s, i) => (
+                <View key={s.id} style={i > 0 && styles.divider}>
+                  <StoreCard {...s} onPress={() => openStore(s.id)} />
+                </View>
+              ))}
+            </Card>
           </View>
         )}
       </ScrollView>
@@ -170,25 +191,20 @@ export default function HomeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  scroll: { paddingBottom: spacing.xxxl },
-  header: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.screen,
-    paddingBottom: spacing.xl,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.md, gap: spacing.md },
+  scroll: { paddingBottom: 110 }, // room for the floating cart bar + tab bar
+  topBar: { paddingHorizontal: spacing.screen, paddingBottom: spacing.sm },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.sm, gap: spacing.md },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headline: { marginTop: spacing.lg },
-  body: { paddingHorizontal: spacing.screen, paddingTop: spacing.lg, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  radiusPill: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.xs, marginLeft: 26 },
+  searchWrap: { backgroundColor: colors.headerBottom, paddingHorizontal: spacing.screen, paddingTop: spacing.xs, paddingBottom: spacing.md },
+  body: { paddingHorizontal: spacing.screen, paddingTop: spacing.md, width: '100%', maxWidth: 900, alignSelf: 'center' },
   center: { alignItems: 'center', marginTop: spacing.xl },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -spacing.xs },
-  banners: { marginTop: spacing.xl },
-  storeCard: { paddingHorizontal: spacing.lg },
+  banners: { marginTop: spacing.xs },
+  rail: { marginHorizontal: -spacing.screen },
+  products: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingBottom: spacing.xs },
+  storeCard: { paddingHorizontal: spacing.md },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  products: { gap: spacing.md, paddingRight: spacing.screen },
-  productWrap: { width: 164 },
   skTitle: { marginTop: spacing.lg, marginBottom: spacing.md },
-  skBanner: { marginVertical: spacing.xl },
+  skBanner: { marginTop: spacing.sm },
 });

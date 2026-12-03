@@ -134,12 +134,10 @@ export default function OrderConfirmationScreen({ navigation, route }) {
           </Card>
 
           <View style={styles.actions}>
+            <Button title={isPickup ? t('track.viewPickup') : t('track.track')} icon="navigate" onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })} testID="confirmation-track" />
             <Button title={t('orders.viewMyOrders')} variant="secondary" onPress={goOrders} testID="confirmation-orders" />
-            <Button title={t('orders.continueShopping')} onPress={goHome} testID="confirmation-home" />
+            <Button title={t('orders.continueShopping')} variant="ghost" onPress={goHome} testID="confirmation-home" />
           </View>
-          <AppText variant="caption" color={colors.textSecondary} style={[styles.center, styles.gapMd]}>
-            {t('orders.trackingSoon')}
-          </AppText>
         </View>
       </ScrollView>
     </Screen>

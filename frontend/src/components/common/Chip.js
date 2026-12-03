@@ -7,8 +7,8 @@ import { colors, radius, spacing } from '../../theme';
 const TONES = {
   neutral: { bg: colors.surfaceMuted, fg: colors.textSecondary },
   primary: { bg: colors.primaryTint, fg: colors.primaryDark },
-  accent: { bg: colors.accentTint, fg: '#8A5A00' },
-  highlight: { bg: '#FFE27A', fg: colors.textPrimary }, // "In-store price" style from the reference
+  accent: { bg: colors.accentTint, fg: colors.accentText },
+  highlight: { bg: colors.accent, fg: colors.dark }, // marigold savings / promo tag
   danger: { bg: colors.dangerTint, fg: colors.danger },
   info: { bg: colors.infoTint, fg: colors.info },
 };
@@ -20,10 +20,12 @@ export default function Chip({ label, tone = 'neutral', icon, selected, onPress,
       ? { bg: colors.surface, fg: colors.primaryDark }
       : { bg: colors.onPrimarySubtle, fg: colors.textOnPrimary }
     : selected
-      ? { bg: colors.primary, fg: colors.textOnPrimary }
-      : TONES[tone] || TONES.neutral;
+      ? { bg: colors.primaryTint, fg: colors.primaryDark, border: colors.primary }
+      : onPress
+        ? { bg: colors.surface, fg: colors.textPrimary, border: colors.border } // filter chip at rest
+        : TONES[tone] || TONES.neutral;
   const body = (
-    <View style={[styles.chip, { backgroundColor: t.bg }, onPress && styles.interactive, style]}>
+    <View style={[styles.chip, { backgroundColor: t.bg }, onPress && styles.interactive, onPress && { borderColor: t.border || 'transparent' }, style]}>
       {icon ? <Ionicons name={icon} size={14} color={t.fg} style={styles.icon} /> : null}
       <AppText variant="label" color={t.fg} numberOfLines={1}>
         {label}
@@ -54,6 +56,6 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.sm,
   },
-  interactive: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.pill, minHeight: 36 },
+  interactive: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, minHeight: 34, borderWidth: 1 },
   icon: { marginRight: 4 },
 });

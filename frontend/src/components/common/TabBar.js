@@ -3,67 +3,65 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
-import { colors, shadows, spacing } from '../../theme';
+import { colors, spacing } from '../../theme';
 
 /**
- * Custom bottom tab bar matching the reference: white, rounded top, outline icons;
- * the active tab shows a filled green icon, its label and a short green underline.
- * Each route passes `options.tabBarIcon` as an Ionicons base name (e.g. "home").
+ * Bottom tab bar (identity v2): flat white bar with a hairline top border; the active tab gets a
+ * teal bar along its top edge, a filled icon and a bold label (labels always visible).
+ * `accessory` renders just above the bar – e.g. the floating cart bar on customer tabs.
+ * Each route passes `options.tabBarIconName` as an Ionicons base name (e.g. "home").
  */
-export default function TabBar({ state, descriptors, navigation }) {
+export default function TabBar({ state, descriptors, navigation, accessory }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, shadows.raised, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} accessibilityRole="tablist">
-      {state.routes.map((route, index) => {
-        const { options } = descriptors[route.key];
-        const focused = state.index === index;
-        const label = options.tabBarLabel ?? options.title ?? route.name;
-        const iconBase = options.tabBarIconName || 'ellipse';
-        const badge = options.tabBarBadge;
+    <View>
+      {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]} accessibilityRole="tablist">
+        {state.routes.map((route, index) => {
+          const { options } = descriptors[route.key];
+          const focused = state.index === index;
+          const label = options.tabBarLabel ?? options.title ?? route.name;
+          const iconBase = options.tabBarIconName || 'ellipse';
+          const badge = options.tabBarBadge;
 
-        const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
-        };
+          const onPress = () => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          };
 
-        return (
-          <Pressable
-            key={route.key}
-            onPress={onPress}
-            onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={typeof label === 'string' ? label : route.name}
-            testID={`tab-${route.name}`}
-            style={styles.item}
-          >
-            <View>
-              <Ionicons name={focused ? iconBase : `${iconBase}-outline`} size={24} color={focused ? colors.primary : colors.textSecondary} />
-              {badge ? <View style={styles.dot} /> : null}
-            </View>
-            {/* Labels are always visible (icons alone aren't clear enough); the active tab is green + underlined. */}
-            <AppText variant="micro" color={focused ? colors.primary : colors.textSecondary} numberOfLines={1} style={styles.label}>
-              {label}
-            </AppText>
-            <View style={[styles.indicator, !focused && styles.indicatorHidden]} />
-          </Pressable>
-        );
-      })}
+          return (
+            <Pressable
+              key={route.key}
+              onPress={onPress}
+              onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={typeof label === 'string' ? label : route.name}
+              testID={`tab-${route.name}`}
+              style={styles.item}
+            >
+              <View style={[styles.indicator, focused && styles.indicatorOn]} />
+              <View>
+                <Ionicons name={focused ? iconBase : `${iconBase}-outline`} size={23} color={focused ? colors.primary : colors.textMuted} />
+                {badge ? <View style={styles.dot} /> : null}
+              </View>
+              <AppText variant="micro" weight={focused ? 'extrabold' : 'semibold'} color={focused ? colors.primary : colors.textMuted} numberOfLines={1} style={styles.label}>
+                {label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: spacing.md,
-  },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 48 },
-  label: { marginTop: 2 },
-  indicator: { width: 22, height: 3, borderRadius: 2, backgroundColor: colors.primary, marginTop: 3 },
-  indicatorHidden: { backgroundColor: 'transparent' },
+  accessory: { position: 'absolute', left: 0, right: 0, bottom: '100%' },
+  bar: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 52, paddingTop: spacing.sm },
+  indicator: { position: 'absolute', top: 0, width: 32, height: 3, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: 'transparent' },
+  indicatorOn: { backgroundColor: colors.primary },
+  label: { marginTop: 3 },
   dot: { position: 'absolute', top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
 });

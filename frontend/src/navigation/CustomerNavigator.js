@@ -21,6 +21,10 @@ import CartScreen from '../screens/customer/cart/CartScreen';
 import CheckoutScreen from '../screens/customer/checkout/CheckoutScreen';
 import OrderConfirmationScreen from '../screens/customer/orders/OrderConfirmationScreen';
 import MyOrdersScreen from '../screens/customer/orders/MyOrdersScreen';
+import OrderDetailsScreen from '../screens/customer/orders/OrderDetailsScreen';
+import OrderTrackingScreen from '../screens/customer/orders/OrderTrackingScreen';
+import DeliverySuccessScreen from '../screens/customer/orders/DeliverySuccessScreen';
+import DeliveryOtpScreen from '../screens/customer/orders/DeliveryOtpScreen';
 import env from '../config/env';
 import { placeholder } from './placeholder';
 
@@ -42,10 +46,6 @@ function CustomerTabs() {
 
 // Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
 const STACK_ROUTES = [
-  ['OrderDetails', 'Order details', 'F9'],
-  ['OrderTracking', 'Track order', 'F9'],
-  ['DeliveryOtp', 'Delivery OTP', 'F9'],
-  ['DeliverySuccess', 'Delivered', 'F9'],
   ['Notifications', 'Notifications', 'F11'],
   ['EditProfile', 'Edit profile', 'F2'],
   ['LanguageSettings', 'Language', 'F11'],
@@ -73,6 +73,10 @@ export default function CustomerNavigator() {
       <Stack.Screen name="Cart" component={CartScreen} />
       <Stack.Screen name="Checkout" component={CheckoutScreen} />
       <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false }} />
+      <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
+      <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />
+      <Stack.Screen name="DeliveryOtp" component={DeliveryOtpScreen} />
+      <Stack.Screen name="DeliverySuccess" component={DeliverySuccessScreen} options={{ gestureEnabled: false }} />
       {STACK_ROUTES.map(([name, title, phase]) => (
         <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
       ))}

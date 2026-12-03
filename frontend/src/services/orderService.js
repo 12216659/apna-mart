@@ -30,3 +30,8 @@ export const getOrders = async ({ status, page = 1, pageSize = 20, signal } = {}
   unwrap(await api.get('/orders', { query: { status: status || undefined, page, pageSize }, signal }));
 
 export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}`, { signal }));
+
+// ---- F9: tracking, delivery code, cancel ----
+export const getTracking = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/tracking`, { signal }));
+export const getDeliveryOtp = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/delivery-otp`, { signal }));
+export const cancelOrder = async (id, reason) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason }));

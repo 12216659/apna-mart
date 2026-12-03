@@ -5,7 +5,8 @@ import { colors, variants, fontFamilyFor, lineHeightFor, MAX_FONT_SCALE } from '
 
 /**
  * The only Text used in the app: picks the right font for the active language
- * (Urbanist / Noto Telugu / Noto Devanagari) and applies the type scale.
+ * (Plus Jakarta Sans / Noto Telugu / Noto Devanagari) and applies the type scale.
+ * Tight letter-spacing is applied to Latin only (it hurts Indic matras).
  */
 export default function AppText({ variant = 'body', weight, color = colors.textPrimary, align, style, children, ...rest }) {
   const { lang } = useLanguage();
@@ -20,6 +21,7 @@ export default function AppText({ variant = 'body', weight, color = colors.textP
           lineHeight: lineHeightFor(variant, lang),
           color,
           textAlign: align,
+          letterSpacing: lang === 'en' ? v.letterSpacing : undefined,
         },
         style,
       ]}

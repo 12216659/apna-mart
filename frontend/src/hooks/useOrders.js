@@ -1,6 +1,6 @@
 // F6 data hooks: checkout preview, idempotent place-order, order list and order details.
 import { useCallback, useRef, useState } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -84,10 +84,78 @@ export function useOrders(status) {
   });
 }
 
+export const ACTIVE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
+export const CODE_STATUSES = ['assigned', 'picked_up', 'out_for_delivery'];
+export const isActive = (status) => ACTIVE_STATUSES.includes(status);
+
+/** Order details; refreshes every 20 s while the order is still in progress. */
 export function useOrder(orderId) {
   return useQuery({
     queryKey: ['order', orderId],
     queryFn: ({ signal }) => orderService.getOrder(orderId, { signal }),
     enabled: Boolean(orderId),
+    refetchInterval: (q) => (isActive(q.state.data?.status) ? 20_000 : false),
   });
+}
+
+/**
+ * Live tracking (F9). Polls GET /orders/:id/tracking at the backend's `pollAfterSeconds` while the
+ * screen is mounted and the app is in the foreground; stops once the order is finished. A socket
+ * (SOCKET_URL) can later push the same shape into this query with queryClient.setQueryData.
+ */
+export function useTracking(orderId) {
+  return useQuery({
+    queryKey: ['tracking', orderId],
+    queryFn: ({ signal }) => orderService.getTracking(orderId, { signal }),
+    enabled: Boolean(orderId),
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (d && !isActive(d.status)) return false;
+      return (d?.pollAfterSeconds ?? 10) * 1000;
+    },
+    refetchIntervalInBackground: false,
+  });
+}
+
+/** The customer's delivery code, only while a partner is on the job. */
+export function useDeliveryCode(orderId, status) {
+  const visible = CODE_STATUSES.includes(status);
+  return useQuery({
+    queryKey: ['deliveryCode', orderId],
+    queryFn: ({ signal }) => orderService.getDeliveryOtp(orderId, { signal }),
+    enabled: Boolean(orderId) && visible,
+    refetchInterval: visible ? 15_000 : false, // attempts left changes as the partner tries
+  });
+}
+
+export function useCancelOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, reason }) => orderService.cancelOrder(orderId, reason),
+    onSuccess: (order) => {
+      qc.setQueryData(['order', order.id], order);
+      qc.invalidateQueries({ queryKey: ['orders'] });
+      qc.invalidateQueries({ queryKey: ['tracking', order.id] });
+      ['storeProducts', 'storeProduct', 'home'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+}
+
+/** Timeline steps from the backend status history (delivery and pickup have different paths). */
+export function buildSteps(order) {
+  if (!order) return [];
+  const pickup = order.fulfilment === 'pickup';
+  const path = pickup ? ['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'collected'] : ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'out_for_delivery', 'delivered'];
+  const history = order.statusHistory || [];
+  const at = (k) => [...history].reverse().find((h) => h.status === k)?.at ?? null;
+  const reached = new Set(history.map((h) => h.status));
+  if (reached.has('picked_up')) reached.add('assigned');
+  const stopped = ['cancelled', 'rejected'].includes(order.status);
+  const lastIdx = path.reduce((acc, k, i) => (reached.has(k) ? i : acc), 0);
+  const steps = path.map((key, i) => ({ key, at: at(key), done: i < lastIdx || (i === lastIdx && !isActive(order.status) && !stopped), current: i === lastIdx && (isActive(order.status) || stopped) }));
+  if (stopped) {
+    const upto = steps.slice(0, lastIdx + 1).map((s) => ({ ...s, done: true, current: false }));
+    return [...upto, { key: order.status, at: at(order.status), done: false, current: true }];
+  }
+  return steps;
 }

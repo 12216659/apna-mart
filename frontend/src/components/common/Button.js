@@ -6,17 +6,18 @@ import { colors, radius, spacing, touchTarget } from '../../theme';
 
 const VARIANTS = {
   primary: { bg: colors.primary, pressed: colors.primaryDark, fg: colors.textOnPrimary, border: 'transparent' },
-  secondary: { bg: colors.primaryTint, pressed: '#D3EBDD', fg: colors.primaryDark, border: 'transparent' },
+  secondary: { bg: colors.primaryTint, pressed: colors.primarySoft, fg: colors.primaryDark, border: 'transparent' },
   outline: { bg: colors.surface, pressed: colors.surfaceMuted, fg: colors.primary, border: colors.primary },
   ghost: { bg: 'transparent', pressed: colors.surfaceMuted, fg: colors.primary, border: 'transparent' },
-  danger: { bg: colors.danger, pressed: '#B83737', fg: colors.textOnPrimary, border: 'transparent' },
+  danger: { bg: colors.danger, pressed: '#B91C1C', fg: colors.textOnPrimary, border: 'transparent' },
+  accent: { bg: colors.accent, pressed: '#E0901A', fg: colors.dark, border: 'transparent' },
   dark: { bg: colors.dark, pressed: '#000', fg: colors.textOnPrimary, border: 'transparent' },
 };
 
 const SIZES = {
-  sm: { height: 36, px: spacing.md, icon: 16 },
+  sm: { height: 34, px: spacing.md, icon: 16 },
   md: { height: 48, px: spacing.lg, icon: 18 },
-  lg: { height: 56, px: spacing.xl, icon: 20 },
+  lg: { height: 54, px: spacing.xl, icon: 20 },
 };
 
 export default function Button({
@@ -75,7 +76,7 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.pill, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  base: { borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center' },
   iconLeft: { marginRight: spacing.sm },
   iconRight: { marginLeft: spacing.sm },

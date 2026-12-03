@@ -15,9 +15,9 @@ function make(y, blur, opacity, elevation) {
 
 const shadows = Object.freeze({
   none: {},
-  card: make(2, 8, 0.06, 2),
-  soft: make(4, 12, 0.08, 4),
-  raised: make(8, 24, 0.12, 8),
+  card: make(1, 4, 0.05, 1), // cards rely on a hairline border; shadow is only a hint
+  soft: make(2, 10, 0.08, 3),
+  raised: make(6, 20, 0.12, 8), // floating cart bar, sheets
 });
 
 export default shadows;

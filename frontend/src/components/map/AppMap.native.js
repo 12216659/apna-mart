@@ -4,11 +4,15 @@
 // Uses the native MapLibre engine when it is in the app binary (development/release builds).
 // In Expo Go the native engine is missing, so the same map runs in a WebView (WebViewMap).
 import { Component, forwardRef, useImperativeHandle, useRef } from 'react';
-import { StyleSheet, TurboModuleRegistry } from 'react-native';
+import { StyleSheet, TurboModuleRegistry, View } from 'react-native';
 
 import MapUnavailable from './MapUnavailable';
 import WebViewMap from './WebViewMap';
 import env from '../../config/env';
+import { cleanMarkers } from './markers';
+
+const NATIVE_MARKER = { store: '#0F766E', home: '#F5A524', rider: '#0B1F1E' };
+const nativeStyles = StyleSheet.create({ marker: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: '#FFFFFF' } });
 
 // Check for the native module BEFORE importing the package: its import calls
 // TurboModuleRegistry.getEnforcing(), which throws in Expo Go.
@@ -40,7 +44,7 @@ class MapBoundary extends Component {
   }
 }
 
-const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 16, onCenterChange, onMoveStart, style }, ref) {
+const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 16, onCenterChange, onMoveStart, markers, style }, ref) {
   const camera = useRef(null);
   const { Map, Camera } = MapLibre;
 
@@ -61,6 +65,14 @@ const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 1
       }}
     >
       <Camera ref={camera} initialViewState={{ center: [initialCenter.longitude, initialCenter.latitude], zoom: initialZoom }} />
+      {/* Tracking markers (F9). Native build untested until a development build exists (F13). */}
+      {MapLibre.MarkerView
+        ? cleanMarkers(markers).map((m) => (
+            <MapLibre.MarkerView key={m.id} coordinate={[m.longitude, m.latitude]} lngLat={[m.longitude, m.latitude]}>
+              <View style={[nativeStyles.marker, { backgroundColor: NATIVE_MARKER[m.kind] }]} accessibilityLabel={m.label || m.kind} />
+            </MapLibre.MarkerView>
+          ))
+        : null}
     </Map>
   );
 });

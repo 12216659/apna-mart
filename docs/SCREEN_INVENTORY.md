@@ -25,10 +25,10 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 16 | Address management | customer | F3 | — | addresses, eligibility | ☑ |
 | 17 | Checkout | customer | F6 | — | checkout preview, payment methods, orders | ☑ |
 | 18 | Order confirmation | customer | F6 | — | orders/:id | ☑ |
-| 19 | My Orders | customer | F9* | — | orders | ◐ (basic list F6; full details F9) |
-| 20 | Order details | customer | F9 | — | orders/:id | ☐ |
-| 21 | Live tracking | customer | F9 | — + glass map cards | tracking, socket | ☐ |
-| 22 | Delivery OTP + success | customer | F9 | — | delivery-otp, socket | ☐ |
+| 19 | My Orders | customer | F9* | — | orders | ☑ (Track button on active orders) |
+| 20 | Order details | customer | F9 | — | orders/:id | ☑ (incl. cancel before acceptance) |
+| 21 | Live tracking | customer | F9 | — + glass map cards | tracking, socket | ◐ (polling every 10 s; socket when SOCKET_URL exists) |
+| 22 | Delivery OTP + success | customer | F9 | — | delivery-otp, socket | ☑ |
 | 23 | Notifications | customer | F11 | — | notifications | ☐ |
 | 24 | Profile (+ language, settings, help, legal) | customer | F2/F11 | — | users/me | ◐ (identity, language, logout done; sub-pages F11) |
 | 25 | Shopkeeper registration + pending | shopkeeper | F7 | — | shopkeeper/register | ☑ (photo/documents need an upload API) |
