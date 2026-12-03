@@ -1,18 +1,32 @@
 // iOS / Android map (MapLibre Native). Same props/ref API as AppMap.web.js:
 //   props: initialCenter {latitude, longitude}, initialZoom, onCenterChange(center, byUser), onMoveStart()
 //   ref:   flyTo({ latitude, longitude, zoom? })
-// MapLibre needs a development build; in Expo Go (or without MAP_STYLE_URL) we render MapUnavailable.
+// Uses the native MapLibre engine when it is in the app binary (development/release builds).
+// In Expo Go the native engine is missing, so the same map runs in a WebView (WebViewMap).
 import { Component, forwardRef, useImperativeHandle, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, TurboModuleRegistry } from 'react-native';
 
 import MapUnavailable from './MapUnavailable';
+import WebViewMap from './WebViewMap';
 import env from '../../config/env';
 
+// Check for the native module BEFORE importing the package: its import calls
+// TurboModuleRegistry.getEnforcing(), which throws in Expo Go.
+function hasNativeMapLibre() {
+  try {
+    return Boolean(TurboModuleRegistry.get('MLRNMapViewModule'));
+  } catch {
+    return false;
+  }
+}
+
 let MapLibre = null;
-try {
-  MapLibre = require('@maplibre/maplibre-react-native');
-} catch {
-  MapLibre = null;
+if (hasNativeMapLibre()) {
+  try {
+    MapLibre = require('@maplibre/maplibre-react-native');
+  } catch {
+    MapLibre = null;
+  }
 }
 
 class MapBoundary extends Component {
@@ -21,7 +35,8 @@ class MapBoundary extends Component {
     return { failed: true };
   }
   render() {
-    return this.state.failed ? <MapUnavailable reason="needsDevBuild" style={this.props.style} /> : this.props.children;
+    // If the native map fails at runtime, fall back to the WebView map.
+    return this.state.failed ? this.props.fallback : this.props.children;
   }
 }
 
@@ -52,9 +67,9 @@ const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 1
 
 const AppMap = forwardRef(function AppMap(props, ref) {
   if (!env.mapStyleUrl) return <MapUnavailable reason="notConfigured" style={props.style} />;
-  if (!MapLibre?.Map) return <MapUnavailable reason="needsDevBuild" style={props.style} />;
+  if (!MapLibre?.Map) return <WebViewMap ref={ref} {...props} />;
   return (
-    <MapBoundary style={props.style}>
+    <MapBoundary fallback={<WebViewMap ref={ref} {...props} />}>
       <NativeMap ref={ref} {...props} />
     </MapBoundary>
   );
