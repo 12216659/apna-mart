@@ -41,6 +41,8 @@ const styles = StyleSheet.create({
     padding: spacing.xs + 2,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
+    maxWidth: 560,
+    alignSelf: 'stretch',
   },
   info: { flex: 1 },
   cta: {

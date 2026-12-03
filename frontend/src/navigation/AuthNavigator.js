@@ -1,6 +1,11 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import LandingScreen from '../screens/auth/LandingScreen';
+import LoginScreen from '../screens/auth/LoginScreen';
+import SignupScreen from '../screens/auth/SignupScreen';
+import OtpScreen from '../screens/auth/OtpScreen';
+import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
+import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 import env from '../config/env';
@@ -11,15 +16,16 @@ const Stack = createNativeStackNavigator();
 /** Logged-out stack. Onboarding is the first route until it has been completed once. */
 export default function AuthNavigator({ onboarded }) {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={onboarded ? 'Landing' : 'Onboarding'}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }} initialRouteName={onboarded ? 'Landing' : 'Onboarding'}>
       {!onboarded ? <Stack.Screen name="Onboarding" component={OnboardingScreen} /> : null}
       <Stack.Screen name="Landing" component={LandingScreen} />
-      <Stack.Screen name="Login" component={placeholder('Login', 'Login', 'F2', { back: true })} />
-      <Stack.Screen name="Signup" component={placeholder('Signup', 'Sign Up', 'F2', { back: true })} />
-      <Stack.Screen name="OtpVerify" component={placeholder('OtpVerify', 'Verify phone', 'F2', { back: true })} />
-      <Stack.Screen name="ForgotPassword" component={placeholder('ForgotPassword', 'Forgot password', 'F2', { back: true })} />
-      <Stack.Screen name="ShopkeeperRegister" component={placeholder('ShopkeeperRegister', 'Register your store', 'F7', { back: true })} />
-      <Stack.Screen name="DeliveryRegister" component={placeholder('DeliveryRegister', 'Become a delivery partner', 'F8', { back: true })} />
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="Signup" component={SignupScreen} />
+      <Stack.Screen name="OtpVerify" component={OtpScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
+      <Stack.Screen name="ShopkeeperRegister" component={placeholder('ShopkeeperRegister', 'landing.sellCta', 'F7', { back: true })} />
+      <Stack.Screen name="DeliveryRegister" component={placeholder('DeliveryRegister', 'landing.deliverCta', 'F8', { back: true })} />
       {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
     </Stack.Navigator>
   );

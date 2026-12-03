@@ -4,6 +4,17 @@ import { useTranslation } from 'react-i18next';
 
 import { TabBar } from '../components/common';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
+import ProfileScreen from '../screens/customer/profile/ProfileScreen';
+import LocationSetupScreen from '../screens/location/LocationSetupScreen';
+import LocationPickerScreen from '../screens/location/LocationPickerScreen';
+import AddressListScreen from '../screens/customer/addresses/AddressListScreen';
+import AddressFormScreen from '../screens/customer/addresses/AddressFormScreen';
+import { useLocation } from '../context/LocationContext';
+import HomeScreen from '../screens/customer/home/HomeScreen';
+import NearbyStoresScreen from '../screens/customer/stores/NearbyStoresScreen';
+import StoreDetailsScreen from '../screens/customer/stores/StoreDetailsScreen';
+import CategoriesScreen from '../screens/customer/categories/CategoriesScreen';
+import SearchScreen from '../screens/customer/search/SearchScreen';
 import env from '../config/env';
 import { placeholder } from './placeholder';
 
@@ -14,24 +25,17 @@ function CustomerTabs() {
   const { t } = useTranslation();
   return (
     <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
-      <Tab.Screen name="HomeTab" component={placeholder('HomeTab', 'tabs.home', 'F4', { cart: true })} options={{ title: t('tabs.home'), tabBarIconName: 'home' }} />
-      <Tab.Screen name="StoresTab" component={placeholder('StoresTab', 'tabs.stores', 'F4', { cart: true })} options={{ title: t('tabs.stores'), tabBarIconName: 'storefront' }} />
+      <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: t('tabs.home'), tabBarIconName: 'home' }} />
+      <Tab.Screen name="StoresTab" component={NearbyStoresScreen} options={{ title: t('tabs.stores'), tabBarIconName: 'storefront' }} />
       <Tab.Screen name="OrdersTab" component={placeholder('OrdersTab', 'tabs.orders', 'F6/F9')} options={{ title: t('tabs.orders'), tabBarIconName: 'receipt' }} />
       <Tab.Screen name="FavouritesTab" component={placeholder('FavouritesTab', 'tabs.favourites', 'F5')} options={{ title: t('tabs.favourites'), tabBarIconName: 'heart' }} />
-      <Tab.Screen name="ProfileTab" component={placeholder('ProfileTab', 'tabs.profile', 'F2/F11')} options={{ title: t('tabs.profile'), tabBarIconName: 'person' }} />
+      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: t('tabs.profile'), tabBarIconName: 'person' }} />
     </Tab.Navigator>
   );
 }
 
 // Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
 const STACK_ROUTES = [
-  ['LocationPicker', 'Choose location', 'F3'],
-  ['AddressList', 'Saved addresses', 'F3'],
-  ['AddressForm', 'Address', 'F3'],
-  ['Search', 'Search', 'F4'],
-  ['Categories', 'Categories', 'F4'],
-  ['NearbyStores', 'Nearby stores', 'F4'],
-  ['StoreDetails', 'Store', 'F4'],
   ['ProductDetails', 'Details', 'F5'],
   ['Cart', 'Cart', 'F6'],
   ['Checkout', 'Checkout', 'F6'],
@@ -43,13 +47,26 @@ const STACK_ROUTES = [
   ['Notifications', 'Notifications', 'F11'],
   ['EditProfile', 'Edit profile', 'F2'],
   ['LanguageSettings', 'Language', 'F11'],
-  ['NotificationSettings', 'Notification settings', 'F11'],
+  ['NotificationSettings', 'profile.notifications', 'F11'],
+  ['Help', 'profile.help', 'F11'],
+  ['PrivacyPolicy', 'profile.privacy', 'F11'],
+  ['Terms', 'profile.terms', 'F11'],
 ];
 
+/** Customers choose a shopping location (500 m rule) before anything else. */
 export default function CustomerNavigator() {
+  const { selected, ready } = useLocation();
+  if (!ready) return null;
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={selected ? 'CustomerTabs' : 'LocationSetup'}>
       <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
+      <Stack.Screen name="LocationSetup" component={LocationSetupScreen} />
+      <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
+      <Stack.Screen name="AddressList" component={AddressListScreen} />
+      <Stack.Screen name="AddressForm" component={AddressFormScreen} />
+      <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
+      <Stack.Screen name="Categories" component={CategoriesScreen} />
+      <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
       {STACK_ROUTES.map(([name, title, phase]) => (
         <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
       ))}

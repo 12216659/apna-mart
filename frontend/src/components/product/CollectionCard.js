@@ -10,20 +10,17 @@ import { colors, pastelFor, radius, spacing } from '../../theme';
  * Used for categories (no price) and products (price + dark cart button).
  * `tall` alternates heights to create the staggered layout.
  */
-export default function CollectionCard({ id, title, imageUrl, priceLabel, onPress, onAction, actionLabel, actionIcon = 'cart-outline', tall = false }) {
+export default function CollectionCard({ id, title, imageUrl, fallbackIcon = 'basket-outline', priceLabel, onPress, onAction, actionLabel, actionIcon = 'cart-outline', tall = false }) {
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => [styles.card, { backgroundColor: pastelFor(id), height: tall ? 236 : 196, opacity: pressed ? 0.9 : 1 }]}
-    >
-      <AppText variant="label" numberOfLines={2} style={styles.title}>
-        {title}
-      </AppText>
-      <View style={styles.imgWrap}>
-        <ImageWithFallback uri={imageUrl} style={styles.img} fallbackIcon="basket-outline" />
-      </View>
+    <View style={[styles.card, { backgroundColor: pastelFor(id), height: tall ? 236 : 196 }]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+        <AppText variant="label" numberOfLines={2} style={styles.title}>
+          {title}
+        </AppText>
+        <View style={styles.imgWrap}>
+          <ImageWithFallback uri={imageUrl} style={styles.img} fallbackIcon={fallbackIcon} iconSize={44} iconColor={colors.primaryDark} />
+        </View>
+      </Pressable>
       <View style={styles.footer}>
         <AppText variant="label" color={colors.textPrimary} style={styles.price}>
           {priceLabel || ''}
@@ -32,12 +29,14 @@ export default function CollectionCard({ id, title, imageUrl, priceLabel, onPres
           <IconButton icon={actionIcon} variant="dark" size={32} rounded="square" onPress={onAction} accessibilityLabel={actionLabel || title} />
         ) : null}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, padding: spacing.md, marginBottom: spacing.md },
+  main: { flex: 1 },
+  pressed: { opacity: 0.85 },
   title: { fontSize: 13 },
   imgWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.sm },
   img: { width: '90%', height: '100%' },

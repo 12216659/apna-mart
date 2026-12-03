@@ -74,8 +74,19 @@ describe('role routing', () => {
   });
   it('mounts only the navigator for the authenticated role', () => {
     for (const role of ['customer', 'shopkeeper', 'delivery', 'admin']) {
-      expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role })).toBe(role);
+      expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role, user: { role, approvalStatus: 'approved' } })).toBe(role);
     }
+  });
+  it('holds unapproved shopkeepers and delivery partners on the pending screen', () => {
+    for (const role of ['shopkeeper', 'delivery']) {
+      expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role, user: { role, approvalStatus: 'pending' } })).toBe('pending');
+      expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role, user: { role, approvalStatus: 'rejected' } })).toBe('pending');
+      expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role, user: { role } })).toBe('pending');
+    }
+  });
+  it('keeps the splash up until its animation finishes', () => {
+    expect(selectNavigator({ status: AUTH_STATUS.ANONYMOUS, splashDone: false })).toBe('splash');
+    expect(selectNavigator({ status: AUTH_STATUS.ANONYMOUS, splashDone: true })).toBe('auth');
   });
   it('sends unknown roles and anonymous users to auth', () => {
     expect(selectNavigator({ status: AUTH_STATUS.AUTHENTICATED, role: 'superuser' })).toBe('auth');

@@ -1,0 +1,276 @@
+// DEV-ONLY fake catalogue / store / search / cart endpoints (docs/API_CONTRACT_DRAFT.md, F4).
+// Applies the rules the real backend must apply: 500 m radius from the request's lat/lng,
+// store-specific price + stock, one cart = one store, server-side totals.
+import { fail, load, ok, save, userFromAuth } from './mockAuth';
+import { distanceMetres } from './mockLocation';
+import { SEED_STORES } from './seedStores';
+import { POPULAR_SEARCHES, SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
+
+const RADIUS_M = 500;
+const INVENTORY = buildInventory();
+const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
+const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
+const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
+
+const point = (q) => {
+  const latitude = Number(q.lat);
+  const longitude = Number(q.lng);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
+};
+
+const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
+
+function storeSummary(s, at) {
+  return {
+    id: s.id,
+    name: s.name,
+    logoUrl: null,
+    category: s.category,
+    distanceMetres: Math.round(distanceMetres(at, s)),
+    isOpen: s.isOpen,
+    rating: null,
+    ratingCount: null,
+    deliveryAvailable: s.delivery.available,
+    pickupAvailable: s.pickup.available,
+    deliveryEstimate: null,
+    tags: [],
+  };
+}
+
+function storeDetails(s, at) {
+  const catIds = [...new Set(INVENTORY.filter((i) => i.storeId === s.id).map((i) => PRODUCT[i.productId].categoryId))];
+  return {
+    ...storeSummary(s, at),
+    coverUrl: null,
+    address: s.address,
+    hours: s.hours,
+    hoursLabel: s.hoursLabel,
+    minOrderAmount: s.minOrderAmount,
+    serviceRadiusMetres: RADIUS_M,
+    delivery: s.delivery,
+    pickup: s.pickup,
+    categories: SEED_CATEGORIES.filter((c) => catIds.includes(c.id)).map(({ id, name }) => ({ id, name })),
+  };
+}
+
+function storeProduct(inv) {
+  const p = PRODUCT[inv.productId];
+  return {
+    id: inv.id,
+    productId: p.id,
+    storeId: inv.storeId,
+    storeName: STORE[inv.storeId].name,
+    name: p.name,
+    brand: p.brand,
+    unitLabel: p.unitLabel,
+    description: p.description,
+    imageUrl: null,
+    images: [],
+    categoryId: p.categoryId,
+    price: inv.price,
+    mrp: p.mrp,
+    stockStatus: stockStatus(inv.availableQuantity),
+    availableQuantity: inv.availableQuantity,
+    maxPerOrder: 10,
+  };
+}
+
+const inRange = (at) => SEED_STORES.filter((s) => distanceMetres(at, s) <= RADIUS_M);
+const truthy = (v) => v === true || v === 'true' || v === '1';
+
+function paginate(list, q) {
+  const page = Math.max(1, Number(q.page) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(q.pageSize) || 20));
+  const items = list.slice((page - 1) * pageSize, page * pageSize);
+  return { items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length };
+}
+
+function nearbyStores(at, q) {
+  let list = inRange(at);
+  if (q.categoryId) list = list.filter((s) => INVENTORY.some((i) => i.storeId === s.id && PRODUCT[i.productId].categoryId === q.categoryId));
+  if (truthy(q.openNow)) list = list.filter((s) => s.isOpen);
+  if (truthy(q.delivery)) list = list.filter((s) => s.delivery.available);
+  if (truthy(q.pickup)) list = list.filter((s) => s.pickup.available);
+  return list.map((s) => storeSummary(s, at)).sort((a, b) => Number(b.isOpen) - Number(a.isOpen) || a.distanceMetres - b.distanceMetres);
+}
+
+const matches = (text, q) => text.toLowerCase().includes(q.toLowerCase());
+
+// ---- cart ----
+const EMPTY_CART = { id: null, store: null, fulfilment: null, items: [], itemCount: 0, subtotal: 0 };
+
+function presentCart(raw) {
+  if (!raw || !raw.items.length) return { ...EMPTY_CART };
+  const items = raw.items.map((it) => {
+    const inv = INVENTORY.find((i) => i.storeId === raw.storeId && i.productId === it.productId);
+    const p = PRODUCT[it.productId];
+    return {
+      productId: p.id,
+      storeProductId: inv.id,
+      name: p.name,
+      unitLabel: p.unitLabel,
+      imageUrl: null,
+      price: inv.price,
+      quantity: it.quantity,
+      lineTotal: inv.price * it.quantity,
+      availableQuantity: inv.availableQuantity,
+      stockStatus: stockStatus(inv.availableQuantity),
+    };
+  });
+  return {
+    id: raw.id,
+    store: { id: raw.storeId, name: STORE[raw.storeId].name },
+    fulfilment: raw.fulfilment,
+    items,
+    itemCount: items.reduce((n, i) => n + i.quantity, 0),
+    subtotal: items.reduce((n, i) => n + i.lineTotal, 0),
+  };
+}
+
+function checkQuantity(inv, quantity) {
+  if (inv.availableQuantity <= 0) return fail(409, 'OUT_OF_STOCK', 'This item is out of stock.');
+  if (quantity > Math.min(inv.availableQuantity, 10)) {
+    return fail(409, 'QUANTITY_UNAVAILABLE', `Only ${Math.min(inv.availableQuantity, 10)} available.`, { details: { availableQuantity: Math.min(inv.availableQuantity, 10) } });
+  }
+  return null;
+}
+
+export async function handleCatalog(method, path, { body = {}, query = {}, headers = {} }) {
+  const isCatalog = /^\/(home|categories|stores|search|cart)(\/|$)/.test(path);
+  if (!isCatalog) return null;
+  const db = await load();
+  db.carts = db.carts || {};
+  const at = point(query);
+
+  if (method === 'GET' && path === '/categories') return ok(SEED_CATEGORIES);
+
+  if (method === 'GET' && path === '/home') {
+    if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
+    const stores = nearbyStores(at, {});
+    const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
+    const popular = INVENTORY.filter((i) => ids.has(i.storeId) && i.availableQuantity > 0)
+      .sort((a, b) => b.availableQuantity - a.availableQuantity)
+      .filter((i, idx, arr) => arr.findIndex((x) => x.productId === i.productId) === idx)
+      .slice(0, 10)
+      .map(storeProduct);
+    return ok({ banners: stores.length ? SEED_BANNERS : [], categories: SEED_CATEGORIES, nearbyStores: stores.slice(0, 10), popularProducts: popular, radiusMetres: RADIUS_M });
+  }
+
+  if (method === 'GET' && path === '/stores/nearby') {
+    if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
+    return ok(paginate(nearbyStores(at, query), query));
+  }
+
+  const one = /^\/stores\/([^/]+)\/products\/([^/]+)$/.exec(path);
+  if (method === 'GET' && one) {
+    const s = STORE[decodeURIComponent(one[1])];
+    if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
+    if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
+    if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
+    const inv = INVENTORY.find((i) => i.storeId === s.id && i.productId === decodeURIComponent(one[2]));
+    return inv ? ok(storeProduct(inv)) : fail(404, 'NOT_FOUND', 'Product not available in this store.');
+  }
+
+  let m = /^\/stores\/([^/]+)(\/products)?$/.exec(path);
+  if (method === 'GET' && m) {
+    const s = STORE[decodeURIComponent(m[1])];
+    if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
+    if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
+    if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
+    if (!m[2]) return ok(storeDetails(s, at));
+    let list = INVENTORY.filter((i) => i.storeId === s.id);
+    if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
+    if (query.q) list = list.filter((i) => matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`, query.q));
+    if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
+    list = list.sort((a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0));
+    return ok(paginate(list.map(storeProduct), query));
+  }
+
+  if (method === 'GET' && path === '/search/popular') return ok(POPULAR_SEARCHES);
+
+  if (method === 'GET' && path === '/search') {
+    if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
+    const q = String(query.q || '').trim();
+    if (q.length < 2) return ok(paginate([], query));
+    const stores = inRange(at);
+    if (query.type === 'stores') {
+      const list = stores
+        .filter((s) => matches(`${s.name} ${s.category}`, q) || INVENTORY.some((i) => i.storeId === s.id && matches(PRODUCT[i.productId].name, q)))
+        .map((s) => storeSummary(s, at))
+        .sort((a, b) => a.distanceMetres - b.distanceMetres);
+      return ok(paginate(list, query));
+    }
+    const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
+    let list = INVENTORY.filter((i) => ids.has(i.storeId) && matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''} ${CATEGORY[PRODUCT[i.productId].categoryId].name}`, q));
+    if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
+    let items = list.map((i) => ({ ...storeProduct(i), distanceMetres: Math.round(distanceMetres(at, STORE[i.storeId])) }));
+    if (query.sort === 'price_asc') items = items.sort((a, b) => a.price - b.price);
+    else if (query.sort === 'price_desc') items = items.sort((a, b) => b.price - a.price);
+    else if (query.sort === 'distance') items = items.sort((a, b) => a.distanceMetres - b.distanceMetres);
+    return ok(paginate(items, query));
+  }
+
+  // ---- cart (auth required) ----
+  const user = userFromAuth(headers);
+  if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
+  const raw = db.carts[user.id] || null;
+
+  if (method === 'GET' && path === '/cart') return ok(presentCart(raw));
+
+  if (method === 'DELETE' && path === '/cart') {
+    delete db.carts[user.id];
+    await save();
+    return ok(presentCart(null));
+  }
+
+  if (method === 'PATCH' && path === '/cart') {
+    if (!raw) return ok(presentCart(null));
+    const s = STORE[raw.storeId];
+    if (!['delivery', 'pickup'].includes(body.fulfilment) || !s[body.fulfilment].available) {
+      return fail(400, 'VALIDATION_ERROR', 'This store does not offer that option.');
+    }
+    raw.fulfilment = body.fulfilment;
+    await save();
+    return ok(presentCart(raw));
+  }
+
+  if (method === 'POST' && path === '/cart/items') {
+    const s = STORE[body.storeId];
+    const inv = s && INVENTORY.find((i) => i.storeId === s.id && i.productId === body.productId);
+    if (!inv) return fail(404, 'NOT_FOUND', 'Product not available in this store.');
+    if (at && distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
+    if (!s.isOpen) return fail(409, 'STORE_CLOSED', 'This store is closed right now.');
+    if (raw && raw.items.length && raw.storeId !== s.id && !body.replaceCart) {
+      return fail(409, 'CART_STORE_CONFLICT', 'Your cart has items from another store.', { details: { currentStore: { id: raw.storeId, name: STORE[raw.storeId].name } } });
+    }
+    const cart = raw && raw.storeId === s.id ? raw : { id: `cart_${user.id}`, storeId: s.id, fulfilment: s[body.fulfilment]?.available ? body.fulfilment : s.delivery.available ? 'delivery' : 'pickup', items: [] };
+    const existing = cart.items.find((i) => i.productId === body.productId);
+    const quantity = (existing?.quantity || 0) + Math.max(1, Number(body.quantity) || 1);
+    const bad = checkQuantity(inv, quantity);
+    if (bad) return bad;
+    if (existing) existing.quantity = quantity;
+    else cart.items.push({ productId: body.productId, quantity });
+    db.carts[user.id] = cart;
+    await save();
+    return ok(presentCart(cart));
+  }
+
+  m = /^\/cart\/items\/([^/]+)$/.exec(path);
+  if (method === 'PATCH' && m) {
+    if (!raw) return fail(404, 'NOT_FOUND', 'Item not in cart.');
+    const item = raw.items.find((i) => i.productId === decodeURIComponent(m[1]));
+    if (!item) return fail(404, 'NOT_FOUND', 'Item not in cart.');
+    const quantity = Math.max(0, Number(body.quantity) || 0);
+    if (quantity === 0) raw.items = raw.items.filter((i) => i !== item);
+    else {
+      const bad = checkQuantity(INVENTORY.find((i) => i.storeId === raw.storeId && i.productId === item.productId), quantity);
+      if (bad) return bad;
+      item.quantity = quantity;
+    }
+    if (!raw.items.length) delete db.carts[user.id];
+    await save();
+    return ok(presentCart(raw.items.length ? raw : null));
+  }
+
+  return null;
+}

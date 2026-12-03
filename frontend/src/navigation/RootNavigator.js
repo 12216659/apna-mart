@@ -1,9 +1,12 @@
 // Decides which navigator is mounted from AuthContext. Exactly one role navigator can exist at a
 // time, so a user can never reach another role's screens (deep links included). The backend still
 // enforces authorisation on every request.
+import { useCallback, useState } from 'react';
+
 import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/constants';
 import SplashScreen from '../screens/auth/SplashScreen';
+import PendingApprovalScreen from '../screens/shared/PendingApprovalScreen';
 import AuthNavigator from './AuthNavigator';
 import CustomerNavigator from './CustomerNavigator';
 import ShopkeeperNavigator from './ShopkeeperNavigator';
@@ -20,9 +23,13 @@ const BY_ROLE = {
 
 export default function RootNavigator() {
   const auth = useAuth();
-  const which = selectNavigator(auth);
-  if (which === 'splash') return <SplashScreen />;
+  const [splashDone, setSplashDone] = useState(false);
+  const onSplashFinish = useCallback(() => setSplashDone(true), []);
+  const which = selectNavigator({ ...auth, splashDone });
+
+  if (which === 'splash') return <SplashScreen onFinish={onSplashFinish} />;
   if (which === 'auth') return <AuthNavigator onboarded={auth.onboarded} />;
+  if (which === 'pending') return <PendingApprovalScreen />;
   const RoleNavigator = BY_ROLE[which];
   return <RoleNavigator key={which} />;
 }

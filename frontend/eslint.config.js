@@ -57,7 +57,8 @@ module.exports = defineConfig([
   },
   {
     files: ['src/**'],
-    ignores: ['src/services/apiClient.js', 'src/**/__tests__/**'],
+    // apiClient talks to our backend; geocoder talks to the configured external geocoding provider.
+    ignores: ['src/services/apiClient.js', 'src/services/geocoder.js', 'src/**/__tests__/**'],
     rules: { 'no-restricted-syntax': ['error', noFetch] },
   },
 ]);

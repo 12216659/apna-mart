@@ -21,3 +21,13 @@ jest.mock('expo-constants', () => ({
   __esModule: true,
   default: { expoConfig: { extra: { appEnv: 'test', apiUrl: 'https://api.test.example/api/v1' } } },
 }));
+
+// jest-expo's native stub returns a constant digest; use Node's real SHA-256 so the dev mock's
+// password checks behave as they do on device.
+jest.mock('expo-crypto', () => {
+  const nodeCrypto = require('crypto');
+  return {
+    CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+    digestStringAsync: jest.fn(async (_alg, text) => nodeCrypto.createHash('sha256').update(text).digest('hex')),
+  };
+});

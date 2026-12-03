@@ -132,3 +132,25 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - No `ThemeContext` yet (light theme only; tokens are imported from `src/theme`). Added later only if dark mode is requested.
 - `textSecondary` is `#5F685F`, slightly darker than the brand `#727B72`, because `#727B72` measures 4.39:1 on white (below WCAG AA 4.5:1). The brand value is kept as `textMuted` for large text/hints.
 - Layer rules are enforced by ESLint (`frontend/eslint.config.js`).
+
+## 9. Implementation notes from F2
+- **Dev mock backend** (`src/services/devMocks/`): `apiClient` swaps `fetch` for it only when `env.useDevMocks` (needs `__DEV__`, `APP_ENV=development` and `ENABLE_DEV_MOCKS=true`). Verified: a production export contains none of the mock code. Unknown endpoints return `501 NOT_MOCKED` rather than invented data. OTP codes are printed to the dev console only. Seed test accounts: `src/services/devMocks/seed.js`.
+- Contract the frontend expects: `docs/API_CONTRACT_DRAFT.md` (backend should implement it, or we change both sides).
+- Pending OTP verification and reset tokens are kept **in AuthContext memory**, not in route params (on web, params become URL query strings).
+- `selectNavigator` now also returns `'pending'` (shopkeeper/delivery not yet approved) and holds the splash until its animation ends.
+- Google Sign-In: `services/googleAuthService.js` adapter + `hooks/useGoogleSignIn.js`. Inactive until `@react-native-google-signin/google-signin` is added with OAuth client IDs (expo-auth-session's Google provider is deprecated in SDK 58).
+
+## 10. Implementation notes from F3
+- **Map**: `components/map/AppMap.native.js` (MapLibre RN v11) and `AppMap.web.js` (maplibre-gl v6) share one API (`initialCenter`, `onCenterChange`, `ref.flyTo`). Without `MAP_STYLE_URL`, in Expo Go, or if tiles fail, `MapUnavailable` is shown and search/GPS still work.
+- maplibre-gl v6 is ESM-only and loads its worker from a separate file; `scripts/copy-maplibre-worker.js` (postinstall) copies it to `public/` and `AppMap.web.js` calls `setWorkerUrl`.
+- **Geocoding**: `services/geocoder.js` provider adapter (Photon implemented). The app calls the provider directly – it is not a backend endpoint.
+- **Dev providers**: OpenFreeMap (tiles) and Photon (search) are free community services with no key, chosen by the user for development. Switch `MAP_STYLE_URL` / `GEOCODER_URL` before launch.
+- **Serviceability**: always from `POST /locations/serviceability` or the address's `serviceability` field. The mock applies the 500 m rule against dev sample stores in Ameerpet, Hyderabad (`devMocks/seedStores.js`).
+- Customers without a selected location start on `LocationSetup` (CustomerNavigator `initialRouteName`). Picked coordinates travel through `LocationContext.draftPick` (memory), never route params.
+
+## 11. Implementation notes from F4
+- Services: `catalogService` (/home, /categories), `storeService`, `searchService` (+ recent searches in AsyncStorage), `cartService`. Hooks in `hooks/useCatalog.js` key every query by the selected location, so changing location refetches.
+- **Cart**: `CartContext` mirrors the backend cart and is loaded on customer login / cleared on logout. `addItem` resolves `{ conflict }` on `CART_STORE_CONFLICT` so screens ask "Replace cart?" *before* sending `replaceCart: true`. `hooks/useCartActions.js` is the single add/+/− implementation (errors → toasts, conflict → dialog). Quantities are store-aware (`quantityOf(productId, storeId)`).
+- Delivery/pickup chosen on the store page is sent with the add that creates the cart (`fulfilment`), later changes use `PATCH /cart`.
+- Cards with an action button (ProductCard, ProductRow, CollectionCard, address card) keep the tappable info area and the button as **siblings** – nested buttons are invalid on web and confuse screen readers.
+- Dev mock catalogue: `devMocks/seedCatalog.js` (8 categories, 28 products, per-store prices/stock) + `mockCatalog.js` (500 m rule, filters, pagination, cart rules).

@@ -1,17 +1,23 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import '../i18n';
+import i18n from '../i18n';
 import { LanguageProvider } from '../context/LanguageContext';
 import { CartProvider } from '../context/CartContext';
+import { AuthProvider } from '../context/AuthContext';
+import { LocationProvider } from '../context/LocationContext';
 import Button from '../components/common/Button';
 import QuantityStepper from '../components/product/QuantityStepper';
 import StoreCard from '../components/store/StoreCard';
 import PriceBreakdown from '../components/order/PriceBreakdown';
 import CartButton from '../components/common/CartButton';
 import ErrorState from '../components/common/ErrorState';
+import LanguageMenu from '../components/common/LanguageMenu';
+
 import { ERROR_CODES } from '../config/errorCodes';
 
-const wrap = async (ui) => render(<LanguageProvider><CartProvider>{ui}</CartProvider></LanguageProvider>);
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
+const wrap = async (ui) => render(<LanguageProvider><AuthProvider><LocationProvider><CartProvider>{ui}</CartProvider></LocationProvider></AuthProvider></LanguageProvider>);
 
 describe('components', () => {
   it('Button fires onPress and is blocked while loading', async () => {
@@ -20,7 +26,7 @@ describe('components', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Place Order' }));
     expect(onPress).toHaveBeenCalledTimes(1);
 
-    await rerender(<LanguageProvider><CartProvider><Button title="Place Order" onPress={onPress} loading /></CartProvider></LanguageProvider>);
+    await rerender(<LanguageProvider><AuthProvider><LocationProvider><CartProvider><Button title="Place Order" onPress={onPress} loading /></CartProvider></LocationProvider></AuthProvider></LanguageProvider>);
     await fireEvent.press(await screen.findByRole('button', { name: 'Place Order' }));
     expect(onPress).toHaveBeenCalledTimes(1);
   });
@@ -56,5 +62,14 @@ describe('components', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalled();
     expect(screen.getByText(/offline/i)).toBeTruthy();
+  });
+
+  it('LanguageMenu opens from the ⋮ button and switches language', async () => {
+    await wrap(<LanguageMenu />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Language' }));
+    await fireEvent.press(await screen.findByRole('menuitem', { name: 'తెలుగు' }));
+    expect(i18n.language).toBe('te');
+    expect(await screen.findByRole('button', { name: 'భాష' })).toBeTruthy();
+    await i18n.changeLanguage('en');
   });
 });

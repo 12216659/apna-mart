@@ -20,6 +20,7 @@ const colors = Object.freeze({
   infoTint: '#E5EFFD',
   dark: '#1E1F1E',
   overlay: 'rgba(20, 28, 20, 0.45)',
+  onPrimarySubtle: 'rgba(255, 255, 255, 0.16)', // chips/controls sitting on green
   skeleton: '#E7EBE7',
   pastel: ['#DFF5E1', '#FDE3D6', '#FFF2C9', '#FCE1E4', '#DDEBFA', '#ECE3FA'],
 });

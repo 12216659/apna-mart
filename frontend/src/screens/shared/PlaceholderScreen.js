@@ -8,7 +8,9 @@ import { spacing } from '../../theme';
 
 export default function PlaceholderScreen({ title, phase, back = false, cart = false }) {
   const { t } = useTranslation();
-  const { isPreview, logout } = useAuth();
+  const { isPreview, user, logout } = useAuth();
+  // Shop/delivery/admin apps have no profile screen until F7–F10: offer logout on their tab roots.
+  const showLogout = !back && !isPreview && user && user.role !== 'customer';
   const label = t(title, { defaultValue: title });
 
   return (
@@ -24,6 +26,7 @@ export default function PlaceholderScreen({ title, phase, back = false, cart = f
             <Button title={t('dev.exitPreview')} variant="outline" onPress={logout} />
           </View>
         ) : null}
+        {showLogout ? <Button title={t('profile.logout')} variant="ghost" icon="log-out-outline" onPress={logout} style={styles.logout} /> : null}
       </View>
     </Screen>
   );
@@ -32,4 +35,5 @@ export default function PlaceholderScreen({ title, phase, back = false, cart = f
 const styles = StyleSheet.create({
   body: { flex: 1 },
   preview: { gap: spacing.sm, paddingBottom: spacing.lg },
+  logout: { marginBottom: spacing.lg },
 });

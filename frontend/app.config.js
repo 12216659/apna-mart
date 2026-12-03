@@ -35,6 +35,13 @@ module.exports = () => ({
       ['expo-splash-screen', { backgroundColor: '#159447', image: './assets/splash-icon.png', imageWidth: 160 }],
       'expo-localization',
       'expo-image',
+      [
+        'expo-location',
+        {
+          locationWhenInUsePermission: 'Apna Mart uses your location to show stores within 500 m of you and to deliver to the right address.',
+        },
+      ],
+      '@maplibre/maplibre-react-native',
     ],
     extra: {
       appEnv: APP_ENV,
@@ -42,11 +49,14 @@ module.exports = () => ({
       socketUrl: process.env.SOCKET_URL || '',
       mapStyleUrl: process.env.MAP_STYLE_URL || '',
       geocoderUrl: process.env.GEOCODER_URL || '',
+      geocoderProvider: process.env.GEOCODER_PROVIDER || 'photon',
       routingUrl: process.env.ROUTING_URL || '',
       googleAndroidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID || '',
       googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID || '',
       googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID || '',
       enableDevTools: APP_ENV === 'development' && process.env.ENABLE_DEV_TOOLS === 'true',
+      // Dev-only in-app fake backend (src/services/devMocks). Never true outside development.
+      enableDevMocks: APP_ENV === 'development' && process.env.ENABLE_DEV_MOCKS === 'true',
       eas: process.env.EAS_PROJECT_ID ? { projectId: process.env.EAS_PROJECT_ID } : undefined,
     },
   },

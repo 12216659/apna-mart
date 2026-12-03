@@ -1,5 +1,5 @@
 // Session state. Tokens live only in SecureStore (storageService); this context keeps user + role.
-// Login/signup/OTP/Google actions are added in F2 via authService.
+// Screens call these actions; they call authService (which persists tokens) and update state.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import env from '../config/env';
@@ -7,6 +7,7 @@ import { ROLES, STORAGE_KEYS } from '../config/constants';
 import * as storage from '../services/storageService';
 import { ApiError, ERROR_CODES, setSessionExpiredHandler } from '../services/apiClient';
 import { getMe } from '../services/userService';
+import * as authService from '../services/authService';
 import { STATUS } from '../navigation/selectNavigator';
 
 export const AUTH_STATUS = STATUS;
@@ -20,10 +21,13 @@ export function AuthProvider({ children }) {
   const [onboarded, setOnboarded] = useState(false);
   const [restoreError, setRestoreError] = useState(null);
   const [devPreviewRole, setDevPreviewRole] = useState(null);
+  // In-memory only (never persisted, never put in route params/URLs).
+  const [pendingVerification, setPendingVerificationState] = useState(null); // OTP object + purpose
+  const [resetToken, setResetToken] = useState(null);
   const restoring = useRef(false);
 
   const logout = useCallback(async () => {
-    await storage.clearTokens();
+    await authService.logout();
     setUser(null);
     setDevPreviewRole(null);
     setStatus(AUTH_STATUS.ANONYMOUS);
@@ -78,6 +82,49 @@ export function AuthProvider({ children }) {
     return () => setSessionExpiredHandler(null);
   }, [runRestore]);
 
+  /** Accepts a user from login/OTP/Google and routes by role. Unknown roles are rejected. */
+  const startSession = useCallback(
+    async (nextUser) => {
+      if (!VALID_ROLES.has(nextUser?.role)) {
+        await logout();
+        throw new ApiError({ code: ERROR_CODES.FORBIDDEN });
+      }
+      setUser(nextUser);
+      setDevPreviewRole(null);
+      setStatus(AUTH_STATUS.AUTHENTICATED);
+      return nextUser;
+    },
+    [logout]
+  );
+
+  const signIn = useCallback(async ({ identifier, password }) => {
+    const data = await authService.login({ identifier, password });
+    return startSession(data.user);
+  }, [startSession]);
+
+  const signInWithGoogle = useCallback(async (idToken) => {
+    const data = await authService.loginWithGoogle(idToken);
+    return startSession(data.user);
+  }, [startSession]);
+
+  /** Verifies an OTP. Signup/login purposes start the session; reset returns { resetToken }. */
+  const verifyOtp = useCallback(async (verificationId, code) => {
+    const data = await authService.verifyOtp(verificationId, code);
+    setPendingVerificationState(null);
+    if (data?.resetToken) setResetToken(data.resetToken);
+    if (data?.user) await startSession(data.user);
+    return data;
+  }, [startSession]);
+
+  const setPendingVerification = useCallback((otp, purpose) => {
+    setPendingVerificationState(otp ? { ...otp, purpose, receivedAt: Date.now() } : null);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    const me = await getMe();
+    return startSession(me);
+  }, [startSession]);
+
   const completeOnboarding = useCallback(async () => {
     await storage.setJSON(STORAGE_KEYS.ONBOARDED, true);
     setOnboarded(true);
@@ -104,8 +151,21 @@ export function AuthProvider({ children }) {
       logout,
       completeOnboarding,
       previewRole,
+      signIn,
+      signInWithGoogle,
+      verifyOtp,
+      refreshUser,
+      register: authService.register,
+      resendOtp: authService.resendOtp,
+      forgotPassword: authService.forgotPassword,
+      resetPassword: authService.resetPassword,
+      checkUsername: authService.checkUsername,
+      pendingVerification,
+      setPendingVerification,
+      resetToken,
+      setResetToken,
     }),
-    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole]
+    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, refreshUser, pendingVerification, setPendingVerification, resetToken]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -13,9 +13,15 @@ const TONES = {
   info: { bg: colors.infoTint, fg: colors.info },
 };
 
-/** Small tag (static) or filter chip (`onPress` + `selected`). */
-export default function Chip({ label, tone = 'neutral', icon, selected, onPress, style, testID }) {
-  const t = selected ? { bg: colors.primary, fg: colors.textOnPrimary } : TONES[tone] || TONES.neutral;
+/** Small tag (static) or filter chip (`onPress` + `selected`). `onDark` = for green headers. */
+export default function Chip({ label, tone = 'neutral', icon, selected, onPress, onDark = false, style, testID }) {
+  const t = onDark
+    ? selected
+      ? { bg: colors.surface, fg: colors.primaryDark }
+      : { bg: colors.onPrimarySubtle, fg: colors.textOnPrimary }
+    : selected
+      ? { bg: colors.primary, fg: colors.textOnPrimary }
+      : TONES[tone] || TONES.neutral;
   const body = (
     <View style={[styles.chip, { backgroundColor: t.bg }, onPress && styles.interactive, style]}>
       {icon ? <Ionicons name={icon} size={14} color={t.fg} style={styles.icon} /> : null}
@@ -30,6 +36,7 @@ export default function Chip({ label, tone = 'neutral', icon, selected, onPress,
       testID={testID}
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected: Boolean(selected) }}
       hitSlop={6}
     >

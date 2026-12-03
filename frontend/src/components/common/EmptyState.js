@@ -36,5 +36,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   body: { marginTop: spacing.sm, maxWidth: 320 },
-  btn: { marginTop: spacing.xl },
+  btn: { marginTop: spacing.xl, alignSelf: 'center' },
 });

@@ -1,0 +1,44 @@
+// Client-side pre-checks mirroring docs/API_CONTRACT_DRAFT.md. Messages are i18n keys,
+// translated by FormField. The backend remains the authority.
+import { z } from 'zod';
+
+import { isValidIndianMobile, sanitizePhoneInput } from '../utils/phone';
+
+const password = z
+  .string()
+  .min(8, 'validation.passwordMin')
+  .max(64, 'validation.passwordMax')
+  .regex(/[A-Za-z]/, 'validation.passwordLetter')
+  .regex(/\d/, 'validation.passwordDigit');
+
+const phone = z
+  .string()
+  .transform(sanitizePhoneInput)
+  .refine(isValidIndianMobile, 'validation.phoneInvalid');
+
+export const loginSchema = z.object({
+  identifier: z.string().trim().min(1, 'validation.identifierRequired'),
+  password: z.string().min(1, 'validation.passwordRequired'),
+});
+
+export const signupSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'validation.nameMin').max(60, 'validation.nameMax'),
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .min(3, 'validation.usernameMin')
+      .max(20, 'validation.usernameMax')
+      .regex(/^[a-z][a-z0-9_]*$/, 'validation.usernameFormat'),
+    phone,
+    password,
+    confirmPassword: z.string().min(1, 'validation.confirmRequired'),
+  })
+  .refine((v) => v.password === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' });
+
+export const forgotSchema = z.object({ phone });
+
+export const resetSchema = z
+  .object({ newPassword: password, confirmPassword: z.string().min(1, 'validation.confirmRequired') })
+  .refine((v) => v.newPassword === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' });

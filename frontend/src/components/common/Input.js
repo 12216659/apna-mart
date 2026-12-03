@@ -1,5 +1,5 @@
 import { forwardRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
@@ -9,7 +9,7 @@ import { colors, fontFamilyFor, radius, spacing, MAX_FONT_SCALE } from '../../th
 
 /** Text field with label, inline error, optional left icon and password visibility toggle. */
 const Input = forwardRef(function Input(
-  { label, error, hint, leftIcon, secure = false, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest },
+  { label, error, hint, leftIcon, prefix, secure = false, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest },
   ref
 ) {
   const { t } = useTranslation();
@@ -28,6 +28,11 @@ const Input = forwardRef(function Input(
       ) : null}
       <View style={[styles.field, { borderColor, backgroundColor: editable ? colors.surface : colors.surfaceMuted }]}>
         {leftIcon ? <Ionicons name={leftIcon} size={18} color={colors.textSecondary} style={styles.leftIcon} /> : null}
+        {prefix ? (
+          <AppText variant="bodyMedium" color={colors.textPrimary} style={styles.prefix}>
+            {prefix}
+          </AppText>
+        ) : null}
         <TextInput
           ref={ref}
           testID={testID}
@@ -86,6 +91,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   leftIcon: { marginRight: spacing.sm },
-  input: { flex: 1, fontSize: 15, color: colors.textPrimary, paddingVertical: spacing.md },
+  prefix: { marginRight: spacing.sm, paddingRight: spacing.sm, borderRightWidth: 1, borderRightColor: colors.border },
+  input: { flex: 1, fontSize: 15, color: colors.textPrimary, paddingVertical: spacing.md, ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }) },
   helper: { marginTop: spacing.xs },
 });

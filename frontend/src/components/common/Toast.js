@@ -31,7 +31,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toast ? <ToastView key={toast.key} {...toast} /> : null}
+      {toast ? <ToastView key={toast.key} message={toast.message} type={toast.type} /> : null}
     </ToastContext.Provider>
   );
 }

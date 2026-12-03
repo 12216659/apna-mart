@@ -27,7 +27,8 @@ const env = Object.freeze({
   apiUrl: (extra.apiUrl || '').replace(/\/+$/, ''),
   socketUrl: extra.socketUrl || '',
   mapStyleUrl: extra.mapStyleUrl || '',
-  geocoderUrl: extra.geocoderUrl || '',
+  geocoderUrl: (extra.geocoderUrl || '').replace(/\/+$/, ''),
+  geocoderProvider: extra.geocoderProvider || 'photon',
   routingUrl: extra.routingUrl || '',
   google: {
     androidClientId: extra.googleAndroidClientId || '',
@@ -36,6 +37,8 @@ const env = Object.freeze({
   },
   // Dev tools can never be on in a release build: both the build flag and __DEV__ must agree.
   enableDevTools: Boolean(__DEV__ && !isRelease && extra.enableDevTools),
+  // Dev-only fake backend (docs/API_CONTRACT_DRAFT.md). Same triple guard as dev tools.
+  useDevMocks: Boolean(__DEV__ && !isRelease && extra.enableDevMocks),
 });
 
 if (isRelease) {

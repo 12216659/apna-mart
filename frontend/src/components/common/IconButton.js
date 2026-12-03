@@ -6,7 +6,7 @@ import { colors, radius, shadows, touchTarget } from '../../theme';
 
 /**
  * Circular icon button. `variant`: 'surface' (white + soft shadow, as the image's back button),
- * 'primary' (green), 'dark' (small black cart button on cards), 'plain'.
+ * 'primary' (green), 'dark' (small black cart button on cards), 'onDark' (on green headers), 'plain'.
  * `badge` renders a count pill (e.g. cart count).
  */
 export default function IconButton({
@@ -28,6 +28,7 @@ export default function IconButton({
     dark: { bg: colors.dark, fg: colors.textOnPrimary, shadow: shadows.none },
     tint: { bg: colors.primaryTint, fg: colors.primary, shadow: shadows.none },
     plain: { bg: 'transparent', fg: colors.textPrimary, shadow: shadows.none },
+    onDark: { bg: colors.onPrimarySubtle, fg: colors.textOnPrimary, shadow: shadows.none },
   }[variant];
 
   const hit = Math.max(0, (touchTarget - size) / 2);

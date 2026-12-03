@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
@@ -67,6 +67,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  input: { flex: 1, fontSize: 15, color: colors.textPrimary, paddingVertical: 0 },
+  input: { flex: 1, fontSize: 15, color: colors.textPrimary, paddingVertical: 0, ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }) },
   divider: { width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: spacing.xs },
 });

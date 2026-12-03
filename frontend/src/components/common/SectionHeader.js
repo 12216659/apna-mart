@@ -13,7 +13,7 @@ export default function SectionHeader({ title, actionLabel, onAction, style }) {
         {title}
       </AppText>
       {onAction ? (
-        <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button">
+        <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${actionLabel || t('common.seeAll')}: ${title}`}>
           <AppText variant="bodySm" color={colors.textSecondary}>
             {actionLabel || t('common.seeAll')}
           </AppText>

@@ -1,11 +1,10 @@
-// Selected delivery location. Device GPS / geocoding arrive in F3 (locationService).
-// Only non-sensitive data (coords + label + addressId) is persisted.
+// Selected shopping location (every store/product query sends these coordinates) and the
+// in-progress map pick. Only coords + label + addressId are persisted (AsyncStorage);
+// the draft pick lives in memory so coordinates never end up in route params / web URLs.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { STORAGE_KEYS } from '../config/constants';
 import * as storage from '../services/storageService';
-
-export const PERMISSION = Object.freeze({ UNKNOWN: 'unknown', GRANTED: 'granted', DENIED: 'denied' });
 
 const LocationContext = createContext(null);
 
@@ -15,7 +14,7 @@ function isValidLocation(loc) {
 
 export function LocationProvider({ children }) {
   const [selected, setSelected] = useState(null); // { latitude, longitude, label, addressId? }
-  const [permission, setPermission] = useState(PERMISSION.UNKNOWN);
+  const [draftPick, setDraftPickState] = useState(null); // { latitude, longitude, place?, at }
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -33,14 +32,18 @@ export function LocationProvider({ children }) {
     await storage.setJSON(STORAGE_KEYS.SELECTED_LOCATION, clean);
   }, []);
 
+  const setDraftPick = useCallback((pick) => {
+    setDraftPickState(pick && isValidLocation(pick) ? { ...pick, at: Date.now() } : null);
+  }, []);
+
   const clearLocation = useCallback(async () => {
     setSelected(null);
     await storage.remove(STORAGE_KEYS.SELECTED_LOCATION);
   }, []);
 
   const value = useMemo(
-    () => ({ selected, permission, setPermission, setLocation, clearLocation, ready }),
-    [selected, permission, setLocation, clearLocation, ready]
+    () => ({ selected, setLocation, clearLocation, ready, draftPick, setDraftPick }),
+    [selected, setLocation, clearLocation, ready, draftPick, setDraftPick]
   );
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 }

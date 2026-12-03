@@ -1,0 +1,34 @@
+// DEV-ONLY fetch replacement that answers API calls locally (docs/API_CONTRACT_DRAFT.md).
+// apiClient loads this file only when env.useDevMocks is true, which requires __DEV__ and
+// APP_ENV=development – so it is never active in staging/production builds.
+// Unknown endpoints return 501 NOT_MOCKED instead of inventing data.
+import { handleAuth } from './mockAuth';
+import { handleLocation } from './mockLocation';
+import { handleCatalog } from './mockCatalog';
+
+const LATENCY_MS = 350;
+const handlers = [handleAuth, handleLocation, handleCatalog];
+
+function respond(status, body) {
+  return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
+}
+
+export default async function mockFetch(url, init = {}) {
+  const parsed = new URL(url);
+  const path = parsed.pathname.replace(/^.*?\/api\/v1/, '');
+  const query = Object.fromEntries(parsed.searchParams.entries());
+  let body = {};
+  try {
+    body = init.body ? JSON.parse(init.body) : {};
+  } catch {
+    body = {};
+  }
+
+  await new Promise((r) => setTimeout(r, LATENCY_MS));
+
+  for (const handle of handlers) {
+    const res = await handle(init.method || 'GET', path, { body, query, headers: init.headers || {} });
+    if (res) return respond(res.status, res.body);
+  }
+  return respond(501, { error: { code: 'NOT_MOCKED', message: `Dev mock has no handler for ${init.method || 'GET'} ${path}` } });
+}

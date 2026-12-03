@@ -7,7 +7,7 @@ import ImageWithFallback from '../common/ImageWithFallback';
 import { colors, pastelFor, radius, spacing } from '../../theme';
 
 /** 4-column category tile from the reference Home: pastel square, image, label below, optional badges. */
-export default function CategoryTile({ id, name, imageUrl, isNew = false, inCartCount = 0, onPress, width = '25%' }) {
+export default function CategoryTile({ id, name, imageUrl, fallbackIcon = 'leaf-outline', isNew = false, inCartCount = 0, onPress, width = '25%' }) {
   const { t } = useTranslation();
   return (
     <Pressable
@@ -17,7 +17,7 @@ export default function CategoryTile({ id, name, imageUrl, isNew = false, inCart
       style={({ pressed }) => [styles.wrap, { width, opacity: pressed ? 0.8 : 1 }]}
     >
       <View style={[styles.tile, { backgroundColor: pastelFor(id) }]}>
-        <ImageWithFallback uri={imageUrl} style={styles.img} fallbackIcon="leaf-outline" />
+        <ImageWithFallback uri={imageUrl} style={styles.img} fallbackIcon={fallbackIcon} iconColor={colors.primaryDark} />
         {isNew ? <Badge label={t('product.new')} tone="danger" style={styles.badgeRight} /> : null}
         {inCartCount > 0 ? <Badge label={String(inCartCount)} icon="cart" tone="dark" style={styles.badgeRight} /> : null}
       </View>

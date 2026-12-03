@@ -9,6 +9,7 @@ export default function SegmentedTabs({ tabs, value, onChange, style }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroll}
       contentContainerStyle={[styles.row, style]}
       accessibilityRole="tablist"
     >
@@ -33,7 +34,8 @@ export default function SegmentedTabs({ tabs, value, onChange, style }) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: spacing.sm, paddingVertical: spacing.sm },
+  scroll: { flexGrow: 0 },
+  row: { gap: spacing.sm, paddingVertical: spacing.sm, alignItems: 'center' },
   tab: {
     minHeight: 38,
     paddingHorizontal: spacing.lg,

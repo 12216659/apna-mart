@@ -11,6 +11,12 @@ import * as storage from './storageService';
 
 export { ERROR_CODES };
 
+// Dev-only fake backend. `__DEV__ &&` lets the bundler drop the require from release builds.
+const MOCK_BASE_URL = 'https://dev-mock.apnamart.invalid/api/v1';
+const mockFetch = __DEV__ && env.useDevMocks ? require('./devMocks').default : null;
+const baseUrl = () => (mockFetch ? MOCK_BASE_URL : env.apiUrl);
+const transport = (url, init) => (mockFetch ? mockFetch(url, init) : fetch(url, init));
+
 const STATUS_CODES = {
   400: ERROR_CODES.VALIDATION,
   401: ERROR_CODES.UNAUTHORIZED,
@@ -86,7 +92,7 @@ async function refreshTokens() {
 }
 
 function buildUrl(path, query) {
-  const url = `${env.apiUrl}${path.startsWith('/') ? path : `/${path}`}`;
+  const url = `${baseUrl()}${path.startsWith('/') ? path : `/${path}`}`;
   if (!query) return url;
   const qs = Object.entries(query)
     .filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -96,7 +102,7 @@ function buildUrl(path, query) {
 }
 
 async function rawRequest(method, path, { body, query, headers = {}, auth = true, idempotencyKey, timeout = REQUEST_TIMEOUT_MS, signal } = {}) {
-  if (!env.apiUrl) throw new ApiError({ code: ERROR_CODES.NOT_CONFIGURED });
+  if (!baseUrl()) throw new ApiError({ code: ERROR_CODES.NOT_CONFIGURED });
 
   const finalHeaders = { Accept: 'application/json', 'Accept-Language': requestLanguage, ...headers };
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -114,7 +120,7 @@ async function rawRequest(method, path, { body, query, headers = {}, auth = true
 
   let response;
   try {
-    response = await fetch(buildUrl(path, query), {
+    response = await transport(buildUrl(path, query), {
       method,
       headers: finalHeaders,
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),

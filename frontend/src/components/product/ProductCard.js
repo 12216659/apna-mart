@@ -20,6 +20,7 @@ export default function ProductCard({
   price,
   mrp,
   outOfStock = false,
+  addDisabled = false,
   maxQuantity,
   quantityInCart = 0,
   busy = false,
@@ -30,7 +31,9 @@ export default function ProductCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={[styles.card, shadows.card]}>
+    <View style={[styles.card, shadows.card]}>
+      {/* Info area and action are siblings: nested buttons are invalid on web and confuse screen readers. */}
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={({ pressed }) => pressed && styles.pressed}>
       <View style={[styles.imgBox, { backgroundColor: pastelFor(id) }]}>
         <ImageWithFallback uri={imageUrl} style={[styles.img, outOfStock && styles.dim]} fallbackIcon="basket-outline" />
         {outOfStock ? (
@@ -59,6 +62,7 @@ export default function ProductCard({
           ) : null}
         </View>
       </View>
+      </Pressable>
       <View style={styles.action}>
         {quantityInCart > 0 ? (
           <QuantityStepper value={quantityInCart} max={maxQuantity} busy={busy} size="sm" onIncrement={onIncrement} onDecrement={onDecrement} />
@@ -68,19 +72,20 @@ export default function ProductCard({
             icon="add"
             size="sm"
             variant="secondary"
-            disabled={outOfStock}
+            disabled={outOfStock || addDisabled}
             loading={busy}
             onPress={onAdd}
             accessibilityLabel={t('product.addNamed', { name })}
           />
         )}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.sm, flex: 1 },
+  pressed: { opacity: 0.85 },
   imgBox: { borderRadius: radius.md, aspectRatio: 1.15, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   img: { width: '75%', height: '75%' },
   dim: { opacity: 0.4 },

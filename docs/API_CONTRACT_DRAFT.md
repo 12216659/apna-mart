@@ -1,0 +1,157 @@
+# APNA MART – API Contract (DRAFT, written by the frontend)
+
+The backend does not exist yet. This file records **exactly what the frontend currently calls and expects**, so the backend can implement it (or we change both sides together). When the backend team produces the real `docs/API_CONTRACT.md`, that file wins and the frontend services are updated to match.
+
+Until then the app talks to a **dev-only mock** (`frontend/src/services/devMocks/`) that implements this draft. The mock only runs when `APP_ENV=development`, `ENABLE_DEV_MOCKS=true` **and** `__DEV__`; release builds cannot enable it.
+
+## Conventions
+- Base path: `/api/v1`. JSON in/out. `Accept-Language: en|te|hi` is sent on every request so the backend can localise `message`.
+- Success: `{ "data": <payload> }`.
+- Error: HTTP status + `{ "error": { "code": "STRING_CODE", "message": "Human readable", "fieldErrors": { "<field>": "message" }, "details": { ... } } }`.
+- Auth: `Authorization: Bearer <accessToken>`. Expired/invalid access token → `401`. The client calls `/auth/refresh` once, retries, and logs out if that fails.
+- Phone numbers are sent in E.164 (`+919876543210`). The backend returns a masked form for display (`+91 98•••••210`).
+- **OTP codes are never returned to the client** (except by the dev mock's console log). The client only says "code sent" when the response has `sent: true`.
+
+## User object
+```json
+{
+  "id": "usr_123",
+  "fullName": "Ravi Kumar",
+  "username": "ravi_k",
+  "phone": "+919876543210",
+  "phoneMasked": "+91 98•••••210",
+  "phoneVerified": true,
+  "email": null,
+  "avatarUrl": null,
+  "role": "customer | shopkeeper | delivery | admin",
+  "approvalStatus": "approved | pending | rejected",   // shopkeeper & delivery; customers/admin always "approved"
+  "approvalNote": null                                  // reason when rejected
+}
+```
+
+## OTP object (returned whenever a code is sent)
+```json
+{ "verificationId": "ver_abc", "sent": true, "phoneMasked": "+91 98•••••210", "expiresIn": 300, "resendAfter": 30, "attemptsLeft": 5 }
+```
+
+## Auth endpoints
+
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `GET /auth/username-available?username=` | – | `{ available: boolean }` | 400 `VALIDATION_ERROR` |
+| `POST /auth/register` | `{ fullName, username, phone, password }` | OTP object (purpose `signup`) | 409 `USERNAME_TAKEN` (fieldErrors.username) · 409 `PHONE_EXISTS` (fieldErrors.phone) · 400 `VALIDATION_ERROR` · 429 `RATE_LIMITED` (`details.retryAfter`) |
+| `POST /auth/otp/resend` | `{ verificationId }` | OTP object | 429 `OTP_RESEND_TOO_SOON` (`details.retryAfter`) · 410 `VERIFICATION_EXPIRED` |
+| `POST /auth/otp/verify` | `{ verificationId, code }` | signup/login purpose: `{ accessToken, refreshToken, user }` · reset purpose: `{ resetToken }` | 400 `OTP_INVALID` (`details.attemptsLeft`) · 410 `OTP_EXPIRED` · 429 `OTP_ATTEMPTS_EXCEEDED` |
+| `POST /auth/login` | `{ identifier, password }` (identifier = username or phone) | `{ accessToken, refreshToken, user }` | 401 `INVALID_CREDENTIALS` · 403 `PHONE_NOT_VERIFIED` (`details` = OTP object, a new code is sent) · 403 `ACCOUNT_SUSPENDED` · 429 `RATE_LIMITED` |
+| `POST /auth/google` | `{ idToken }` | `{ accessToken, refreshToken, user, isNewUser }` | 401 `GOOGLE_TOKEN_INVALID` · 409 `PHONE_REQUIRED` (new Google users must add + verify a phone – flow to be agreed) |
+| `POST /auth/password/forgot` | `{ phone }` | OTP object (purpose `reset`). Same response whether or not the number is registered (no account enumeration). | 429 `RATE_LIMITED` |
+| `POST /auth/password/reset` | `{ resetToken, newPassword }` | `{ ok: true }` (all refresh tokens revoked) | 410 `RESET_TOKEN_EXPIRED` · 400 `VALIDATION_ERROR` |
+| `POST /auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }` (rotated) | 401 |
+| `POST /auth/logout` | `{ refreshToken }` | `{ ok: true }` | – (client logs out locally regardless) |
+| `GET /users/me` | – | User object | 401 |
+
+### Validation rules the UI pre-checks (backend must enforce the same)
+- fullName: 2–60 chars.
+- username: 3–20 chars, lowercase letters/digits/underscore, starts with a letter.
+- phone: Indian mobile, 10 digits starting 6–9 (sent as `+91…`).
+- password: 8–64 chars, at least one letter and one digit.
+
+### Web admin note
+Web cannot use SecureStore. Requested: on web, `/auth/login` and `/auth/refresh` also set the refresh token as an `HttpOnly; Secure; SameSite=Strict` cookie, and `/auth/refresh` accepts the cookie when the body has no token.
+
+## Addresses & serviceability (F3)
+
+### Address object
+```json
+{
+  "id": "adr_123",
+  "type": "home | work | other",
+  "house": "Flat 302, Sai Residency",
+  "street": "Ameerpet Main Road",
+  "area": "Ameerpet",
+  "city": "Hyderabad",
+  "state": "Telangana",
+  "postalCode": "500016",
+  "landmark": "Opp. metro station",
+  "latitude": 17.4375,
+  "longitude": 78.4483,
+  "isDefault": true,
+  "serviceability": { "serviceable": true, "storeCount": 3, "radiusMetres": 500, "message": null }
+}
+```
+`serviceability` is computed by the backend at read time from **active, approved stores within 500 m** of the address coordinates. The app only displays it.
+
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `GET /addresses` | – | Address[] (default first) | 401 |
+| `POST /addresses` | Address fields without `id`, `isDefault`, `serviceability` | Address (201). The first address becomes default. | 400 `VALIDATION_ERROR` (fieldErrors) · 409 `ADDRESS_LIMIT` (max 10) |
+| `PATCH /addresses/:id` | any subset of the fields | Address | 400 · 404 `NOT_FOUND` |
+| `DELETE /addresses/:id` | – | `{ ok: true }`. If it was default, another address becomes default. | 404 |
+| `POST /addresses/:id/default` | – | `{ ok: true }` | 404 |
+| `POST /locations/serviceability` | `{ latitude, longitude }` | `{ serviceable, storeCount, radiusMetres, message }` | 400 |
+
+Validation: `house`, `area`, `city`, `state` required; `postalCode` 6 digits not starting with 0; `type` one of home/work/other; `latitude`/`longitude` required numbers.
+
+Geocoding (place search and reverse geocoding) is **not** a backend endpoint: the app calls the configured geocoding provider directly (`GEOCODER_URL`). The backend must not trust client-sent address text for anything except display; coordinates are what count for the 500 m rule.
+
+## Catalogue, stores, search & cart (F4)
+
+Every store/product query carries the customer's selected point as `lat` & `lng`. **The backend returns only stores within 500 m of that point that are approved, active and open for orders**; it never trusts the client to filter. Prices and stock are **store-specific**.
+
+### Objects
+```json
+// Category (admin-managed)
+{ "id": "cat_veg", "slug": "vegetables-fruits", "name": "Vegetables & Fruits", "imageUrl": null, "isNew": false }
+
+// StoreSummary (lists)
+{ "id": "st_1", "name": "Sri Lakshmi Kirana", "logoUrl": null, "category": "Grocery",
+  "distanceMetres": 120, "isOpen": true, "rating": null, "ratingCount": null,
+  "deliveryAvailable": true, "pickupAvailable": true, "deliveryEstimate": null, "tags": [] }
+
+// Store (details) = StoreSummary + 
+{ "coverUrl": null, "address": "…", "hours": [{ "day": "mon", "open": "07:00", "close": "22:00" }],
+  "hoursLabel": "7:00 AM – 10:00 PM", "minOrderAmount": 100, "serviceRadiusMetres": 500,
+  "delivery": { "available": true, "fee": 20, "feeLabel": "₹20 delivery fee", "description": "Delivered by the store" },
+  "pickup": { "available": true, "fee": 0, "instructions": "Collect at the billing counter" },
+  "categories": [{ "id": "cat_veg", "name": "Vegetables & Fruits" }] }
+
+// StoreProduct (store-specific price + stock)
+{ "id": "sp_1", "productId": "p_tomato", "storeId": "st_1", "storeName": "…", "name": "Tomato", "brand": null,
+  "unitLabel": "1 kg", "description": "…", "imageUrl": null, "images": [], "categoryId": "cat_veg",
+  "price": 32, "mrp": 40, "stockStatus": "in_stock | low_stock | out_of_stock", "availableQuantity": 18, "maxPerOrder": 10 }
+
+// Banner (admin-managed promotions)
+{ "id": "bn_1", "title": "Fresh vegetables", "subtitle": "From stores near you", "imageUrl": null, "tone": "green | orange", "target": { "type": "category", "id": "cat_veg" } }
+```
+Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 20, "total": 57, "hasMore": true }`.
+
+| Method & path | Query | Success `data` |
+|---|---|---|
+| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), radiusMetres: 500 }` |
+| `GET /categories` | – | Category[] |
+| `GET /stores/nearby` | `lat,lng,categoryId?,openNow?,delivery?,pickup?,sort=distance,page,pageSize` | Page<StoreSummary> |
+| `GET /stores/:id` | `lat,lng` | Store. 404 `STORE_NOT_FOUND`; 403 `STORE_OUT_OF_RANGE` if the store is not within 500 m of `lat,lng` |
+| `GET /stores/:id/products` | `lat,lng,categoryId?,q?,inStock?,page,pageSize` | Page<StoreProduct> (same 500 m check) |
+| `GET /stores/:id/products/:productId` | `lat,lng` | StoreProduct (same 500 m check). 404 `NOT_FOUND` |
+| `GET /search` | `q,lat,lng,type=stores|products,inStock?,sort=relevance|distance|price_asc|price_desc,page,pageSize` | Page<StoreSummary> or Page<StoreProduct> |
+| `GET /search/popular` | `lat,lng` | `string[]` (popular search terms) |
+
+### Cart (one cart = one store)
+```json
+{ "id": "cart_1", "store": { "id": "st_1", "name": "…" }, "fulfilment": "delivery | pickup",
+  "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null,
+              "price": 32, "quantity": 2, "lineTotal": 64, "availableQuantity": 18, "stockStatus": "in_stock" }],
+  "itemCount": 2, "subtotal": 64 }
+```
+An empty cart is `{ "items": [], "itemCount": 0, "subtotal": 0, "store": null }`. Totals are computed by the backend only.
+
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `GET /cart` | – | Cart | 401 |
+| `POST /cart/items?lat&lng` | `{ storeId, productId, quantity, replaceCart?, fulfilment? }` (`quantity` is added to any existing line; `fulfilment` is used when this call creates the cart) | Cart | 409 `CART_STORE_CONFLICT` (`details.currentStore {id,name}`) when the cart holds another store's items and `replaceCart` is not true · 409 `OUT_OF_STOCK` / `QUANTITY_UNAVAILABLE` (`details.availableQuantity`) · 403 `STORE_OUT_OF_RANGE` · 409 `STORE_CLOSED` |
+| `PATCH /cart/items/:productId` | `{ quantity }` (0 removes) | Cart | 409 `QUANTITY_UNAVAILABLE` |
+| `PATCH /cart` | `{ fulfilment }` | Cart | 400 if the store doesn't offer it |
+| `DELETE /cart` | – | empty Cart | – |
+
+## Later phases
+Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

@@ -1,0 +1,56 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+
+import AppText from '../common/AppText';
+import Button from '../common/Button';
+import ImageWithFallback from '../common/ImageWithFallback';
+import QuantityStepper from './QuantityStepper';
+import { formatCurrency, formatDistance } from '../../utils/format';
+import { colors, pastelFor, radius, spacing } from '../../theme';
+
+/** Compact list row for search results: image, name, unit, store · distance, price, add/stepper. */
+export default function ProductRow({ product, quantityInCart = 0, busy, onPress, onAdd, onIncrement, onDecrement }) {
+  const { t } = useTranslation();
+  const out = product.stockStatus === 'out_of_stock';
+  const meta = [product.storeName, product.distanceMetres != null ? formatDistance(product.distanceMetres) : null].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.row}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${product.name}, ${formatCurrency(product.price)}`} style={({ pressed }) => [styles.info, pressed && styles.pressed]}>
+        <View style={[styles.img, { backgroundColor: pastelFor(product.productId) }]}>
+          <ImageWithFallback uri={product.imageUrl} style={styles.imgInner} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
+        </View>
+        <View style={styles.body}>
+          <AppText variant="bodyMedium" numberOfLines={2}>
+            {product.name}
+          </AppText>
+          <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
+            {product.unitLabel}
+            {meta ? ` · ${meta}` : ''}
+          </AppText>
+        </View>
+      </Pressable>
+      <View style={styles.bottom}>
+          <AppText variant="h3">{formatCurrency(product.price)}</AppText>
+          {out ? (
+            <AppText variant="label" color={colors.danger}>
+              {t('product.outOfStock')}
+            </AppText>
+          ) : quantityInCart > 0 ? (
+            <QuantityStepper value={quantityInCart} size="sm" busy={busy} max={Math.min(product.availableQuantity, product.maxPerOrder ?? Infinity)} onIncrement={onIncrement} onDecrement={onDecrement} />
+          ) : (
+            <Button title={t('product.add')} icon="add" size="sm" variant="secondary" fullWidth={false} loading={busy} onPress={onAdd} accessibilityLabel={t('product.addNamed', { name: product.name })} />
+          )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
+  info: { flexDirection: 'row', gap: spacing.md },
+  pressed: { opacity: 0.8 },
+  img: { width: 72, height: 72, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  imgInner: { width: '80%', height: '80%' },
+  body: { flex: 1 },
+  bottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm, marginLeft: 72 + spacing.md },
+});

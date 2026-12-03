@@ -7,7 +7,10 @@
 
 ## Status
 - **F0** – approved.
-- **F1** – done (awaiting approval). Expo SDK 58 / React Native 0.88 / React Navigation 7. Verified: 34 unit+component tests pass, ESLint clean (incl. layer rules), `expo-doctor` 20/20, Android + iOS + web bundles export, web run checked at phone and desktop widths in en/te. **Not verified on a real Android/iOS device or simulator** (none on this machine).
+- **F4** – done (awaiting approval). Home (reference centre phone), Categories (reference left phone), Stores tab with filters, Search (recent/popular, products/stores, in-stock, sort, pagination), Store details (info, delivery/pickup choice, in-store search, category tabs, product grid, product sheet, cart bar), backend cart with one-store rule + "Replace cart?" dialog. 92 tests pass; flows checked in the browser. Cart screen/checkout remain F6.
+- **F3** – done. Location gate for customers, permission screen (granted/denied/blocked/GPS off), map picker (MapLibre native + maplibre-gl web, centre pin, search, GPS button), reverse geocoding, backend 500 m serviceability display, saved addresses (list/add/edit/delete/default/select). Dev providers: OpenFreeMap tiles + Photon geocoding (free community services – replace before launch). 80 tests pass; flow checked in the browser. Native map not run on a device (needs a development build).
+- **F2** – done. Splash animation, 3-page onboarding, landing, login, signup (live username check), phone OTP (timers, attempts, resend), forgot/reset password, pending-approval gate for shopkeeper/delivery, basic customer profile + logout, role routing. Backend not built yet → runs against the dev-only mock (`frontend/src/services/devMocks`) implementing `docs/API_CONTRACT_DRAFT.md`. Google Sign-In: button + adapter in place, **not active** (needs OAuth client IDs + dev build). 65 tests pass; journeys checked in the browser.
+- **F1** – done. Expo SDK 58 / React Native 0.88 / React Navigation 7. Verified: 34 unit+component tests pass, ESLint clean (incl. layer rules), `expo-doctor` 20/20, Android + iOS + web bundles export, web run checked at phone and desktop widths in en/te. **Not verified on a real Android/iOS device or simulator** (none on this machine).
 
 ## Phases
 | Phase | Deliverable | Exit criteria |

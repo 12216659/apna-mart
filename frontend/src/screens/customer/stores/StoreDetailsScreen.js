@@ -1,0 +1,252 @@
+// Store details / shopping page. Store info, delivery-or-pickup choice, store search, category
+// tabs, product grid with store-specific prices + stock, product bottom sheet, fixed cart bar.
+// One cart = one store: adding from another store asks "Replace cart?" first.
+// params: { storeId, productId? } – productId opens that product's sheet.
+import { useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useTranslation } from 'react-i18next';
+
+import {
+  AppText,
+  Avatar,
+  CartButton,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  InlineAlert,
+  SearchBar,
+  SectionHeader,
+  SegmentedTabs,
+  Skeleton,
+  SkeletonTileGrid,
+} from '../../../components/common';
+import ProductCard from '../../../components/product/ProductCard';
+import ProductSheet from '../../../components/product/ProductSheet';
+import CartSummaryBar from '../../../components/order/CartSummaryBar';
+import DeliveryMethodSelector from '../../../components/store/DeliveryMethodSelector';
+import OpenStatusBadge from '../../../components/store/OpenStatusBadge';
+import StoreInfoPanel from '../../../components/store/StoreInfoPanel';
+import useDebounce from '../../../hooks/useDebounce';
+import useCartActions from '../../../hooks/useCartActions';
+import { flattenPages, useStore, useStoreProduct, useStoreProducts } from '../../../hooks/useCatalog';
+import { useCart } from '../../../context/CartContext';
+import { useToast } from '../../../components/common/Toast';
+import { SEARCH_DEBOUNCE_MS } from '../../../config/constants';
+import { errorMessage } from '../../../utils/errorMessage';
+import { formatDistance } from '../../../utils/format';
+import { colors, radius, spacing } from '../../../theme';
+
+function fulfilmentOptions(store, t) {
+  return [
+    { method: 'delivery', available: store.delivery?.available, feeLabel: store.delivery?.feeLabel, description: store.delivery?.available ? store.delivery?.description : t('store.notOffered') },
+    { method: 'pickup', available: store.pickup?.available, feeLabel: null, description: store.pickup?.available ? store.pickup?.instructions : t('store.notOffered') },
+  ];
+}
+
+export default function StoreDetailsScreen({ navigation, route }) {
+  const { storeId } = route.params;
+  const { t } = useTranslation();
+  const toast = useToast();
+  const store = useStore(storeId);
+  const cartState = useCart();
+  const cart = useCartActions();
+  const [categoryId, setCategoryId] = useState('all');
+  const [query, setQuery] = useState('');
+  const q = useDebounce(query.trim(), SEARCH_DEBOUNCE_MS);
+  const [preferred, setPreferred] = useState(null);
+  const [sheetFor, setSheetFor] = useState(route.params?.productId ?? null);
+
+  const products = useStoreProducts(storeId, { categoryId: categoryId === 'all' ? undefined : categoryId, q: q || undefined });
+  const list = flattenPages(products.data);
+  const linked = useStoreProduct(storeId, sheetFor && !list.some((p) => p.productId === sheetFor) ? sheetFor : null);
+  const sheetProduct = sheetFor ? list.find((p) => p.productId === sheetFor) || linked.data : null;
+
+  const s = store.data;
+  const cartIsHere = cartState.storeId === storeId;
+  const method = cartIsHere ? cartState.cart.fulfilment : preferred || (s?.delivery?.available ? 'delivery' : 'pickup');
+  const closed = s && !s.isOpen;
+
+  const onMethod = async (m) => {
+    if (!cartIsHere) return setPreferred(m);
+    try {
+      await cartState.setFulfilment(m);
+    } catch (e) {
+      toast.show(errorMessage(e, t), 'error');
+    }
+  };
+
+  // The delivery/pickup choice travels with the add that creates this store's cart.
+  const addProduct = (p) => cart.add(p, { fulfilment: cartIsHere ? undefined : method });
+
+  if (store.isLoading) {
+    return (
+      <SafeAreaView style={styles.root}>
+        <View style={styles.pad}>
+          <Skeleton height={140} borderRadius={radius.xl} />
+          <Skeleton width="60%" height={22} style={styles.gap} />
+          <SkeletonTileGrid count={4} columns={2} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (store.error) {
+    const code = store.error.code;
+    return (
+      <SafeAreaView style={styles.root}>
+        <View style={styles.pad}>
+          <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
+        </View>
+        {code === 'STORE_OUT_OF_RANGE' || code === 'STORE_NOT_FOUND' || code === 'NOT_FOUND' ? (
+          <EmptyState
+            icon="storefront-outline"
+            title={code === 'STORE_OUT_OF_RANGE' ? t('store.outOfRange') : t('store.notFound')}
+            body=""
+            actionLabel={t('home.changeLocation')}
+            onAction={() => navigation.navigate('AddressList', { mode: 'select' })}
+          />
+        ) : (
+          <ErrorState error={store.error} onRetry={store.refetch} />
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  const tabs = [{ key: 'all', label: t('store.allProducts') }, ...(s.categories || []).map((c) => ({ key: c.id, label: c.name }))];
+
+  const header = (
+    <View>
+      <View style={styles.cover}>
+        <SafeAreaView edges={['top']} style={styles.coverBar}>
+          <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
+          <CartButton onPress={() => navigation.navigate('Cart')} />
+        </SafeAreaView>
+      </View>
+      <View style={styles.pad}>
+        <View style={styles.identity}>
+          <View style={styles.logo}>
+            <Avatar uri={s.logoUrl} name={s.name} size={72} background={colors.surface} />
+          </View>
+          <AppText variant="h1" accessibilityRole="header" style={styles.name}>
+            {s.name}
+          </AppText>
+          <View style={styles.metaRow}>
+            <OpenStatusBadge isOpen={s.isOpen} />
+            <AppText variant="bodySm" color={colors.textSecondary}>
+              {[s.category, s.distanceMetres != null ? formatDistance(s.distanceMetres) : null].filter(Boolean).map((x) => ` · ${x}`).join('')}
+            </AppText>
+            {s.rating != null ? (
+              <AppText variant="bodySm" color={colors.textSecondary}>
+                {` · ★ ${Number(s.rating).toFixed(1)}${s.ratingCount != null ? ` (${s.ratingCount})` : ''}`}
+              </AppText>
+            ) : null}
+          </View>
+        </View>
+
+        {closed ? <InlineAlert tone="warning" message={t('store.closedBanner')} style={styles.gap} /> : null}
+
+        <StoreInfoPanel store={s} />
+
+        <SectionHeader title={t('store.fulfilment')} />
+        <DeliveryMethodSelector options={fulfilmentOptions(s, t)} value={method} onChange={onMethod} />
+
+        <View style={styles.search}>
+          <SearchBar value={query} onChangeText={setQuery} placeholder={t('store.searchInStore')} muted testID="store-search" />
+        </View>
+        <SegmentedTabs tabs={tabs} value={categoryId} onChange={setCategoryId} />
+      </View>
+    </View>
+  );
+
+  const showBar = cartIsHere && cartState.itemCount > 0;
+
+  return (
+    <View style={styles.root}>
+      <StatusBar style="dark" />
+      <FlatList
+        data={products.isLoading ? [] : list}
+        keyExtractor={(p) => p.id}
+        numColumns={2}
+        ListHeaderComponent={header}
+        columnWrapperStyle={styles.columns}
+        contentContainerStyle={[styles.list, showBar && styles.listWithBar]}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => products.hasNextPage && !products.isFetchingNextPage && products.fetchNextPage()}
+        ListEmptyComponent={
+          products.isLoading ? (
+            <View style={styles.pad}>
+              <SkeletonTileGrid count={4} columns={2} />
+            </View>
+          ) : products.error ? (
+            <ErrorState error={products.error} onRetry={products.refetch} />
+          ) : (
+            <EmptyState icon="basket-outline" title={q ? t('store.noProductsSearch', { q }) : t('store.noProducts')} body="" />
+          )
+        }
+        ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.more} accessibilityLabel={t('store.loadMore')} /> : null}
+        renderItem={({ item }) => (
+          <View style={styles.cell}>
+            <ProductCard
+              id={item.productId}
+              name={item.name}
+              unitLabel={item.unitLabel}
+              imageUrl={item.imageUrl}
+              price={item.price}
+              mrp={item.mrp}
+              outOfStock={item.stockStatus === 'out_of_stock'}
+              addDisabled={closed}
+              maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+              quantityInCart={cart.quantityOf(item)}
+              busy={cart.isBusy(item)}
+              onPress={() => setSheetFor(item.productId)}
+              onAdd={() => addProduct(item)}
+              onIncrement={() => cart.increment(item)}
+              onDecrement={() => cart.decrement(item)}
+            />
+          </View>
+        )}
+      />
+
+      {showBar ? (
+        <SafeAreaView edges={['bottom']} style={styles.bar}>
+          <CartSummaryBar itemCount={cartState.itemCount} subtotal={cartState.subtotal} onPress={() => navigation.navigate('Cart')} />
+        </SafeAreaView>
+      ) : null}
+
+      <ProductSheet
+        product={sheetProduct}
+        visible={Boolean(sheetProduct)}
+        onClose={() => setSheetFor(null)}
+        quantityInCart={sheetProduct ? cart.quantityOf(sheetProduct) : 0}
+        busy={sheetProduct ? cart.isBusy(sheetProduct) : false}
+        disabled={closed}
+        onAdd={() => addProduct(sheetProduct)}
+        onIncrement={() => cart.increment(sheetProduct)}
+        onDecrement={() => cart.decrement(sheetProduct)}
+      />
+      <ConfirmDialog {...cart.switchDialog} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  pad: { paddingHorizontal: spacing.screen },
+  gap: { marginTop: spacing.lg },
+  cover: { height: 150, backgroundColor: colors.primaryTint },
+  coverBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screen, paddingTop: spacing.sm },
+  identity: { marginTop: -40, marginBottom: spacing.lg },
+  logo: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background },
+  name: { marginTop: spacing.md },
+  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.xs },
+  search: { marginTop: spacing.xl },
+  list: { paddingBottom: spacing.xxxl, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  listWithBar: { paddingBottom: 120 },
+  columns: { paddingHorizontal: spacing.screen - spacing.xs },
+  cell: { flex: 1 / 2, padding: spacing.xs },
+  more: { marginVertical: spacing.lg },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+});
