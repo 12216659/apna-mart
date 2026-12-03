@@ -1,6 +1,7 @@
 // Map picker: search a place, use GPS, or drag the map under the centre pin. The bottom card
 // shows the reverse-geocoded address and the BACKEND's 500 m serviceability result.
-// params.mode: 'select' (set shopping location) | 'address' (continue to the address form).
+// params.mode: 'select' (set shopping location) | 'address' (continue to the address form)
+//   | 'pin' (shopkeeper registration: drop the store's location and go back; no 500 m check).
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +35,7 @@ function ServiceabilityLine({ query }) {
 }
 
 export default function LocationPickerScreen({ navigation, route }) {
-  const mode = route.params?.mode === 'address' ? 'address' : 'select';
+  const mode = ['address', 'pin'].includes(route.params?.mode) ? route.params.mode : 'select';
   const { t } = useTranslation();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -49,7 +50,7 @@ export default function LocationPickerScreen({ navigation, route }) {
   const [searchFocused, setSearchFocused] = useState(false);
 
   const reverse = useReverseGeocode(center);
-  const serviceability = useServiceability(center);
+  const serviceability = useServiceability(mode === 'pin' ? null : center);
   const results = usePlaceSearch(query, center);
   const place = reverse.data || (center && draftPick?.place && draftPick.latitude === center.latitude ? draftPick.place : null);
 
@@ -75,6 +76,11 @@ export default function LocationPickerScreen({ navigation, route }) {
 
   const confirm = async () => {
     if (!center) return;
+    if (mode === 'pin') {
+      setDraftPick({ ...center, place });
+      navigation.goBack();
+      return;
+    }
     if (mode === 'address') {
       setDraftPick({ ...center, place });
       const routes = navigation.getState().routes;
@@ -175,9 +181,11 @@ export default function LocationPickerScreen({ navigation, route }) {
                   </AppText>
                 </View>
               </View>
-              <View style={styles.serviceRow}>
-                <ServiceabilityLine query={serviceability} />
-              </View>
+              {mode !== 'pin' ? (
+                <View style={styles.serviceRow}>
+                  <ServiceabilityLine query={serviceability} />
+                </View>
+              ) : null}
               <AppText variant="caption" color={colors.textSecondary} style={styles.hint}>
                 {t('location.moveMap')}
               </AppText>
@@ -188,7 +196,7 @@ export default function LocationPickerScreen({ navigation, route }) {
             </AppText>
           )}
           <Button
-            title={mode === 'address' ? t('location.continueDetails') : t('location.confirm')}
+            title={mode === 'address' ? t('location.continueDetails') : mode === 'pin' ? t('shop.reg.usePin') : t('location.confirm')}
             onPress={confirm}
             disabled={!center || dragging}
             testID="picker-confirm"

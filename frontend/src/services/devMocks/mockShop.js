@@ -1,0 +1,426 @@
+// DEV-ONLY fake /shopkeeper endpoints (docs/API_CONTRACT_DRAFT.md, F7).
+// Applies the rules the real backend must apply: only an APPROVED shopkeeper can manage, and only
+// their own store; order actions follow a fixed state machine (backend lists `allowedActions`);
+// stock can never go negative; every stock change is recorded in history; customers see the
+// shop's edits (price, stock, active flag, store settings) through the same catalogue.
+import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
+import { devImage } from './devImages';
+
+export const COMMISSION_RATE = 0.05; // sample platform commission for dev; the real value is set by admin (F10)
+const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const GROUPS = {
+  new: ['placed'],
+  active: ['confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'],
+  completed: ['delivered', 'collected'],
+  cancelled: ['cancelled', 'rejected'],
+};
+
+/** What the shop may do next. Delivery handoff after "ready" belongs to the partner (F8). */
+export function allowedActions(order) {
+  switch (order.status) {
+    case 'placed':
+      return ['accept', 'reject'];
+    case 'confirmed':
+      return ['start_preparing', 'reject'];
+    case 'preparing':
+      return ['mark_ready'];
+    case 'ready_for_pickup':
+      return ['mark_collected'];
+    default:
+      return [];
+  }
+}
+
+/** Appends a stock history entry (balance = stock after the change). */
+export function recordStock(db, storeProductId, change, reason, { note = null, orderNumber = null, balance } = {}) {
+  db.stockHistory = db.stockHistory || {};
+  const list = (db.stockHistory[storeProductId] = db.stockHistory[storeProductId] || []);
+  list.unshift({ id: randomIdFor('stk'), at: new Date().toISOString(), change, reason, note, orderNumber, balance });
+  if (list.length > 200) list.length = 200;
+}
+
+const paginate = (list, q) => {
+  const page = Math.max(1, Number(q.page) || 1);
+  const pageSize = Math.min(50, Math.max(1, Number(q.pageSize) || 20));
+  return { items: list.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: list.length, hasMore: page * pageSize < list.length };
+};
+
+const feeLabel = (fee) => (Number(fee) > 0 ? `₹${Number(fee)} delivery fee` : 'Free delivery');
+
+function shopStore(s) {
+  return {
+    id: s.id,
+    name: s.name,
+    category: s.category,
+    address: s.address,
+    latitude: s.latitude,
+    longitude: s.longitude,
+    phone: s.phone || null,
+    isOpen: s.isOpen,
+    hours: DAYS.map((day) => {
+      const h = (s.hours || []).find((x) => x.day === day) || { day, open: '09:00', close: '21:00', closed: true };
+      return { day, open: h.open, close: h.close, closed: Boolean(h.closed) };
+    }),
+    hoursLabel: s.hoursLabel,
+    minOrderAmount: s.minOrderAmount,
+    serviceRadiusMetres: 500,
+    delivery: { available: s.delivery.available, fee: s.delivery.fee ?? 0, feeLabel: s.delivery.feeLabel, description: s.delivery.description },
+    pickup: { available: s.pickup.available, instructions: s.pickup.instructions || '' },
+  };
+}
+
+function shopProduct(inv) {
+  const p = PRODUCT[inv.productId];
+  return {
+    ...storeProduct(inv),
+    imageUrl: devImage(p.id),
+    isActive: inv.isActive !== false,
+    lowStockThreshold: inv.lowStockThreshold ?? 5,
+    isLowStock: inv.isActive !== false && inv.availableQuantity <= (inv.lowStockThreshold ?? 5),
+    isCustom: Boolean(p.isCustom),
+    stockStatus: stockStatus(inv.availableQuantity),
+  };
+}
+
+function shopOrderSummary(db, o) {
+  const customer = db.users.find((u) => u.id === o.userId);
+  return {
+    id: o.id,
+    orderNumber: o.orderNumber,
+    customerName: customer?.fullName || 'Customer',
+    placedAt: o.placedAt,
+    itemCount: o.itemCount,
+    total: o.total,
+    status: o.status,
+    fulfilment: o.fulfilment,
+    paymentStatusLabel: o.payment.label,
+  };
+}
+
+function shopOrder(db, o) {
+  const customer = db.users.find((u) => u.id === o.userId);
+  const { userId: _u, ...rest } = o;
+  return { ...rest, customer: { name: customer?.fullName || 'Customer', phoneMasked: maskPhone(customer?.phone || '') }, allowedActions: allowedActions(o) };
+}
+
+const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();
+const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+async function register(db, body) {
+  const username = String(body.username || '').toLowerCase();
+  const st = body.store || {};
+  const fieldErrors = {};
+  if (!body.fullName || String(body.fullName).trim().length < 2) fieldErrors.fullName = 'Enter your full name.';
+  if (!USERNAME_RE.test(username)) fieldErrors.username = 'Invalid username.';
+  if (!PHONE_RE.test(body.phone || '')) fieldErrors.phone = 'Enter a valid mobile number.';
+  if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(body.password || '')) fieldErrors.password = 'Password too weak.';
+  if (!st.name || String(st.name).trim().length < 2) fieldErrors.storeName = 'Enter your store name.';
+  if (!st.category) fieldErrors.storeCategory = 'Choose a store type.';
+  if (!st.address || String(st.address).trim().length < 8) fieldErrors.storeAddress = 'Enter the full store address.';
+  if (!Number.isFinite(st.latitude) || !Number.isFinite(st.longitude)) fieldErrors.storeLocation = 'Pin your store on the map.';
+  if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+  if (db.users.some((u) => u.username === username)) {
+    return fail(409, 'USERNAME_TAKEN', 'Username already taken. Please choose another username.', { fieldErrors: { username: 'Username already taken. Please choose another username.' } });
+  }
+  if (db.users.some((u) => u.phone === body.phone)) {
+    return fail(409, 'PHONE_EXISTS', 'You already have an account with this mobile number. Please login instead.', { fieldErrors: { phone: 'You already have an account with this mobile number. Please login instead.' } });
+  }
+  const user = {
+    id: randomIdFor('usr'),
+    fullName: String(body.fullName).trim(),
+    username,
+    phone: body.phone,
+    phoneVerified: false,
+    email: null,
+    avatarUrl: null,
+    role: 'shopkeeper',
+    approvalStatus: 'pending',
+    passwordHash: await hash(body.password),
+  };
+  db.users.push(user);
+  db.storeApplications = db.storeApplications || [];
+  db.storeApplications.push({
+    id: randomIdFor('app'),
+    userId: user.id,
+    status: 'pending',
+    submittedAt: new Date().toISOString(),
+    store: { name: String(st.name).trim(), category: st.category, address: String(st.address).trim(), latitude: st.latitude, longitude: st.longitude },
+  });
+  const otp = startVerification({ userId: user.id, phone: user.phone, purpose: 'signup' });
+  await save();
+  return ok(otp, 201);
+}
+
+function validateStorePatch(body) {
+  const e = {};
+  if ('name' in body && (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 60)) e.name = 'Store name must be 2–60 characters.';
+  if ('phone' in body && body.phone && !PHONE_RE.test(body.phone)) e.phone = 'Enter a valid mobile number.';
+  if ('minOrderAmount' in body && !(Number.isInteger(body.minOrderAmount) && body.minOrderAmount >= 0 && body.minOrderAmount <= 5000)) e.minOrderAmount = 'Minimum order must be ₹0–₹5000.';
+  if ('hours' in body) {
+    const ok7 = Array.isArray(body.hours) && body.hours.length === 7 && DAYS.every((d, i) => body.hours[i]?.day === d);
+    const bad = !ok7 || body.hours.some((h) => !h.closed && (!TIME_RE.test(h.open) || !TIME_RE.test(h.close) || h.open >= h.close));
+    if (bad) e.hours = 'Each open day needs an opening time before its closing time (HH:MM).';
+  }
+  if (body.delivery) {
+    const f = body.delivery.fee;
+    if (!(Number.isInteger(f) && f >= 0 && f <= 200)) e.deliveryFee = 'Delivery fee must be ₹0–₹200.';
+    if ((body.delivery.description || '').length > 120) e.deliveryDescription = 'Keep it under 120 characters.';
+  }
+  if (body.pickup && (body.pickup.instructions || '').length > 200) e.pickupInstructions = 'Keep it under 200 characters.';
+  return e;
+}
+
+function validateProduct(body, { creating, isCustom }) {
+  const e = {};
+  const editsDetails = ['name', 'brand', 'unitLabel', 'categoryId', 'description'].some((k) => k in body);
+  if (!creating && !isCustom && editsDetails) e.name = 'Details of catalogue products are managed by Apna Mart.';
+  if (creating || (isCustom && 'name' in body)) if (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 80) e.name = 'Name must be 2–80 characters.';
+  if (creating || (isCustom && 'unitLabel' in body)) if (!body.unitLabel || String(body.unitLabel).trim().length < 1 || String(body.unitLabel).length > 30) e.unitLabel = 'Enter the pack size, e.g. 1 kg.';
+  if (creating || (isCustom && 'categoryId' in body)) if (!CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
+  if ((creating || isCustom) && (body.description || '').length > 500) e.description = 'Keep it under 500 characters.';
+  if (creating || 'price' in body) if (!(Number.isFinite(body.price) && body.price > 0 && body.price <= 100000)) e.price = 'Enter a price between ₹1 and ₹1,00,000.';
+  if (body.mrp != null && !(Number.isFinite(body.mrp) && body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
+  if (creating && !(Number.isInteger(body.stock) && body.stock >= 0 && body.stock <= 10000)) e.stock = 'Opening stock must be 0–10,000.';
+  if ('lowStockThreshold' in body && !(Number.isInteger(body.lowStockThreshold) && body.lowStockThreshold >= 0 && body.lowStockThreshold <= 1000)) e.lowStockThreshold = 'Enter 0–1000.';
+  return e;
+}
+
+export async function handleShop(method, path, { body = {}, query = {}, headers = {} }) {
+  if (!path.startsWith('/shopkeeper')) return null;
+  const db = await load();
+  db.orders = db.orders || [];
+  syncCatalog(db);
+
+  if (method === 'POST' && path === '/shopkeeper/register') return register(db, body);
+
+  const user = userFromAuth(headers);
+  if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
+  if (user.role !== 'shopkeeper') return fail(403, 'FORBIDDEN', 'Only shopkeepers can do this.');
+  if (user.approvalStatus !== 'approved') return fail(403, 'NOT_APPROVED', 'Your store is waiting for approval.');
+  const store = STORE[user.storeId];
+  if (!store) return fail(409, 'STORE_NOT_READY', 'Your store is approved but not set up yet. Please contact support.');
+  const mineInv = () => INVENTORY.filter((i) => i.storeId === store.id);
+  const myOrders = () => db.orders.filter((o) => o.store.id === store.id);
+  const saveStore = async (patch) => {
+    db.storeOverrides[store.id] = { ...(db.storeOverrides[store.id] || {}), ...patch };
+    await save();
+    syncCatalog(db);
+  };
+
+  // ---- dashboard ----
+  if (method === 'GET' && path === '/shopkeeper/dashboard') {
+    const today = new Date();
+    const todays = myOrders().filter((o) => sameDay(o.placedAt, today));
+    const counted = todays.filter((o) => !GROUPS.cancelled.includes(o.status));
+    const low = mineInv()
+      .filter((i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5))
+      .sort((a, b) => a.availableQuantity - b.availableQuantity);
+    return ok({
+      store: { id: store.id, name: store.name, isOpen: store.isOpen, category: store.category, hoursLabel: store.hoursLabel },
+      today: {
+        orders: counted.length,
+        revenue: counted.reduce((n, o) => n + o.total, 0),
+        completed: todays.filter((o) => GROUPS.completed.includes(o.status)).length,
+      },
+      newOrders: myOrders().filter((o) => o.status === 'placed').length,
+      activeOrders: myOrders().filter((o) => GROUPS.active.includes(o.status)).length,
+      recentNew: myOrders()
+        .filter((o) => o.status === 'placed')
+        .slice(0, 5)
+        .map((o) => shopOrderSummary(db, o)),
+      lowStockCount: low.length,
+      lowStock: low.slice(0, 8).map(shopProduct),
+    });
+  }
+
+  // ---- store settings ----
+  if (method === 'GET' && path === '/shopkeeper/store') return ok(shopStore(store));
+  if (method === 'PATCH' && path === '/shopkeeper/store') {
+    const fieldErrors = validateStorePatch(body);
+    const delivery = body.delivery ? { ...store.delivery, ...body.delivery } : store.delivery;
+    const pickup = body.pickup ? { ...store.pickup, ...body.pickup } : store.pickup;
+    if (!delivery.available && !pickup.available) fieldErrors.pickup = 'Offer at least one of home delivery or store pickup.';
+    if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+    const patch = {};
+    if ('name' in body) patch.name = String(body.name).trim();
+    if ('phone' in body) patch.phone = body.phone || null;
+    if ('isOpen' in body) patch.isOpen = Boolean(body.isOpen);
+    if ('minOrderAmount' in body) patch.minOrderAmount = body.minOrderAmount;
+    if ('hours' in body) patch.hours = body.hours.map((h) => ({ day: h.day, open: h.open, close: h.close, closed: Boolean(h.closed) }));
+    if (body.delivery) patch.delivery = { available: Boolean(delivery.available), fee: delivery.fee, feeLabel: feeLabel(delivery.fee), description: String(delivery.description || '').trim() };
+    if (body.pickup) patch.pickup = { available: Boolean(pickup.available), fee: 0, instructions: String(pickup.instructions || '').trim() };
+    await saveStore(patch);
+    return ok({ ...shopStore(STORE[store.id]), hoursLabel: hoursLabelFor(STORE[store.id].hours) });
+  }
+
+  // ---- products & inventory ----
+  if (method === 'GET' && path === '/shopkeeper/products') {
+    let list = mineInv();
+    if (query.status === 'active') list = list.filter((i) => i.isActive !== false);
+    if (query.status === 'inactive') list = list.filter((i) => i.isActive === false);
+    if (query.lowStock === 'true') list = list.filter((i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5));
+    if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
+    if (query.q) {
+      const q = String(query.q).toLowerCase();
+      list = list.filter((i) => `${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`.toLowerCase().includes(q));
+    }
+    const items = list.map(shopProduct).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
+    return ok(paginate(items, query));
+  }
+
+  if (method === 'POST' && path === '/shopkeeper/products') {
+    const fieldErrors = validateProduct(body, { creating: true, isCustom: true });
+    if (body.mrp != null && Number(body.mrp) < Number(body.price)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
+    if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+    db.customSeq = (db.customSeq || 0) + 1;
+    const productId = `pc_${db.customSeq}`;
+    const id = `sp_${store.id}_${productId}`;
+    const product = {
+      id: productId,
+      categoryId: body.categoryId,
+      name: String(body.name).trim(),
+      brand: body.brand ? String(body.brand).trim() : null,
+      unitLabel: String(body.unitLabel).trim(),
+      mrp: body.mrp ?? body.price,
+      description: body.description ? String(body.description).trim() : '',
+      isCustom: true,
+    };
+    db.shopProducts.push({ id, storeId: store.id, price: body.price, product });
+    db.stockAdjust[id] = body.stock;
+    db.productOverrides[id] = { isActive: body.isActive !== false, lowStockThreshold: body.lowStockThreshold ?? 5 };
+    recordStock(db, id, body.stock, 'initial', { balance: body.stock });
+    await save();
+    syncCatalog(db);
+    return ok(shopProduct(INVENTORY.find((i) => i.id === id)), 201);
+  }
+
+  let m = /^\/shopkeeper\/products\/([^/]+)(\/stock|\/stock-history)?$/.exec(path);
+  if (m) {
+    const inv = mineInv().find((i) => i.id === decodeURIComponent(m[1]));
+    if (!inv) return fail(404, 'NOT_FOUND', 'Product not found in your store.');
+    const isCustom = Boolean(PRODUCT[inv.productId].isCustom);
+
+    if (method === 'GET' && !m[2]) return ok({ ...shopProduct(inv), description: PRODUCT[inv.productId].description || '' });
+
+    if (method === 'PATCH' && !m[2]) {
+      const fieldErrors = validateProduct(body, { creating: false, isCustom });
+      const price = 'price' in body ? body.price : inv.price;
+      const mrp = 'mrp' in body ? body.mrp : inv.mrp ?? PRODUCT[inv.productId].mrp;
+      if (mrp != null && Number(mrp) < Number(price)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
+      if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+      const o = (db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}) });
+      if ('price' in body) o.price = body.price;
+      if ('mrp' in body) o.mrp = body.mrp ?? undefined;
+      if ('isActive' in body) o.isActive = Boolean(body.isActive);
+      if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
+      if (isCustom) {
+        const sp = db.shopProducts.find((x) => x.id === inv.id);
+        ['name', 'brand', 'unitLabel', 'categoryId', 'description'].forEach((k) => {
+          if (k in body) sp.product[k] = typeof body[k] === 'string' ? body[k].trim() : body[k];
+        });
+        if ('price' in body) sp.price = body.price;
+      }
+      await save();
+      syncCatalog(db);
+      return ok(shopProduct(INVENTORY.find((i) => i.id === inv.id)));
+    }
+
+    if (method === 'POST' && m[2] === '/stock') {
+      const change = Number(body.change);
+      const fieldErrors = {};
+      if (!Number.isInteger(change) || change === 0 || Math.abs(change) > 10000) fieldErrors.change = 'Enter a whole number other than 0.';
+      if (!STOCK_REASONS.includes(body.reason)) fieldErrors.reason = 'Choose a reason.';
+      if ((body.note || '').length > 120) fieldErrors.note = 'Keep the note under 120 characters.';
+      if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+      const balance = inv.availableQuantity + change;
+      if (balance < 0) return fail(409, 'STOCK_NEGATIVE', `Stock can't go below 0. Only ${inv.availableQuantity} in stock.`, { details: { available: inv.availableQuantity } });
+      db.stockAdjust[inv.id] = (db.stockAdjust[inv.id] || 0) + change;
+      recordStock(db, inv.id, change, body.reason, { note: body.note ? String(body.note).trim() : null, balance });
+      await save();
+      syncCatalog(db);
+      return ok(shopProduct(INVENTORY.find((i) => i.id === inv.id)));
+    }
+
+    if (method === 'GET' && m[2] === '/stock-history') return ok(paginate((db.stockHistory || {})[inv.id] || [], query));
+    return null;
+  }
+
+  // ---- orders ----
+  if (method === 'GET' && path === '/shopkeeper/orders') {
+    const group = GROUPS[query.status];
+    const list = (group ? myOrders().filter((o) => group.includes(o.status)) : myOrders()).map((o) => shopOrderSummary(db, o));
+    return ok(paginate(list, query));
+  }
+
+  m = /^\/shopkeeper\/orders\/([^/]+)(\/actions)?$/.exec(path);
+  if (m) {
+    const order = myOrders().find((o) => o.id === decodeURIComponent(m[1]));
+    if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
+    if (method === 'GET' && !m[2]) return ok(shopOrder(db, order));
+    if (method === 'POST' && m[2]) {
+      const action = body.action;
+      if (!allowedActions(order).includes(action)) {
+        return fail(409, 'INVALID_TRANSITION', 'This order has changed. Refresh to see what you can do now.', { details: { status: order.status, allowedActions: allowedActions(order) } });
+      }
+      const reason = String(body.reason || '').trim();
+      if (action === 'reject' && (reason.length < 3 || reason.length > 200)) {
+        return fail(400, 'VALIDATION_ERROR', 'Tell the customer why (3–200 characters).', { fieldErrors: { reason: 'Tell the customer why (3–200 characters).' } });
+      }
+      const next = {
+        accept: 'confirmed',
+        reject: 'rejected',
+        start_preparing: 'preparing',
+        mark_ready: order.fulfilment === 'pickup' ? 'ready_for_pickup' : 'ready',
+        mark_collected: 'collected',
+      }[action];
+      const now = new Date().toISOString();
+      order.status = next;
+      order.statusHistory.push({ status: next, at: now });
+      order.canCancel = false;
+      if (action === 'reject') {
+        order.rejectReason = reason;
+        order.items.forEach((it) => {
+          db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
+          syncCatalog(db);
+          const inv = INVENTORY.find((i) => i.id === it.storeProductId);
+          recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: order.orderNumber, balance: inv?.availableQuantity });
+        });
+      }
+      if (action === 'mark_collected') {
+        order.completedAt = now;
+        order.payment = { ...order.payment, status: 'paid' };
+      }
+      await save();
+      syncCatalog(db);
+      return ok(shopOrder(db, order));
+    }
+    return null;
+  }
+
+  // ---- earnings ----
+  if (method === 'GET' && path === '/shopkeeper/earnings') {
+    const to = query.to ? new Date(`${query.to}T23:59:59`) : new Date();
+    const from = query.from ? new Date(`${query.from}T00:00:00`) : new Date(to.getTime() - 6 * 86400000);
+    if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return fail(400, 'VALIDATION_ERROR', 'Choose a valid date range.');
+    const done = myOrders().filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && new Date(o.completedAt) >= from && new Date(o.completedAt) <= to);
+    const byDay = {};
+    done.forEach((o) => {
+      const k = dateKey(new Date(o.completedAt));
+      byDay[k] = byDay[k] || { date: k, orders: 0, gross: 0, commission: 0, net: 0 };
+      const c = Math.round(o.total * COMMISSION_RATE);
+      byDay[k].orders += 1;
+      byDay[k].gross += o.total;
+      byDay[k].commission += c;
+      byDay[k].net += o.total - c;
+    });
+    const days = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date));
+    const sum = (k) => days.reduce((n, d) => n + d[k], 0);
+    return ok({ from: dateKey(from), to: dateKey(to), commissionRate: COMMISSION_RATE, orders: sum('orders'), gross: sum('gross'), commission: sum('commission'), net: sum('net'), days });
+  }
+
+  return null;
+}

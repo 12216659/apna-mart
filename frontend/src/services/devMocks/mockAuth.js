@@ -17,7 +17,7 @@ let db = null;
 const now = () => Date.now();
 const randomId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 10)}${now().toString(36)}`;
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
-const hash = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `am-dev:${text}`);
+export const hash = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `am-dev:${text}`);
 
 export function maskPhone(phone = '') {
   const d = phone.replace(/\D/g, '').slice(-10);
@@ -46,6 +46,11 @@ export async function load() {
     };
     await save();
   }
+  // Older saved mock DBs: give seeded accounts fields added in later phases (e.g. storeId, F7).
+  SEED_USERS.forEach((seed) => {
+    const u = db.users.find((x) => x.username === seed.username);
+    if (u && seed.storeId && !u.storeId) u.storeId = seed.storeId;
+  });
   return db;
 }
 
@@ -63,7 +68,7 @@ export const randomIdFor = (prefix) => randomId(prefix);
 export const ok = (data, status = 200) => ({ status, body: { data } });
 export const fail = (status, code, message, extra = {}) => ({ status, body: { error: { code, message, ...extra } } });
 
-function publicUser(u) {
+export function publicUser(u) {
   const { passwordHash: _omit, ...rest } = u;
   return { ...rest, phoneMasked: maskPhone(u.phone) };
 }
@@ -76,7 +81,7 @@ function issueTokens(userId) {
   return { accessToken, refreshToken };
 }
 
-function startVerification({ userId, phone, purpose }) {
+export function startVerification({ userId, phone, purpose }) {
   const id = randomId('ver');
   const code = randomCode();
   db.verifications[id] = { userId, phone, purpose, code, expiresAt: now() + OTP_TTL_S * 1000, resendAt: now() + RESEND_AFTER_S * 1000, attemptsLeft: MAX_ATTEMPTS };
@@ -103,8 +108,8 @@ export function userFromAuth(headers) {
   return db.users.find((u) => u.id === session.userId) || null;
 }
 
-const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
-const PHONE_RE = /^\+91[6-9]\d{9}$/;
+export const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;
+export const PHONE_RE = /^\+91[6-9]\d{9}$/;
 
 export async function handleAuth(method, path, { body = {}, query = {}, headers = {} }) {
   await load();

@@ -31,14 +31,14 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 22 | Delivery OTP + success | customer | F9 | — | delivery-otp, socket | ☐ |
 | 23 | Notifications | customer | F11 | — | notifications | ☐ |
 | 24 | Profile (+ language, settings, help, legal) | customer | F2/F11 | — | users/me | ◐ (identity, language, logout done; sub-pages F11) |
-| 25 | Shopkeeper registration + pending | shopkeeper | F7 | — | shopkeeper/register | ☐ |
-| 26 | Shop dashboard | shopkeeper | F7 | — | shopkeeper/dashboard | ☐ |
-| 27 | Store management | shopkeeper | F7 | — | shopkeeper/store | ☐ |
-| 28 | Product management | shopkeeper | F7 | L cards | shopkeeper/products | ☐ |
-| 29 | Inventory | shopkeeper | F7 | — | inventory | ☐ |
-| 30 | Shop orders | shopkeeper | F7 | — | shopkeeper/orders | ☐ |
-| 31 | Earnings | shopkeeper | F7 | — | earnings | ☐ |
-| 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☐ |
+| 25 | Shopkeeper registration + pending | shopkeeper | F7 | — | shopkeeper/register | ☑ (photo/documents need an upload API) |
+| 26 | Shop dashboard | shopkeeper | F7 | — | shopkeeper/dashboard | ☑ |
+| 27 | Store management | shopkeeper | F7 | — | shopkeeper/store | ☑ (in Store settings) |
+| 28 | Product management | shopkeeper | F7 | L cards | shopkeeper/products | ☑ |
+| 29 | Inventory | shopkeeper | F7 | — | inventory | ☑ |
+| 30 | Shop orders | shopkeeper | F7 | — | shopkeeper/orders | ☑ |
+| 31 | Earnings | shopkeeper | F7 | — | earnings | ☑ |
+| 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☑ (notification prefs F11) |
 | 33 | Partner registration + pending | delivery | F8 | — | delivery/register | ☐ |
 | 34 | Partner dashboard | delivery | F8 | — | delivery status | ☐ |
 | 35 | Assigned orders | delivery | F8 | — | assignments | ☐ |

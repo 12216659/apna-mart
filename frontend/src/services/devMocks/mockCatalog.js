@@ -10,16 +10,61 @@ import { devImage } from './devImages';
 const RADIUS_M = 500;
 export const INVENTORY = buildInventory();
 INVENTORY.forEach((i) => (i.baseQuantity = i.availableQuantity));
-
-/** Applies units sold by mock orders (persisted in db.sold) to the in-memory stock. */
-export function syncStock(db) {
-  db.sold = db.sold || {};
-  INVENTORY.forEach((i) => (i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0))));
-}
+const SEED_INVENTORY_IDS = new Set(INVENTORY.map((i) => i.id));
 
 export const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
 export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
-const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
+const BASE_STORE = JSON.parse(JSON.stringify(STORE)); // seed values; shop edits are layered on top
+
+const fmtTime = (hhmm) => {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+export const hoursLabelFor = (hours = []) => {
+  const open = hours.filter((d) => !d.closed);
+  if (!open.length) return 'Closed all week';
+  const same = open.every((d) => d.open === open[0].open && d.close === open[0].close);
+  return same ? `${fmtTime(open[0].open)} – ${fmtTime(open[0].close)}` : 'Hours vary by day';
+};
+
+/**
+ * Rebuilds in-memory catalogue state from the persisted mock DB (F4–F7):
+ *   stock = seed stock − units sold (db.sold) + shopkeeper adjustments (db.stockAdjust)
+ *   price / MRP / active flag overrides (db.productOverrides), shop-created products (db.shopProducts)
+ *   store settings edited by shopkeepers (db.storeOverrides).
+ */
+export function syncCatalog(db) {
+  db.sold = db.sold || {};
+  db.stockAdjust = db.stockAdjust || {};
+  db.productOverrides = db.productOverrides || {};
+  db.shopProducts = db.shopProducts || [];
+  db.storeOverrides = db.storeOverrides || {};
+
+  for (let i = INVENTORY.length - 1; i >= 0; i -= 1) if (!SEED_INVENTORY_IDS.has(INVENTORY[i].id)) INVENTORY.splice(i, 1);
+  db.shopProducts.forEach((sp) => {
+    PRODUCT[sp.product.id] = sp.product;
+    INVENTORY.push({ id: sp.id, storeId: sp.storeId, productId: sp.product.id, price: sp.price, baseQuantity: 0, availableQuantity: 0 });
+  });
+  INVENTORY.forEach((i) => {
+    const o = db.productOverrides[i.id] || {};
+    if (i.basePrice === undefined) i.basePrice = i.price;
+    i.price = o.price ?? i.basePrice;
+    i.mrp = o.mrp; // undefined → product MRP
+    i.isActive = o.isActive !== false;
+    i.lowStockThreshold = o.lowStockThreshold ?? 5;
+    i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
+  });
+  Object.keys(STORE).forEach((id) => {
+    const o = db.storeOverrides[id];
+    Object.assign(STORE[id], JSON.parse(JSON.stringify(BASE_STORE[id])), o || {});
+    STORE[id].hoursLabel = hoursLabelFor(STORE[id].hours);
+  });
+}
+export const syncStock = syncCatalog;
+
+/** Items customers can see/buy (shopkeepers can deactivate products). */
+export const liveInventory = () => INVENTORY.filter((i) => i.isActive !== false);
+export const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
 
 const point = (q) => {
   const latitude = Number(q.lat);
@@ -47,7 +92,7 @@ export function storeSummary(s, at) {
 }
 
 function storeDetails(s, at) {
-  const catIds = [...new Set(INVENTORY.filter((i) => i.storeId === s.id).map((i) => PRODUCT[i.productId].categoryId))];
+  const catIds = [...new Set(liveInventory().filter((i) => i.storeId === s.id).map((i) => PRODUCT[i.productId].categoryId))];
   return {
     ...storeSummary(s, at),
     coverUrl: devImage(`${s.id}_cover`),
@@ -77,7 +122,7 @@ export function storeProduct(inv) {
     images: devImage(p.id) ? [devImage(p.id)] : [],
     categoryId: p.categoryId,
     price: inv.price,
-    mrp: p.mrp,
+    mrp: inv.mrp ?? p.mrp,
     stockStatus: stockStatus(inv.availableQuantity),
     availableQuantity: inv.availableQuantity,
     maxPerOrder: 10,
@@ -96,7 +141,7 @@ function paginate(list, q) {
 
 function nearbyStores(at, q) {
   let list = inRange(at);
-  if (q.categoryId) list = list.filter((s) => INVENTORY.some((i) => i.storeId === s.id && PRODUCT[i.productId].categoryId === q.categoryId));
+  if (q.categoryId) list = list.filter((s) => liveInventory().some((i) => i.storeId === s.id && PRODUCT[i.productId].categoryId === q.categoryId));
   if (truthy(q.openNow)) list = list.filter((s) => s.isOpen);
   if (truthy(q.delivery)) list = list.filter((s) => s.delivery.available);
   if (truthy(q.pickup)) list = list.filter((s) => s.pickup.available);
@@ -122,8 +167,9 @@ export function presentCart(raw) {
       price: inv.price,
       quantity: it.quantity,
       lineTotal: inv.price * it.quantity,
-      availableQuantity: inv.availableQuantity,
-      stockStatus: stockStatus(inv.availableQuantity),
+      // A deactivated product stays visible in the cart but can't be ordered.
+      availableQuantity: inv.isActive === false ? 0 : inv.availableQuantity,
+      stockStatus: inv.isActive === false ? 'out_of_stock' : stockStatus(inv.availableQuantity),
     };
   });
   return {
@@ -149,7 +195,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   if (!isCatalog) return null;
   const db = await load();
   db.carts = db.carts || {};
-  syncStock(db);
+  syncCatalog(db);
   const at = point(query);
 
   const categories = () => SEED_CATEGORIES.map((c) => ({ ...c, imageUrl: devImage(c.id) }));
@@ -161,7 +207,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
     const stores = nearbyStores(at, {});
     const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
-    const popular = INVENTORY.filter((i) => ids.has(i.storeId) && i.availableQuantity > 0)
+    const popular = liveInventory().filter((i) => ids.has(i.storeId) && i.availableQuantity > 0)
       .sort((a, b) => b.availableQuantity - a.availableQuantity)
       .filter((i, idx, arr) => arr.findIndex((x) => x.productId === i.productId) === idx)
       .slice(0, 10)
@@ -180,7 +226,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
     if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
-    const inv = INVENTORY.find((i) => i.storeId === s.id && i.productId === decodeURIComponent(one[2]));
+    const inv = liveInventory().find((i) => i.storeId === s.id && i.productId === decodeURIComponent(one[2]));
     return inv ? ok(storeProduct(inv)) : fail(404, 'NOT_FOUND', 'Product not available in this store.');
   }
 
@@ -191,7 +237,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
     if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
     if (!m[2]) return ok(storeDetails(s, at));
-    let list = INVENTORY.filter((i) => i.storeId === s.id);
+    let list = liveInventory().filter((i) => i.storeId === s.id);
     if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
     if (query.q) list = list.filter((i) => matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`, query.q));
     if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
@@ -211,13 +257,13 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const stores = inRange(at);
     if (query.type === 'stores') {
       const list = stores
-        .filter((s) => matches(`${s.name} ${s.category}`, q) || INVENTORY.some((i) => i.storeId === s.id && matches(PRODUCT[i.productId].name, q)))
+        .filter((s) => matches(`${s.name} ${s.category}`, q) || liveInventory().some((i) => i.storeId === s.id && matches(PRODUCT[i.productId].name, q)))
         .map((s) => storeSummary(s, at))
         .sort((a, b) => a.distanceMetres - b.distanceMetres);
       return ok(paginate(list, query));
     }
     const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
-    let list = INVENTORY.filter((i) => ids.has(i.storeId) && matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''} ${CATEGORY[PRODUCT[i.productId].categoryId].name}`, q));
+    let list = liveInventory().filter((i) => ids.has(i.storeId) && matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''} ${CATEGORY[PRODUCT[i.productId].categoryId].name}`, q));
     if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
     let items = list.map((i) => ({ ...storeProduct(i), distanceMetres: Math.round(distanceMetres(at, STORE[i.storeId])) }));
     if (query.sort === 'price_asc') items = items.sort((a, b) => a.price - b.price);
@@ -252,7 +298,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
 
   if (method === 'POST' && path === '/cart/items') {
     const s = STORE[body.storeId];
-    const inv = s && INVENTORY.find((i) => i.storeId === s.id && i.productId === body.productId);
+    const inv = s && liveInventory().find((i) => i.storeId === s.id && i.productId === body.productId);
     if (!inv) return fail(404, 'NOT_FOUND', 'Product not available in this store.');
     if (at && distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
     if (!s.isOpen) return fail(409, 'STORE_CLOSED', 'This store is closed right now.');

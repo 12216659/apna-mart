@@ -21,8 +21,8 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'validation.passwordRequired'),
 });
 
-export const signupSchema = z
-  .object({
+// Shared by customer signup and shopkeeper registration (shopSchemas.js).
+export const signupFields = {
     fullName: z.string().trim().min(2, 'validation.nameMin').max(60, 'validation.nameMax'),
     username: z
       .string()
@@ -34,8 +34,10 @@ export const signupSchema = z
     phone,
     password,
     confirmPassword: z.string().min(1, 'validation.confirmRequired'),
-  })
-  .refine((v) => v.password === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' });
+};
+export const passwordsMatch = [(v) => v.password === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' }];
+
+export const signupSchema = z.object(signupFields).refine(...passwordsMatch);
 
 export const forgotSchema = z.object({ phone });
 

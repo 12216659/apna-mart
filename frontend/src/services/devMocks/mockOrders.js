@@ -4,7 +4,8 @@
 // Idempotency-Key on POST /orders so a retried request never creates a second order.
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
 import { distanceMetres } from './mockLocation';
-import { STORE, presentCart, syncStock } from './mockCatalog';
+import { INVENTORY, STORE, presentCart, syncCatalog } from './mockCatalog';
+import { recordStock } from './mockShop';
 
 const RADIUS_M = 500;
 const MAX_INSTRUCTIONS = 200;
@@ -102,7 +103,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
   db.carts = db.carts || {};
   db.orders = db.orders || [];
   db.idempotency = db.idempotency || {};
-  syncStock(db);
+  syncCatalog(db);
   const user = userFromAuth(headers);
   if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
 
@@ -165,11 +166,13 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     };
     order.items.forEach((it) => {
       db.sold[it.storeProductId] = (db.sold[it.storeProductId] || 0) + it.quantity;
+      const inv = INVENTORY.find((i) => i.id === it.storeProductId);
+      recordStock(db, it.storeProductId, -it.quantity, 'order', { orderNumber: order.orderNumber, balance: Math.max(0, (inv?.availableQuantity ?? 0) - it.quantity) });
     });
     db.orders.unshift(order);
     db.idempotency[`${user.id}:${key}`] = { request, orderId: order.id };
     delete db.carts[user.id];
-    syncStock(db);
+    syncCatalog(db);
     await save();
     return ok(publicOrder(order), 201);
   }

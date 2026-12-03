@@ -240,5 +240,54 @@ The app creates one key per checkout attempt and **reuses it for every retry of 
 
 Status groups: active = placed, confirmed, preparing, ready, ready_for_pickup, assigned, picked_up, out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected. Cancel, tracking and delivery OTP come in F9.
 
+## Shopkeeper (F7)
+
+Every `/shopkeeper/*` endpoint except `register` needs a session whose user has `role: "shopkeeper"` **and** `approvalStatus: "approved"`, and acts only on **that user's own store** (`user.storeId`). Errors: 401 · 403 `FORBIDDEN` (other role) · 403 `NOT_APPROVED` · 409 `STORE_NOT_READY` (approved but no store linked). Changes are visible to customers immediately through the existing catalogue endpoints (prices, stock, active flag, open/closed, hours, minimum order, delivery/pickup settings).
+
+### Registration
+`POST /shopkeeper/register` (no auth) — `{ fullName, username, phone, password, store: { name, category, address, latitude, longitude } }` where `category` is one of `grocery | supermarket | general | fruits_veg | dairy | bakery | meat_fish | pharmacy` → 201 OTP object (same as `/auth/register`, purpose `signup`). Creates a user with `role: "shopkeeper"`, `approvalStatus: "pending"` and a store application for admin review (F10). Field errors use the same keys as signup plus `storeName`, `storeCategory`, `storeAddress`, `storeLocation`. 409 `USERNAME_TAKEN` / `PHONE_EXISTS`. After OTP verify the session opens on the Pending approval screen. Store photo / documents upload is not part of the draft yet (needs an upload endpoint).
+
+### Dashboard
+`GET /shopkeeper/dashboard` → `{ store: { id, name, isOpen, category, hoursLabel }, today: { orders, revenue, completed }, newOrders, activeOrders, recentNew: ShopOrderSummary[] (≤5), lowStockCount, lowStock: ShopProduct[] (≤8) }`. "Today" = orders placed today (store time zone); revenue excludes cancelled/rejected orders.
+
+### Store settings
+`GET /shopkeeper/store` → `{ id, name, category, address, latitude, longitude, phone, isOpen, hours: [{ day: "mon".."sun", open: "HH:MM", close: "HH:MM", closed }] (always 7, Mon first), hoursLabel, minOrderAmount, serviceRadiusMetres, delivery: { available, fee, feeLabel, description }, pickup: { available, instructions } }`.
+`PATCH /shopkeeper/store` — any of `name` (2–60), `phone`, `isOpen`, `minOrderAmount` (0–5000, integer ₹), `hours` (all 7 days; open < close), `delivery: { available, fee (0–200), description (≤120) }`, `pickup: { available, instructions (≤200) }`. At least one of delivery/pickup must stay available. Address and map location are **not** editable here (moving a store needs admin re-approval because of the 500 m rule). 400 `VALIDATION_ERROR` with `fieldErrors` (`name`, `phone`, `minOrderAmount`, `hours`, `deliveryFee`, `deliveryDescription`, `pickupInstructions`, `pickup`).
+
+### Products & inventory
+```json
+// ShopProduct = StoreProduct + 
+{ "isActive": true, "lowStockThreshold": 5, "isLowStock": false, "isCustom": false }
+```
+Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: the shop sets only `price`, `mrp`, `isActive`, `lowStockThreshold`. Shop-created products (`isCustom: true`) can also edit `name`, `brand`, `unitLabel`, `categoryId`, `description`. Inactive products are hidden from customers (and dropped from their favourites); an inactive item already in a cart is reported as unavailable at checkout.
+
+| Method & path | Body / query | Success `data` | Errors |
+|---|---|---|---|
+| `GET /shopkeeper/products` | `q, categoryId, status=active|inactive, lowStock=true, page, pageSize` | Page<ShopProduct> (active first, A–Z) | – |
+| `GET /shopkeeper/products/:storeProductId` | – | ShopProduct + `description` | 404 |
+| `POST /shopkeeper/products` | `{ name, brand?, unitLabel, categoryId, price, mrp?, description?, stock, lowStockThreshold?, isActive? }` | 201 ShopProduct | 400 `VALIDATION_ERROR` (`name, unitLabel, categoryId, price, mrp, stock, description`) |
+| `PATCH /shopkeeper/products/:storeProductId` | partial, see above; `mrp ≥ price` | ShopProduct | 400 (details of catalogue products → `fieldErrors.name`) · 404 |
+| `POST /shopkeeper/products/:storeProductId/stock` | `{ change: ±int (≠0, |n| ≤ 10000), reason: restock|damaged|correction|returned|sold_offline, note? (≤120) }` | ShopProduct | 400 · **409 `STOCK_NEGATIVE`** (`details.available`) — stock never goes below 0 |
+| `GET /shopkeeper/products/:storeProductId/stock-history` | `page, pageSize` | Page<`{ id, at, change, reason, note, orderNumber, balance }`>, newest first | 404 |
+
+History reasons also include `initial` (opening stock), `order` (−qty when a customer order is placed) and `order_cancelled` (+qty when the shop rejects an order).
+
+### Orders
+`GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel }`>, newest first. Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
+`GET /shopkeeper/orders/:id` → Order + `{ customer: { name, phoneMasked }, allowedActions: string[] }`.
+`POST /shopkeeper/orders/:id/actions` `{ action, reason? }` → updated order (same shape). The app shows **only** the actions in `allowedActions`:
+
+| From status | Actions → new status |
+|---|---|
+| placed | `accept` → confirmed · `reject` (reason 3–200 chars) → rejected |
+| confirmed | `start_preparing` → preparing · `reject` → rejected |
+| preparing | `mark_ready` → `ready` (delivery, waits for a delivery partner – F8) or `ready_for_pickup` (pickup) |
+| ready_for_pickup | `mark_collected` → collected (COD marked paid, `completedAt` set) |
+
+Rejecting restores the stock and shows `rejectReason` to the customer. 409 `INVALID_TRANSITION` (`details.status`, `details.allowedActions`) when the order changed meanwhile.
+
+### Earnings
+`GET /shopkeeper/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: last 7 days) → `{ from, to, commissionRate, orders, gross, commission, net, days: [{ date, orders, gross, commission, net }] }` for **completed** orders by completion date. `commission = round(total × commissionRate)`; the rate is set by admin (F10) — the dev mock uses a sample 5 %.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

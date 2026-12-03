@@ -5,7 +5,7 @@
 // silently hiding them.
 import { fail, load, ok, save, userFromAuth } from './mockAuth';
 import { distanceMetres } from './mockLocation';
-import { INVENTORY, STORE, storeProduct, storeSummary, syncStock } from './mockCatalog';
+import { INVENTORY, STORE, storeProduct, storeSummary, syncCatalog } from './mockCatalog';
 
 const RADIUS_M = 500;
 const LIMIT = 100;
@@ -26,7 +26,7 @@ function present(fav, at) {
     });
   const products = fav.products
     .map((f) => [f, INVENTORY.find((i) => i.id === f.id)])
-    .filter(([, inv]) => inv)
+    .filter(([, inv]) => inv && inv.isActive !== false) // deactivated by the shop → dropped
     .map(([f, inv]) => {
       const s = STORE[inv.storeId];
       return {
@@ -43,7 +43,7 @@ function present(fav, at) {
 export async function handleFavourites(method, path, { query = {}, headers = {} }) {
   if (!path.startsWith('/favourites')) return null;
   const db = await load();
-  syncStock(db);
+  syncCatalog(db);
   db.favourites = db.favourites || {};
   const user = userFromAuth(headers);
   if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');

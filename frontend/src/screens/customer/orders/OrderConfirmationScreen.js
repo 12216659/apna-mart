@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, EmptyState, ErrorState, Header, Screen, SectionHeader, Skeleton } from '../../../components/common';
+import { AppText, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton } from '../../../components/common';
 import CartItemRow from '../../../components/order/CartItemRow';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
 import StatusBadge from '../../../components/order/StatusBadge';
@@ -91,6 +91,8 @@ export default function OrderConfirmationScreen({ navigation, route }) {
               </AppText>
             </View>
           </Card>
+
+          {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('orders.rejectedBy', { store: o.store.name, reason: o.rejectReason })} style={styles.gapMd} /> : null}
 
           <SectionHeader title={isPickup ? t('checkout.pickupFrom') : t('checkout.deliverTo')} />
           <Card>
