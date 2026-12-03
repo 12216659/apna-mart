@@ -5,9 +5,8 @@
 // is never sent to the partner (5 attempts); cash collected and earnings recorded on delivery.
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
 import { distanceMetres } from './mockLocation';
-import { STORE, syncCatalog } from './mockCatalog';
+import { STORE, platformSettings, syncCatalog } from './mockCatalog';
 
-export const PARTNER_PAY = 25; // sample payout per delivery for dev; the real rate is set by admin (F10)
 const OFFER_RADIUS_M = 3000;
 const LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
 const OTP_ATTEMPTS = 5;
@@ -27,7 +26,7 @@ function partnerState(db, userId) {
 const activeFor = (db, userId) => db.orders.find((o) => o.delivery?.partnerId === userId && ['assigned', 'picked_up', 'out_for_delivery'].includes(o.status));
 const freshLocation = (p) => (p.location && now() - new Date(p.location.at).getTime() <= LOCATION_MAX_AGE_MS ? p.location : null);
 
-function offerFor(o, from) {
+function offerFor(o, from, pay) {
   const s = STORE[o.store.id];
   return {
     orderId: o.id,
@@ -37,7 +36,7 @@ function offerFor(o, from) {
     tripDistanceMetres: o.address ? Math.round(distanceMetres(s, o.address)) : null,
     itemCount: o.itemCount,
     cashToCollect: o.payment.status === 'paid' ? 0 : o.payment.amountDue ?? o.total,
-    earning: PARTNER_PAY,
+    earning: pay,
     readyAt: [...o.statusHistory].reverse().find((h) => h.status === 'ready')?.at ?? null,
   };
 }
@@ -65,7 +64,7 @@ function assignment(db, o) {
     itemCount: o.itemCount,
     cashToCollect: o.payment.status === 'paid' ? 0 : o.payment.amountDue ?? o.total,
     paymentLabel: o.payment.label,
-    earning: o.delivery.earning ?? PARTNER_PAY,
+    earning: o.delivery.earning ?? 0,
     assignedAt: o.delivery.assignedAt,
     pickedUpAt: o.delivery.pickedUpAt ?? null,
     deliveredAt: o.delivery.deliveredAt ?? null,
@@ -137,7 +136,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
   const deliveredToday = () => mine().filter((o) => o.status === 'delivered' && sameDay(o.delivery.deliveredAt, new Date()));
 
   if (method === 'GET' && path === '/delivery/me') {
-    return ok({ online: me.online, vehicle: me.vehicle, lastLocationAt: me.location?.at ?? null, payPerDelivery: PARTNER_PAY });
+    return ok({ online: me.online, vehicle: me.vehicle, lastLocationAt: me.location?.at ?? null, payPerDelivery: platformSettings(db).partnerPay });
   }
 
   if (method === 'PATCH' && path === '/delivery/status') {
@@ -177,7 +176,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     const items = db.orders
       .filter((o) => o.status === 'ready' && o.fulfilment === 'delivery' && !o.delivery && !declined.has(o.id))
       .filter((o) => distanceMetres(at, STORE[o.store.id]) <= OFFER_RADIUS_M)
-      .map((o) => offerFor(o, at))
+      .map((o) => offerFor(o, at, platformSettings(db).partnerPay))
       .sort((a, b) => a.store.distanceFromYouMetres - b.store.distanceFromYouMetres);
     return ok({ items, reason: null });
   }
@@ -195,7 +194,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     if (!me.online) return fail(409, 'OFFLINE', 'Go online to accept deliveries.');
     if (activeFor(db, user.id)) return fail(409, 'HAS_ACTIVE_DELIVERY', 'Finish your current delivery first.');
     if (order.status !== 'ready' || order.delivery) return fail(409, 'OFFER_TAKEN', 'This delivery is no longer available.');
-    order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: PARTNER_PAY };
+    order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: platformSettings(db).partnerPay };
     push(order, 'assigned');
     const code = String(Math.floor(1000 + Math.random() * 9000));
     db.deliveryOtps[order.id] = { code, attemptsLeft: OTP_ATTEMPTS };

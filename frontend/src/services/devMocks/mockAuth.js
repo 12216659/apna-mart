@@ -46,11 +46,13 @@ export async function load() {
     };
     await save();
   }
-  // Older saved mock DBs: give seeded accounts fields added in later phases (e.g. storeId, F7).
-  SEED_USERS.forEach((seed) => {
+  // Older saved mock DBs: give seeded accounts fields added in later phases (e.g. storeId, F7)
+  // and add seed accounts introduced later (e.g. rider_pending, F10).
+  for (const seed of SEED_USERS) {
     const u = db.users.find((x) => x.username === seed.username);
     if (u && seed.storeId && !u.storeId) u.storeId = seed.storeId;
-  });
+    if (!u) db.users.push({ ...seed, id: `usr_${seed.username}`, passwordHash: await hash(DEV_PASSWORD), phoneVerified: true, email: null, avatarUrl: null });
+  }
   return db;
 }
 
@@ -105,7 +107,8 @@ export function userFromAuth(headers) {
   const token = (headers?.Authorization || '').replace(/^Bearer /, '');
   const session = db.access[token];
   if (!session || session.exp < now()) return null;
-  return db.users.find((u) => u.id === session.userId) || null;
+  const user = db.users.find((u) => u.id === session.userId) || null;
+  return user && !user.suspended ? user : null; // suspended (F10) → treated as signed out
 }
 
 export const USERNAME_RE = /^[a-z][a-z0-9_]{2,19}$/;

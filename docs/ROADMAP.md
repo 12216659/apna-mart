@@ -25,7 +25,7 @@
 | F7 | Shopkeeper app | Only backend-listed order actions shown; stock never negative (tested) |
 | F8 | Delivery partner app | Code never sent to partner; one delivery at a time; location only while online (tested) |
 | F9 | Order details, live tracking (socket + polling), delivery OTP, completion | Polling built + tested; socket waits for backend SOCKET_URL |
-| F10 | Admin interface (responsive web + mobile) | |
+| F10 | Admin interface (responsive web + mobile) | Approvals, stores, partners, customers, orders, reports, settings done; catalogue = F10b |
 | F11 | Push notifications, full localisation, notification preferences | |
 | F12 | Component, integration and E2E tests (Maestro for mobile E2E), QA pass | |
 | F13 | EAS builds, production API URL, store release prep | |

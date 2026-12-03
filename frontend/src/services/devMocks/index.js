@@ -9,9 +9,10 @@ import { handleFavourites } from './mockFavourites';
 import { handleOrders } from './mockOrders';
 import { handleShop } from './mockShop';
 import { handleDelivery } from './mockDelivery';
+import { handleAdmin } from './mockAdmin';
 
 const LATENCY_MS = 350;
-const handlers = [handleAuth, handleLocation, handleCatalog, handleFavourites, handleOrders, handleShop, handleDelivery];
+const handlers = [handleAuth, handleLocation, handleCatalog, handleFavourites, handleOrders, handleShop, handleDelivery, handleAdmin];
 
 function respond(status, body) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };

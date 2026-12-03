@@ -4,7 +4,7 @@
 // Idempotency-Key on POST /orders so a retried request never creates a second order.
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
 import { distanceMetres } from './mockLocation';
-import { INVENTORY, STORE, presentCart, syncCatalog } from './mockCatalog';
+import { INVENTORY, STORE, platformSettings, presentCart, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
 
 const RADIUS_M = 500;
@@ -71,7 +71,7 @@ function buildPreview(db, user, { fulfilment, addressId }) {
     addresses,
     address,
     pickup: method === 'pickup' ? { storeAddress: s.address, instructions: s.pickup.instructions } : null,
-    paymentMethods: PAYMENT_METHODS.map((m) => ({ ...m, label: codLabel(method), description: method === 'pickup' ? 'Pay in cash when you collect your order.' : m.description })),
+    paymentMethods: PAYMENT_METHODS.map((m) => ({ ...m, available: m.id === 'cod' ? platformSettings(db).codEnabled : m.available, label: codLabel(method), description: method === 'pickup' ? 'Pay in cash when you collect your order.' : m.description })),
     priceLines,
     total,
     couponsSupported: false,
@@ -131,6 +131,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     const fieldErrors = {};
     if (!['delivery', 'pickup'].includes(request.fulfilment)) fieldErrors.fulfilment = 'Choose delivery or pickup.';
     if (!PAYMENT_METHODS.some((m) => m.id === request.paymentMethod)) fieldErrors.paymentMethod = 'Choose a payment method.';
+    else if (request.paymentMethod === 'cod' && !platformSettings(db).codEnabled) fieldErrors.paymentMethod = 'Cash on Delivery is turned off right now.';
     if (request.instructions.length > MAX_INSTRUCTIONS) fieldErrors.instructions = `Keep instructions under ${MAX_INSTRUCTIONS} characters.`;
     if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
 

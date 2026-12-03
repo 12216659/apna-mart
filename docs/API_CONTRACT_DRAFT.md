@@ -363,5 +363,36 @@ The app sends location **only while online**, in the foreground, every ~15 s / 2
 
 Order objects also carry `cancelReason` (customer cancelled) and `rejectReason` (store rejected) when set.
 
+## Admin (F10)
+
+Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin uses the normal login; on web the session should come from an httpOnly refresh cookie (open question Q7).
+
+| Method & path | Body / query | Success `data` |
+|---|---|---|
+| `GET /admin/dashboard` | – | `{ queue: Application[] (pending, ≤10, newest first), pending: { stores, partners }, pipeline: [{ key: placed|accepted|ready|withPartner, count }], today: { orders, gmv, commission, completed }, counts: { customers, activeStores, partners, partnersOnline } }` |
+| `GET /admin/applications` | `type=store|partner, status=pending|approved|rejected, page, pageSize` | Page<Application> |
+| `POST /admin/applications/:id/approve` | – | Application. A **store** approval creates the store (closed, pickup only, 9–9 hours) linked to the owner; the shop finishes setup in Store settings. 409 `ALREADY_DECIDED` |
+| `POST /admin/applications/:id/reject` | `{ reason }` (3–300; shown to the applicant on Pending approval) | Application. 400 · 409 |
+| `GET /admin/stores` | `q, status=active|inactive, page` | Page<`{ id, name, category, address, isActive, isOpen, owner: { id, name, phoneMasked, suspended } | null, orders, gmv, products }`> |
+| `GET /admin/stores/:id` | – | store row + `latitude, longitude, hoursLabel, deactivateReason, recentOrders` |
+| `POST /admin/stores/:id/status` | `{ active, reason? }` (reason required to deactivate) | store row. **Inactive stores are hidden from customers** (lists, search, store/product pages, cart) |
+| `GET /admin/customers` · `GET /admin/partners` | `q, status=active|suspended|pending, page` | Page<`{ id, name, username, phoneMasked, role, approvalStatus, suspended, suspendReason, orders, spent, vehicle, online, deliveries }`> |
+| `GET /admin/users/:id` | – | person row + `recentOrders` |
+| `POST /admin/users/:id/suspend` | `{ suspended, reason? }` (reason required to suspend) | person row. Suspending **signs the user out everywhere** (sessions revoked) and takes partners offline; login returns 403 `ACCOUNT_SUSPENDED`. Admins can't be suspended here. |
+| `GET /admin/orders` | `status=active|completed|cancelled, q (order no. / customer / store), storeId, page` | Page<`{ id, orderNumber, status, fulfilment, placedAt, total, itemCount, storeId, storeName, customerName, partnerName }`> |
+| `GET /admin/orders/:id` | – | Order + `customer: { id, name, phoneMasked }`, `canAdminCancel` |
+| `POST /admin/orders/:id/cancel` | `{ reason }` | Order (`cancelledBy: "admin"`); stock restored; delivery code withdrawn. 409 `CANNOT_CANCEL` once picked up / delivered / closed |
+| `GET /admin/settings` · `PATCH /admin/settings` | `{ commissionRate (0–0.3), partnerPay (₹0–200 per delivery), codEnabled }` | settings + `serviceRadiusMetres: 500` (fixed rule, display only) |
+| `GET /admin/reports` | `from, to` (YYYY-MM-DD, default last 7 days) | `{ from, to, orders, completed, cancelled, gmv, commission, partnerPayouts, commissionRate, byStore: [{ storeId, name, orders, gmv, commission }], byDay: [{ date, orders, gmv }] }` |
+
+```json
+// Application
+{ "id", "type": "store | partner", "status": "pending | approved | rejected", "submittedAt", "decidedAt", "reason",
+  "applicant": { "id", "name", "username", "phoneMasked" },
+  "store": { "name", "category", "categoryLabel", "address", "latitude", "longitude" },   // type store
+  "vehicle": { "type", "number" } }                                                      // type partner
+```
+`commissionRate` and `partnerPay` drive shop earnings (F7) and partner pay (F8) everywhere. `codEnabled: false` makes Cash on Delivery unavailable at checkout (the only payment method today). Catalogue management (categories, product moderation) is planned as F10b.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

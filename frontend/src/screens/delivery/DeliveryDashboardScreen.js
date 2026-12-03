@@ -139,13 +139,13 @@ export default function DeliveryDashboardScreen({ navigation }) {
   return (
     <Screen scroll={false} edges={['top', 'left', 'right']}>
       <Header title={t('shop.dash.hello', { name: user?.fullName?.split(' ')[0] ?? '' })} large={false} />
-      {dash.isLoading ? (
+      {dash.error && !d ? (
+        <ErrorState error={dash.error} onRetry={dash.refetch} />
+      ) : !d ? (
         <View>
           <Skeleton height={80} borderRadius={radius.lg} />
           <Skeleton height={90} borderRadius={radius.lg} style={styles.gapLg} />
         </View>
-      ) : dash.error ? (
-        <ErrorState error={dash.error} onRetry={dash.refetch} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}

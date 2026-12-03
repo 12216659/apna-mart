@@ -50,10 +50,10 @@ export default function EarningsScreen() {
           <Chip key={k} label={t(`shop.earn.ranges.${k}`)} selected={preset === k} onPress={() => setPreset(k)} testID={`range-${k}`} />
         ))}
       </View>
-      {earnings.isLoading ? (
-        <Skeleton height={180} borderRadius={radius.lg} />
-      ) : earnings.error ? (
+      {earnings.error && !e ? (
         <ErrorState error={earnings.error} onRetry={earnings.refetch} />
+      ) : !e ? (
+        <Skeleton height={180} borderRadius={radius.lg} />
       ) : (
         <ScrollView contentContainerStyle={styles.scroll}>
           <Card elevated>

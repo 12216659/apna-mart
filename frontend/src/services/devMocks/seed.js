@@ -8,4 +8,5 @@ export const SEED_USERS = [
   { username: 'shop_pending', fullName: 'Pending Shopkeeper', phone: '+919000000003', role: 'shopkeeper', approvalStatus: 'pending' },
   { username: 'rider_dev', fullName: 'Dev Rider', phone: '+919000000004', role: 'delivery', approvalStatus: 'approved' },
   { username: 'admin_dev', fullName: 'Dev Admin', phone: '+919000000005', role: 'admin', approvalStatus: 'approved' },
+  { username: 'rider_pending', fullName: 'Pending Rider', phone: '+919000000006', role: 'delivery', approvalStatus: 'pending' }, // F10 approvals queue
 ];

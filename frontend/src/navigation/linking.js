@@ -23,9 +23,11 @@ const linking = {
       AdminOrders: 'admin/orders',
       AdminDelivery: 'admin/delivery',
       AdminProducts: 'admin/products',
-      AdminCommissions: 'admin/commissions',
       AdminReports: 'admin/reports',
       AdminSettings: 'admin/settings',
+      AdminStoreDetail: 'admin/stores/:id',
+      AdminUserDetail: 'admin/users/:id',
+      AdminOrderDetail: 'admin/orders/:id',
     },
   },
 };

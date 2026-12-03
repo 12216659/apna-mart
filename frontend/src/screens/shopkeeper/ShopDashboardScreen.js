@@ -60,14 +60,14 @@ export default function ShopDashboardScreen({ navigation }) {
   return (
     <Screen scroll={false} edges={['top', 'left', 'right']}>
       <Header title={t('shop.dash.hello', { name: user?.fullName?.split(' ')[0] ?? '' })} subtitle={d?.store?.name} large={false} />
-      {dash.isLoading ? (
+      {dash.error && !d ? (
+        <ErrorState error={dash.error} onRetry={dash.refetch} />
+      ) : !d ? (
         <View>
           <Skeleton height={72} borderRadius={radius.lg} />
           <Skeleton height={110} borderRadius={radius.lg} style={styles.gap} />
           <Skeleton height={160} borderRadius={radius.lg} style={styles.gap} />
         </View>
-      ) : dash.error ? (
-        <ErrorState error={dash.error} onRetry={dash.refetch} />
       ) : (
         <ScrollView
           contentContainerStyle={styles.scroll}

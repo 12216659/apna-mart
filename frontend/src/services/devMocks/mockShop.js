@@ -4,11 +4,10 @@
 // stock can never go negative; every stock change is recorded in history; customers see the
 // shop's edits (price, stock, active flag, store settings) through the same catalogue.
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
 
-export const COMMISSION_RATE = 0.05; // sample platform commission for dev; the real value is set by admin (F10)
 const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -408,11 +407,12 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     const from = query.from ? new Date(`${query.from}T00:00:00`) : new Date(to.getTime() - 6 * 86400000);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return fail(400, 'VALIDATION_ERROR', 'Choose a valid date range.');
     const done = myOrders().filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && new Date(o.completedAt) >= from && new Date(o.completedAt) <= to);
+    const rate = platformSettings(db).commissionRate; // set by admin (F10)
     const byDay = {};
     done.forEach((o) => {
       const k = dateKey(new Date(o.completedAt));
       byDay[k] = byDay[k] || { date: k, orders: 0, gross: 0, commission: 0, net: 0 };
-      const c = Math.round(o.total * COMMISSION_RATE);
+      const c = Math.round(o.total * rate);
       byDay[k].orders += 1;
       byDay[k].gross += o.total;
       byDay[k].commission += c;
@@ -420,7 +420,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     });
     const days = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date));
     const sum = (k) => days.reduce((n, d) => n + d[k], 0);
-    return ok({ from: dateKey(from), to: dateKey(to), commissionRate: COMMISSION_RATE, orders: sum('orders'), gross: sum('gross'), commission: sum('commission'), net: sum('net'), days });
+    return ok({ from: dateKey(from), to: dateKey(to), commissionRate: rate, orders: sum('orders'), gross: sum('gross'), commission: sum('commission'), net: sum('net'), days });
   }
 
   return null;

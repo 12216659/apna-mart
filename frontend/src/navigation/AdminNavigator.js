@@ -1,57 +1,140 @@
-import { createDrawerNavigator } from '@react-navigation/drawer';
-import { useTranslation } from 'react-i18next';
+// Admin console (F10). Responsive: permanent deep-teal sidebar on desktop widths, slide-in drawer on
+// phones. Detail pages live inside the drawer (hidden from the menu) so the sidebar stays put.
+// Marigold counts appear only where something waits on an admin decision.
+import { Pressable, StyleSheet, View } from 'react-native';
+import { createDrawerNavigator, DrawerContentScrollView } from '@react-navigation/drawer';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
+import AppText from '../components/common/AppText';
 import useResponsive from '../hooks/useResponsive';
-import { colors, fontFamilyFor } from '../theme';
+import { useAuth } from '../context/AuthContext';
+import { useAdminDashboard } from '../hooks/useAdmin';
+import { colors, fontFamilyFor, radius, spacing } from '../theme';
 import { useLanguage } from '../context/LanguageContext';
 import { placeholder } from './placeholder';
+import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
+import { AdminCustomersScreen, AdminOrdersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
+import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
+import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
 
 const Drawer = createDrawerNavigator();
 
-const ITEMS = [
-  ['AdminDashboard', 'dashboard', 'grid-outline'],
-  ['AdminCustomers', 'customers', 'people-outline'],
-  ['AdminStores', 'stores', 'storefront-outline'],
-  ['AdminOrders', 'orders', 'receipt-outline'],
-  ['AdminDelivery', 'delivery', 'bicycle-outline'],
-  ['AdminProducts', 'products', 'pricetags-outline'],
-  ['AdminCommissions', 'commissions', 'cash-outline'],
-  ['AdminReports', 'reports', 'bar-chart-outline'],
-  ['AdminSettings', 'settings', 'settings-outline'],
+// [route, i18n key, icon, component, pendingKey]
+const MENU = [
+  ['AdminDashboard', 'dashboard', 'grid-outline', AdminDashboardScreen],
+  ['AdminStores', 'stores', 'storefront-outline', AdminStoresScreen, 'stores'],
+  ['AdminDelivery', 'delivery', 'bicycle-outline', AdminPartnersScreen, 'partners'],
+  ['AdminCustomers', 'customers', 'people-outline', AdminCustomersScreen],
+  ['AdminOrders', 'orders', 'receipt-outline', AdminOrdersScreen],
+  ['AdminReports', 'reports', 'bar-chart-outline', AdminReportsScreen],
+  ['AdminProducts', 'products', 'pricetags-outline', placeholder('AdminProducts', 'admin.products', 'F10b')],
+  ['AdminSettings', 'settings', 'settings-outline', AdminSettingsScreen],
+];
+const DETAILS = [
+  ['AdminStoreDetail', AdminStoreDetailScreen, 'stores'],
+  ['AdminUserDetail', AdminUserDetailScreen, 'customers'],
+  ['AdminOrderDetail', AdminOrderDetailScreen, 'orders'],
 ];
 
-/** Responsive admin: permanent sidebar on desktop widths, slide-in drawer on phones. */
+function Sidebar({ state, navigation }) {
+  const { t } = useTranslation();
+  const { user, logout } = useAuth();
+  const dash = useAdminDashboard();
+  const pending = dash.data?.pending || {};
+  const current = state.routes[state.index]?.name;
+  return (
+    <DrawerContentScrollView contentContainerStyle={styles.sidebar} style={styles.sidebarBg}>
+      <View style={styles.brand}>
+        <AppText variant="h2" color={colors.textOnPrimary}>
+          Apna Mart
+        </AppText>
+        <AppText variant="caption" color={colors.onPrimaryMuted}>
+          {t('admin.console')}
+        </AppText>
+      </View>
+      <View style={styles.items} accessibilityRole="menu">
+        {MENU.map(([name, key, icon, , pendingKey]) => {
+          const on = current === name || DETAILS.some(([d, , parent]) => d === current && `Admin${parent[0].toUpperCase()}${parent.slice(1)}` === name);
+          const count = pendingKey ? pending[pendingKey] : 0;
+          return (
+            <Pressable
+              key={name}
+              onPress={() => navigation.navigate(name)}
+              accessibilityRole="menuitem"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={count ? `${t(`admin.${key}`)}, ${t('admin.waitingCount', { count })}` : t(`admin.${key}`)}
+              style={({ pressed }) => [styles.item, on && styles.itemOn, pressed && styles.itemPressed]}
+              testID={`admin-nav-${key}`}
+            >
+              <Ionicons name={on ? icon.replace('-outline', '') : icon} size={19} color={on ? colors.textOnPrimary : colors.onPrimaryMuted} />
+              <AppText variant="bodyMedium" color={on ? colors.textOnPrimary : colors.onPrimaryMuted} style={styles.flex}>
+                {t(`admin.${key}`)}
+              </AppText>
+              {count ? (
+                <View style={styles.count}>
+                  <AppText variant="micro" color={colors.dark}>
+                    {count}
+                  </AppText>
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.footer}>
+        <AppText variant="caption" color={colors.onPrimaryMuted} numberOfLines={1}>
+          {user?.fullName}
+        </AppText>
+        <Pressable onPress={logout} accessibilityRole="button" style={styles.logout} testID="admin-logout">
+          <Ionicons name="log-out-outline" size={16} color={colors.textOnPrimary} />
+          <AppText variant="label" color={colors.textOnPrimary}>
+            {t('profile.logout')}
+          </AppText>
+        </Pressable>
+      </View>
+    </DrawerContentScrollView>
+  );
+}
+
 export default function AdminNavigator() {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const { isDesktop } = useResponsive();
   return (
     <Drawer.Navigator
+      backBehavior="history"
+      drawerContent={(props) => <Sidebar {...props} />}
       screenOptions={{
         headerShown: !isDesktop,
         drawerType: isDesktop ? 'permanent' : 'front',
-        drawerActiveTintColor: colors.primary,
-        drawerActiveBackgroundColor: colors.primaryTint,
-        drawerInactiveTintColor: colors.textSecondary,
-        drawerLabelStyle: { fontFamily: fontFamilyFor('semibold', lang) },
-        drawerStyle: { width: 260, backgroundColor: colors.surface },
+        drawerStyle: { width: 248, backgroundColor: colors.headerBottom, borderRightWidth: 0 },
+        headerStyle: { backgroundColor: colors.surface },
         headerTitleStyle: { fontFamily: fontFamilyFor('bold', lang) },
         headerTintColor: colors.textPrimary,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      {ITEMS.map(([name, key, icon]) => (
-        <Drawer.Screen
-          key={name}
-          name={name}
-          component={placeholder(name, `admin.${key}`, 'F10')}
-          options={{
-            title: t(`admin.${key}`),
-            drawerIcon: ({ color, size }) => <Ionicons name={icon} color={color} size={size} />,
-          }}
-        />
+      {MENU.map(([name, key, , component]) => (
+        <Drawer.Screen key={name} name={name} component={component} options={{ title: t(`admin.${key}`) }} />
+      ))}
+      {DETAILS.map(([name, component]) => (
+        <Drawer.Screen key={name} name={name} component={component} options={{ title: t('admin.details'), drawerItemStyle: { display: 'none' } }} />
       ))}
     </Drawer.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  sidebarBg: { backgroundColor: colors.headerBottom },
+  sidebar: { flexGrow: 1, paddingHorizontal: spacing.md, paddingTop: spacing.lg },
+  brand: { paddingHorizontal: spacing.sm, paddingBottom: spacing.xl },
+  items: { gap: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: radius.sm },
+  itemOn: { backgroundColor: colors.onPrimarySubtle },
+  itemPressed: { backgroundColor: colors.onPrimarySubtle },
+  flex: { flex: 1 },
+  count: { minWidth: 22, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  footer: { marginTop: 'auto', paddingTop: spacing.xl, paddingHorizontal: spacing.sm, paddingBottom: spacing.lg, gap: spacing.sm },
+  logout: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingVertical: 6 },
+});

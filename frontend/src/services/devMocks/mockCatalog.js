@@ -16,6 +16,12 @@ export const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
 export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
 const BASE_STORE = JSON.parse(JSON.stringify(STORE)); // seed values; shop edits are layered on top
 
+/** Platform settings an admin can change (F10). Values here are dev defaults. */
+export function platformSettings(db) {
+  db.settings = { commissionRate: 0.05, partnerPay: 25, codEnabled: true, ...(db.settings || {}) };
+  return db.settings;
+}
+
 const fmtTime = (hhmm) => {
   const [h, m] = String(hhmm).split(':').map(Number);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
@@ -53,6 +59,14 @@ export function syncCatalog(db) {
     i.isActive = o.isActive !== false;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
     i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
+  });
+  // Stores admitted by an admin (F10) join the catalogue like the seed stores.
+  (db.extraStores || []).forEach((st) => {
+    if (!STORE[st.id]) {
+      SEED_STORES.push(st);
+      STORE[st.id] = st;
+      BASE_STORE[st.id] = JSON.parse(JSON.stringify(st));
+    }
   });
   Object.keys(STORE).forEach((id) => {
     const o = db.storeOverrides[id];
@@ -129,7 +143,10 @@ export function storeProduct(inv) {
   };
 }
 
-const inRange = (at) => SEED_STORES.filter((s) => distanceMetres(at, s) <= RADIUS_M);
+// Only active stores (admin can deactivate one) within 500 m serve customers.
+const inRange = (at) => SEED_STORES.filter((s) => s.isActive !== false && distanceMetres(at, s) <= RADIUS_M);
+/** Store lookup for customer endpoints: deactivated stores behave as not found. */
+const liveStore = (id) => (STORE[id] && STORE[id].isActive !== false ? STORE[id] : null);
 const truthy = (v) => v === true || v === 'true' || v === '1';
 
 function paginate(list, q) {
@@ -222,7 +239,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
 
   const one = /^\/stores\/([^/]+)\/products\/([^/]+)$/.exec(path);
   if (method === 'GET' && one) {
-    const s = STORE[decodeURIComponent(one[1])];
+    const s = liveStore(decodeURIComponent(one[1]));
     if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
     if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
@@ -232,7 +249,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
 
   let m = /^\/stores\/([^/]+)(\/products)?$/.exec(path);
   if (method === 'GET' && m) {
-    const s = STORE[decodeURIComponent(m[1])];
+    const s = liveStore(decodeURIComponent(m[1]));
     if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
     if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
@@ -297,7 +314,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   }
 
   if (method === 'POST' && path === '/cart/items') {
-    const s = STORE[body.storeId];
+    const s = liveStore(body.storeId);
     const inv = s && liveInventory().find((i) => i.storeId === s.id && i.productId === body.productId);
     if (!inv) return fail(404, 'NOT_FOUND', 'Product not available in this store.');
     if (at && distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
