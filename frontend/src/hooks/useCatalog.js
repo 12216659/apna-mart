@@ -9,7 +9,7 @@ import * as storeService from '../services/storeService';
 import * as searchService from '../services/searchService';
 import { PAGE_SIZE } from '../config/constants';
 
-const locKey = (loc) => (loc ? [Math.round(loc.latitude * 1e5), Math.round(loc.longitude * 1e5)] : null);
+export const locKey = (loc) => (loc ? [Math.round(loc.latitude * 1e5), Math.round(loc.longitude * 1e5)] : null);
 
 const pages = {
   initialPageParam: 1,

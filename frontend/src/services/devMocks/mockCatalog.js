@@ -8,9 +8,9 @@ import { POPULAR_SEARCHES, SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, buildIn
 import { devImage } from './devImages';
 
 const RADIUS_M = 500;
-const INVENTORY = buildInventory();
+export const INVENTORY = buildInventory();
 const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
-const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
+export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
 const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
 
 const point = (q) => {
@@ -21,7 +21,7 @@ const point = (q) => {
 
 const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
 
-function storeSummary(s, at) {
+export function storeSummary(s, at) {
   return {
     id: s.id,
     name: s.name,
@@ -54,7 +54,7 @@ function storeDetails(s, at) {
   };
 }
 
-function storeProduct(inv) {
+export function storeProduct(inv) {
   const p = PRODUCT[inv.productId];
   return {
     id: inv.id,
@@ -186,7 +186,10 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
     if (query.q) list = list.filter((i) => matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`, query.q));
     if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
-    list = list.sort((a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0));
+    const inStockFirst = (a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0);
+    if (query.sort === 'price_asc') list = list.sort((a, b) => inStockFirst(a, b) || a.price - b.price);
+    else if (query.sort === 'price_desc') list = list.sort((a, b) => inStockFirst(a, b) || b.price - a.price);
+    else list = list.sort(inStockFirst);
     return ok(paginate(list.map(storeProduct), query));
   }
 

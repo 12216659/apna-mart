@@ -26,6 +26,7 @@ export default function StoreCard({
   deliveryEstimate, // string from backend, e.g. "Delivery by 10:00am" – shown only if provided
   tags = [], // [{ label, tone }] from backend
   onPress,
+  note, // short warning line, e.g. "Not available at your current location"
 }) {
   const { t } = useTranslation();
   const meta = [category, distanceMetres != null ? formatDistance(distanceMetres) : null].filter(Boolean).join(' · ');
@@ -72,6 +73,14 @@ export default function StoreCard({
             <Chip key={tag.label} label={tag.label} tone={tag.tone || 'highlight'} />
           ))}
         </View>
+        {note ? (
+          <View style={styles.metaRow}>
+            <Ionicons name="location-outline" size={12} color={colors.textSecondary} />
+            <AppText variant="caption" color={colors.textSecondary} style={styles.metaText}>
+              {note}
+            </AppText>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

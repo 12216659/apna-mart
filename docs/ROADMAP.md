@@ -20,7 +20,7 @@
 | F2 | Splash, onboarding, landing, login, signup, OTP, forgot password, Google sign-in, session restore, role routing | Journeys run against real backend |
 | F3 | Location permission, MapLibre map + draggable pin, geocoding adapter, address list/form, eligibility | Works with permission granted and denied |
 | F4 | Home, search, categories, nearby stores, store details, store product listing | 500 m notice + empty states verified |
-| F5 | Product details, filters, favourites | |
+| F5 | Product details, filters, favourites | Favourites survive location change (out-of-range items flagged, not hidden) |
 | F6 | Cart, store-switch dialog, address selection, delivery/pickup, checkout, COD, idempotent place-order, confirmation, basic My Orders | No duplicate orders on retry |
 | F7 | Shopkeeper app | |
 | F8 | Delivery partner app | |

@@ -134,7 +134,7 @@ export default function SearchScreen({ navigation }) {
                     product={item}
                     quantityInCart={cart.quantityOf(item)}
                     busy={cart.isBusy(item)}
-                    onPress={() => (remember(), navigation.navigate('StoreDetails', { storeId: item.storeId, productId: item.productId }))}
+                    onPress={() => (remember(), navigation.navigate('ProductDetails', { storeId: item.storeId, productId: item.productId }))}
                     onAdd={() => (remember(), cart.add(item))}
                     onIncrement={() => cart.increment(item)}
                     onDecrement={() => cart.decrement(item)}

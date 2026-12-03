@@ -18,6 +18,7 @@ export { default as FormField } from './FormField';
 export { default as GoogleButton } from './GoogleButton';
 export { default as Header } from './Header';
 export { default as IconButton } from './IconButton';
+export { default as FavouriteButton } from './FavouriteButton';
 export { default as Illustration } from './Illustration';
 export { default as ImageWithFallback } from './ImageWithFallback';
 export { default as InlineAlert } from './InlineAlert';

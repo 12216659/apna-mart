@@ -3,7 +3,7 @@
 // One cart = one store: adding from another store asks "Replace cart?" first.
 // params: { storeId, productId? } – productId opens that product's sheet.
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
@@ -12,9 +12,11 @@ import {
   AppText,
   Avatar,
   CartButton,
+  Chip,
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  FavouriteButton,
   IconButton,
   ImageWithFallback,
   InlineAlert,
@@ -32,6 +34,7 @@ import OpenStatusBadge from '../../../components/store/OpenStatusBadge';
 import StoreInfoPanel from '../../../components/store/StoreInfoPanel';
 import useDebounce from '../../../hooks/useDebounce';
 import useCartActions from '../../../hooks/useCartActions';
+import useFavourites from '../../../hooks/useFavourites';
 import { flattenPages, useStore, useStoreProduct, useStoreProducts } from '../../../hooks/useCatalog';
 import { useCart } from '../../../context/CartContext';
 import { useToast } from '../../../components/common/Toast';
@@ -39,6 +42,12 @@ import { SEARCH_DEBOUNCE_MS } from '../../../config/constants';
 import { errorMessage } from '../../../utils/errorMessage';
 import { formatDistance } from '../../../utils/format';
 import { colors, radius, spacing } from '../../../theme';
+
+// Product filters for this store (backend-applied: GET /stores/:id/products?inStock&sort).
+const SORTS = [
+  ['price_asc', 'search.sortPriceLow'],
+  ['price_desc', 'search.sortPriceHigh'],
+];
 
 function fulfilmentOptions(store, t) {
   return [
@@ -56,11 +65,24 @@ export default function StoreDetailsScreen({ navigation, route }) {
   const cart = useCartActions();
   const [categoryId, setCategoryId] = useState('all');
   const [query, setQuery] = useState('');
+  const [inStock, setInStock] = useState(false);
+  const [sort, setSort] = useState('relevance');
+  const favourites = useFavourites();
   const q = useDebounce(query.trim(), SEARCH_DEBOUNCE_MS);
   const [preferred, setPreferred] = useState(null);
   const [sheetFor, setSheetFor] = useState(route.params?.productId ?? null);
 
-  const products = useStoreProducts(storeId, { categoryId: categoryId === 'all' ? undefined : categoryId, q: q || undefined });
+  const products = useStoreProducts(storeId, {
+    categoryId: categoryId === 'all' ? undefined : categoryId,
+    q: q || undefined,
+    inStock: inStock || undefined,
+    sort: sort === 'relevance' ? undefined : sort,
+  });
+  const filtered = inStock || sort !== 'relevance';
+  const clearFilters = () => {
+    setInStock(false);
+    setSort('relevance');
+  };
   const list = flattenPages(products.data);
   const linked = useStoreProduct(storeId, sheetFor && !list.some((p) => p.productId === sheetFor) ? sheetFor : null);
   const sheetProduct = sheetFor ? list.find((p) => p.productId === sheetFor) || linked.data : null;
@@ -124,7 +146,12 @@ export default function StoreDetailsScreen({ navigation, route }) {
         {s.coverUrl ? <ImageWithFallback uri={s.coverUrl} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={s.name} /> : null}
         <SafeAreaView edges={['top']} style={styles.coverBar}>
           <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
-          <CartButton onPress={() => navigation.navigate('Cart')} />
+          <View style={styles.coverActions}>
+            {favourites.enabled ? (
+              <FavouriteButton active={favourites.isFavourite('stores', s.id)} onToggle={() => favourites.toggle('stores', s)} name={s.name} testID="store-favourite" />
+            ) : null}
+            <CartButton onPress={() => navigation.navigate('Cart')} />
+          </View>
         </SafeAreaView>
       </View>
       <View style={styles.pad}>
@@ -159,6 +186,12 @@ export default function StoreDetailsScreen({ navigation, route }) {
           <SearchBar value={query} onChangeText={setQuery} placeholder={t('store.searchInStore')} muted testID="store-search" />
         </View>
         <SegmentedTabs tabs={tabs} value={categoryId} onChange={setCategoryId} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
+          <Chip label={t('search.inStockOnly')} icon="checkmark-circle-outline" selected={inStock} onPress={() => setInStock((v) => !v)} testID="filter-in-stock" />
+          {SORTS.map(([key, label]) => (
+            <Chip key={key} label={t(label)} selected={sort === key} onPress={() => setSort((cur) => (cur === key ? 'relevance' : key))} testID={`sort-${key}`} />
+          ))}
+        </ScrollView>
       </View>
     </View>
   );
@@ -185,7 +218,13 @@ export default function StoreDetailsScreen({ navigation, route }) {
           ) : products.error ? (
             <ErrorState error={products.error} onRetry={products.refetch} />
           ) : (
-            <EmptyState icon="basket-outline" title={q ? t('store.noProductsSearch', { q }) : t('store.noProducts')} body="" />
+            <EmptyState
+              icon={filtered ? 'filter-outline' : 'basket-outline'}
+              title={q ? t('store.noProductsSearch', { q }) : filtered ? t('store.noProductsFiltered') : t('store.noProducts')}
+              body=""
+              actionLabel={filtered ? t('stores.clearFilters') : undefined}
+              onAction={filtered ? clearFilters : undefined}
+            />
           )
         }
         ListFooterComponent={products.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.more} accessibilityLabel={t('store.loadMore')} /> : null}
@@ -228,6 +267,11 @@ export default function StoreDetailsScreen({ navigation, route }) {
         onAdd={() => addProduct(sheetProduct)}
         onIncrement={() => cart.increment(sheetProduct)}
         onDecrement={() => cart.decrement(sheetProduct)}
+        onViewDetails={() => {
+          const target = sheetProduct;
+          setSheetFor(null);
+          navigation.navigate('ProductDetails', { storeId: target.storeId, productId: target.productId });
+        }}
       />
       <ConfirmDialog {...cart.switchDialog} />
     </View>
@@ -240,6 +284,9 @@ const styles = StyleSheet.create({
   gap: { marginTop: spacing.lg },
   cover: { height: 180, backgroundColor: colors.primaryTint, overflow: 'hidden' },
   coverBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screen, paddingTop: spacing.sm },
+  coverActions: { flexDirection: 'row', gap: spacing.sm },
+  filterScroll: { flexGrow: 0, marginHorizontal: -spacing.screen, marginTop: spacing.sm },
+  filters: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingVertical: spacing.xs },
   identity: { marginTop: -40, marginBottom: spacing.lg },
   logo: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background },
   name: { marginTop: spacing.md },

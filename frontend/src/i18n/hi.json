@@ -119,7 +119,8 @@
     "fulfilment": "आपको ऑर्डर कैसे चाहिए?",
     "pickupInstructions": "पिकअप निर्देश",
     "notOffered": "यह दुकान यह सुविधा नहीं देती",
-    "loadMore": "और लोड हो रहा है…"
+    "loadMore": "और लोड हो रहा है…",
+    "noProductsFiltered": "इन फ़िल्टर से कोई उत्पाद मेल नहीं खाता"
   },
   "product": {
     "addToCart": "कार्ट में डालें",
@@ -135,7 +136,18 @@
     "description": "विवरण",
     "brand": "ब्रांड",
     "unit": "पैक साइज़",
-    "perOrderLimit": "एक ऑर्डर में अधिकतम {{count}}"
+    "perOrderLimit": "एक ऑर्डर में अधिकतम {{count}}",
+    "details": "विवरण",
+    "notFound": "यह उत्पाद यहाँ उपलब्ध नहीं है।",
+    "browseStores": "स्टोर देखें",
+    "percentOff": "{{percent}}% छूट",
+    "imageN": "चित्र {{n}} / {{total}}",
+    "stock": "स्टॉक",
+    "store": "स्टोर",
+    "soldBy": "{{store}} द्वारा बेचा गया",
+    "soldByLabel": "विक्रेता",
+    "moreFromStore": "इस स्टोर से और",
+    "viewDetails": "पूरा विवरण देखें"
   },
   "cart": {
     "viewCart": "कार्ट देखें",
@@ -404,5 +416,20 @@
     "noResultsBody": "कोई दूसरा शब्द आज़माएँ, या स्पेलिंग जाँचें।",
     "minChars": "कम से कम 2 अक्षर टाइप करें",
     "atStore": "{{store}} पर"
+  },
+  "favourites": {
+    "title": "पसंदीदा",
+    "products": "उत्पाद",
+    "stores": "स्टोर",
+    "added": "पसंदीदा में सहेजा गया",
+    "removed": "पसंदीदा से हटाया गया",
+    "limit": "हर प्रकार के अधिकतम 100 पसंदीदा सहेज सकते हैं।",
+    "addNamed": "{{name}} को पसंदीदा में सहेजें",
+    "removeNamed": "{{name}} को पसंदीदा से हटाएँ",
+    "outOfRange": "आपकी मौजूदा लोकेशन पर उपलब्ध नहीं",
+    "emptyProducts": "अभी कोई पसंदीदा उत्पाद नहीं",
+    "emptyProductsBody": "किसी उत्पाद पर दिल दबाकर उसे यहाँ सहेजें।",
+    "emptyStores": "अभी कोई पसंदीदा स्टोर नहीं",
+    "emptyStoresBody": "स्टोर पेज पर दिल दबाकर उसे यहाँ सहेजें।"
   }
 }

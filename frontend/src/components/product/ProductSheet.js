@@ -14,7 +14,7 @@ import { colors, pastelFor, radius, spacing } from '../../theme';
  * Product quick view (reference "Details" style): big image card, name/brand, store price pill,
  * stock, description, and Add / quantity controls. All values from the backend.
  */
-export default function ProductSheet({ product, visible, onClose, quantityInCart = 0, busy, disabled, onAdd, onIncrement, onDecrement }) {
+export default function ProductSheet({ product, visible, onClose, quantityInCart = 0, busy, disabled, onAdd, onIncrement, onDecrement, onViewDetails }) {
   const { t } = useTranslation();
   if (!product) return null;
   const out = product.stockStatus === 'out_of_stock';
@@ -61,6 +61,11 @@ export default function ProductSheet({ product, visible, onClose, quantityInCart
           </AppText>
         ) : null}
       </View>
+      {onViewDetails ? (
+        <AppText variant="label" color={colors.primary} onPress={onViewDetails} accessibilityRole="link" style={styles.more} testID="sheet-details">
+          {t('product.viewDetails')}
+        </AppText>
+      ) : null}
       {product.description ? (
         <View style={styles.desc}>
           <AppText variant="label" color={colors.textSecondary}>
@@ -82,6 +87,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   badges: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.md, flexWrap: 'wrap' },
   desc: { marginTop: spacing.lg },
+  more: { marginTop: spacing.md, alignSelf: 'flex-start', paddingVertical: spacing.xs },
   descText: { marginTop: spacing.xs },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
 });

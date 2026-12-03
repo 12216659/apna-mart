@@ -19,8 +19,8 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 10 | Categories | customer | F4 | **L** masonry | categories | ☑ |
 | 11 | Nearby Stores | customer | F4 | C store rows | stores/nearby | ☑ |
 | 12 | Store details / shopping | customer | F4 | C tiles + L cards | store, store products, cart | ☑ |
-| 13 | Product details | customer | F5 | **R** | product | ☐ |
-| 14 | Favourites | customer | F5 | L/C cards | favourites | ☐ |
+| 13 | Product details | customer | F5 | **R** | store product, store, more-from-store | ☑ |
+| 14 | Favourites | customer | F5 | L/C cards | favourites | ☑ |
 | 15 | Cart | customer | F6 | R action bar | cart | ☐ |
 | 16 | Address management | customer | F3 | — | addresses, eligibility | ☑ |
 | 17 | Checkout | customer | F6 | — | checkout preview, payment methods, orders | ☐ |

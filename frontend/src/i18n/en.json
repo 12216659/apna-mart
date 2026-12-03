@@ -119,7 +119,8 @@
     "fulfilment": "How do you want your order?",
     "pickupInstructions": "Pickup instructions",
     "notOffered": "Not offered by this store",
-    "loadMore": "Loading more…"
+    "loadMore": "Loading more…",
+    "noProductsFiltered": "No products match these filters"
   },
   "product": {
     "addToCart": "Add to Cart",
@@ -135,7 +136,18 @@
     "description": "Description",
     "brand": "Brand",
     "unit": "Pack size",
-    "perOrderLimit": "Max {{count}} per order"
+    "perOrderLimit": "Max {{count}} per order",
+    "details": "Details",
+    "notFound": "This product isn't available here.",
+    "browseStores": "Browse stores",
+    "percentOff": "{{percent}}% off",
+    "imageN": "Image {{n}} of {{total}}",
+    "stock": "Stock",
+    "store": "Store",
+    "soldBy": "Sold by {{store}}",
+    "soldByLabel": "Sold by",
+    "moreFromStore": "More from this store",
+    "viewDetails": "View full details"
   },
   "cart": {
     "viewCart": "View Cart",
@@ -404,5 +416,20 @@
     "noResultsBody": "Try another word, or check the spelling.",
     "minChars": "Type at least 2 letters",
     "atStore": "at {{store}}"
+  },
+  "favourites": {
+    "title": "Favourites",
+    "products": "Products",
+    "stores": "Stores",
+    "added": "Saved to favourites",
+    "removed": "Removed from favourites",
+    "limit": "You can save up to 100 favourites of each kind.",
+    "addNamed": "Save {{name}} to favourites",
+    "removeNamed": "Remove {{name}} from favourites",
+    "outOfRange": "Not available at your current location",
+    "emptyProducts": "No favourite products yet",
+    "emptyProductsBody": "Tap the heart on a product to save it here.",
+    "emptyStores": "No favourite stores yet",
+    "emptyStoresBody": "Tap the heart on a store page to save it here."
   }
 }

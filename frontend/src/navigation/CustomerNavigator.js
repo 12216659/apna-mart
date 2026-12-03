@@ -15,6 +15,8 @@ import NearbyStoresScreen from '../screens/customer/stores/NearbyStoresScreen';
 import StoreDetailsScreen from '../screens/customer/stores/StoreDetailsScreen';
 import CategoriesScreen from '../screens/customer/categories/CategoriesScreen';
 import SearchScreen from '../screens/customer/search/SearchScreen';
+import ProductDetailsScreen from '../screens/customer/product/ProductDetailsScreen';
+import FavouritesScreen from '../screens/customer/favourites/FavouritesScreen';
 import env from '../config/env';
 import { placeholder } from './placeholder';
 
@@ -28,7 +30,7 @@ function CustomerTabs() {
       <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: t('tabs.home'), tabBarIconName: 'home' }} />
       <Tab.Screen name="StoresTab" component={NearbyStoresScreen} options={{ title: t('tabs.stores'), tabBarIconName: 'storefront' }} />
       <Tab.Screen name="OrdersTab" component={placeholder('OrdersTab', 'tabs.orders', 'F6/F9')} options={{ title: t('tabs.orders'), tabBarIconName: 'receipt' }} />
-      <Tab.Screen name="FavouritesTab" component={placeholder('FavouritesTab', 'tabs.favourites', 'F5')} options={{ title: t('tabs.favourites'), tabBarIconName: 'heart' }} />
+      <Tab.Screen name="FavouritesTab" component={FavouritesScreen} options={{ title: t('tabs.favourites'), tabBarIconName: 'heart' }} />
       <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: t('tabs.profile'), tabBarIconName: 'person' }} />
     </Tab.Navigator>
   );
@@ -36,7 +38,6 @@ function CustomerTabs() {
 
 // Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
 const STACK_ROUTES = [
-  ['ProductDetails', 'Details', 'F5'],
   ['Cart', 'Cart', 'F6'],
   ['Checkout', 'Checkout', 'F6'],
   ['OrderConfirmation', 'Order placed', 'F6'],
@@ -67,6 +68,7 @@ export default function CustomerNavigator() {
       <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
       <Stack.Screen name="Categories" component={CategoriesScreen} />
       <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
+      <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
       {STACK_ROUTES.map(([name, title, phase]) => (
         <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
       ))}

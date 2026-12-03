@@ -8,7 +8,7 @@ const linking = {
     screens: {
       // customer
       StoreDetails: 'store/:storeId',
-      ProductDetails: 'product/:productId',
+      ProductDetails: 'store/:storeId/product/:productId', // product prices/stock are per store
       OrderDetails: 'order/:orderId',
       OrderTracking: 'order/:orderId/track',
       Notifications: 'notifications',

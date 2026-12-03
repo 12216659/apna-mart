@@ -153,5 +153,32 @@ An empty cart is `{ "items": [], "itemCount": 0, "subtotal": 0, "store": null }`
 | `PATCH /cart` | `{ fulfilment }` | Cart | 400 if the store doesn't offer it |
 | `DELETE /cart` | – | empty Cart | – |
 
+## Product details, filters & favourites (F5)
+
+### Product details
+Uses `GET /stores/:id/products/:productId?lat&lng` (above). The screen also calls `GET /stores/:id` (open status, name) and `GET /stores/:id/products?categoryId=…` for "More from this store". The discount label ("12% off") is display-only, derived from the backend's `price` and `mrp`.
+
+### Store product filters
+`GET /stores/:id/products` gains `sort=relevance|price_asc|price_desc` (default `relevance`). In-stock items always come before out-of-stock ones; within each group, items are ordered by price when a price sort is chosen. `inStock=true` (existing) hides out-of-stock items.
+
+### Favourites (customer only, auth required)
+A **store favourite** is keyed by store id. A **product favourite** is keyed by the **store product id** (`sp_…`), because price and stock are store-specific: saving "Tomato at Sri Lakshmi Kirana" is not the same as saving "Tomato" everywhere.
+
+```json
+// GET /favourites?lat&lng  →  data
+{ "stores":   [ StoreSummary + { "inRange": true, "favouritedAt": "ISO-8601" } ],
+  "products": [ StoreProduct + { "storeIsOpen": true, "distanceMetres": 140, "inRange": true, "favouritedAt": "ISO-8601" } ] }
+```
+- Newest first. Saved items are **always returned**, even when out of range; `inRange` (`false` = more than 500 m from `lat,lng`, `null` when no point is sent) lets the app show "Not available at your current location" instead of hiding them. Out-of-range items can't be added to the cart (the cart endpoint enforces this anyway).
+- Items whose store or product was removed by the backend are dropped from the response.
+
+| Method & path | Success `data` | Errors |
+|---|---|---|
+| `GET /favourites?lat&lng` | as above | 401 |
+| `POST /favourites/stores/:storeId` | `{ id, kind: "stores", favourited: true }` (idempotent) | 404 `NOT_FOUND` · 409 `FAVOURITES_LIMIT` (100 per kind) |
+| `DELETE /favourites/stores/:storeId` | `{ id, kind: "stores", favourited: false }` (idempotent) | 404 |
+| `POST /favourites/products/:storeProductId` | `{ id, kind: "products", favourited: true }` | 404 · 409 `FAVOURITES_LIMIT` |
+| `DELETE /favourites/products/:storeProductId` | `{ id, kind: "products", favourited: false }` | 404 |
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

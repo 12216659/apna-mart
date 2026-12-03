@@ -71,7 +71,8 @@ export default function HomeScreen({ navigation }) {
   const data = home.data;
   const noStores = data && !data.nearbyStores?.length;
 
-  const openStore = (storeId, productId) => navigation.navigate('StoreDetails', productId ? { storeId, productId } : { storeId });
+  const openStore = (storeId) => navigation.navigate('StoreDetails', { storeId });
+  const openProduct = (storeId, productId) => navigation.navigate('ProductDetails', { storeId, productId });
   const openCategory = (c) => navigation.navigate('StoresTab', { categoryId: c.id });
 
   return (
@@ -149,7 +150,7 @@ export default function HomeScreen({ navigation }) {
                         maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
                         quantityInCart={cart.quantityOf(item)}
                         busy={cart.isBusy(item)}
-                        onPress={() => openStore(item.storeId, item.productId)}
+                        onPress={() => openProduct(item.storeId, item.productId)}
                         onAdd={() => cart.add(item)}
                         onIncrement={() => cart.increment(item)}
                         onDecrement={() => cart.decrement(item)}

@@ -5,9 +5,10 @@
 import { handleAuth } from './mockAuth';
 import { handleLocation } from './mockLocation';
 import { handleCatalog } from './mockCatalog';
+import { handleFavourites } from './mockFavourites';
 
 const LATENCY_MS = 350;
-const handlers = [handleAuth, handleLocation, handleCatalog];
+const handlers = [handleAuth, handleLocation, handleCatalog, handleFavourites];
 
 function respond(status, body) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };

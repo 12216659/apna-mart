@@ -21,6 +21,8 @@ export default function IconButton({
   disabled,
   style,
   testID,
+  color, // overrides the icon colour (e.g. red filled heart)
+  accessibilityState,
 }) {
   const palette = {
     surface: { bg: colors.surface, fg: colors.textPrimary, shadow: shadows.soft },
@@ -41,6 +43,7 @@ export default function IconButton({
       hitSlop={hit}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
       style={({ pressed }) => [
         styles.base,
         palette.shadow,
@@ -54,7 +57,7 @@ export default function IconButton({
         style,
       ]}
     >
-      <Ionicons name={icon} size={iconSize || Math.round(size * 0.45)} color={palette.fg} />
+      <Ionicons name={icon} size={iconSize || Math.round(size * 0.45)} color={color || palette.fg} />
       {badge ? (
         <View style={styles.badge} importantForAccessibility="no-hide-descendants">
           <AppText variant="micro" color={colors.textOnPrimary}>
