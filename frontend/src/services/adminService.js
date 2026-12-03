@@ -27,3 +27,11 @@ export const cancelOrder = async (id, reason) => unwrap(await api.post(`/admin/o
 export const getSettings = async ({ signal } = {}) => unwrap(await api.get('/admin/settings', { signal }));
 export const updateSettings = async (patch) => unwrap(await api.patch('/admin/settings', patch));
 export const getReports = async ({ from, to, signal } = {}) => unwrap(await api.get('/admin/reports', { query: { from, to }, signal }));
+
+// ---- F10b: catalogue ----
+export const getCategories = async ({ signal } = {}) => unwrap(await api.get('/admin/categories', { signal }));
+export const createCategory = async (name) => unwrap(await api.post('/admin/categories', { name }));
+export const updateCategory = async (id, patch) => unwrap(await api.patch(`/admin/categories/${enc(id)}`, patch));
+export const moveCategory = async (id, direction) => unwrap(await api.post(`/admin/categories/${enc(id)}/move`, { direction }));
+export const getProducts = async (opts) => unwrap(await api.get('/admin/products', page(opts)));
+export const setProductBlocked = async (productId, blocked, reason) => unwrap(await api.post(`/admin/products/${enc(productId)}/block`, { blocked, reason: reason || undefined }));

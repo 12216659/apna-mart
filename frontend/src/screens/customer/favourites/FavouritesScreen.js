@@ -94,7 +94,7 @@ export default function FavouritesScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingBottom: spacing.xxxl, paddingTop: spacing.sm },
+  list: { paddingBottom: 96, paddingTop: spacing.sm }, // room for the floating cart bar
   card: { marginBottom: spacing.md },
   storeRow: { flexDirection: 'row', alignItems: 'flex-start', paddingLeft: spacing.lg, paddingRight: spacing.xs },
   flex: { flex: 1 },

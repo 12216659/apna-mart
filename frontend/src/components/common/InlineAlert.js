@@ -8,7 +8,7 @@ const TONES = {
   danger: { bg: colors.dangerTint, fg: colors.danger, icon: 'alert-circle' },
   info: { bg: colors.infoTint, fg: colors.info, icon: 'information-circle' },
   success: { bg: colors.primaryTint, fg: colors.primaryDark, icon: 'checkmark-circle' },
-  warning: { bg: colors.accentTint, fg: '#8A5A00', icon: 'warning' },
+  warning: { bg: colors.accentTint, fg: colors.accentText, icon: 'warning' },
 };
 
 /** Form-level message (e.g. wrong password, OTP expired). Announced to screen readers. */

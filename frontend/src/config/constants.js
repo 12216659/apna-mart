@@ -28,6 +28,7 @@ export const STORAGE_KEYS = Object.freeze({
   LANGUAGE: 'am.language',
   SELECTED_LOCATION: 'am.selectedLocation',
   RECENT_SEARCHES: 'am.recentSearches',
+  PUSH_TOKEN: 'am.pushToken', // F11: this device's registered Expo push token
 });
 
 // Pending confirmation against docs/API_CONTRACT.md (not yet provided).

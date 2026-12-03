@@ -14,6 +14,7 @@ import StockHistoryScreen from '../screens/shopkeeper/StockHistoryScreen';
 import EarningsScreen from '../screens/shopkeeper/EarningsScreen';
 import StoreSettingsScreen from '../screens/shopkeeper/StoreSettingsScreen';
 import ShopMoreScreen from '../screens/shopkeeper/ShopMoreScreen';
+import { accountScreens } from './accountScreens';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -40,6 +41,7 @@ export default function ShopkeeperNavigator() {
       <Stack.Screen name="StockHistory" component={StockHistoryScreen} />
       <Stack.Screen name="Earnings" component={EarningsScreen} />
       <Stack.Screen name="StoreSettings" component={StoreSettingsScreen} />
+      {accountScreens(Stack)}
     </Stack.Navigator>
   );
 }

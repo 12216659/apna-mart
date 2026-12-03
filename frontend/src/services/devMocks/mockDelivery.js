@@ -4,6 +4,7 @@
 // delivery at a time; first to accept wins; pickup before delivery; the customer's delivery code
 // is never sent to the partner (5 attempts); cash collected and earnings recorded on delivery.
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
+import { notify } from './mockNotify';
 import { distanceMetres } from './mockLocation';
 import { STORE, platformSettings, syncCatalog } from './mockCatalog';
 
@@ -196,6 +197,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     if (order.status !== 'ready' || order.delivery) return fail(409, 'OFFER_TAKEN', 'This delivery is no longer available.');
     order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: platformSettings(db).partnerPay };
     push(order, 'assigned');
+    notify(db, order.userId, 'partner_assigned', { title: 'Delivery partner assigned', body: `${user.fullName} will deliver order ${order.orderNumber}.`, params: { number: order.orderNumber, partner: user.fullName }, data: { orderId: order.id } });
     const code = String(Math.floor(1000 + Math.random() * 9000));
     db.deliveryOtps[order.id] = { code, attemptsLeft: OTP_ATTEMPTS };
     const customer = db.users.find((u) => u.id === order.userId);
@@ -225,6 +227,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
       order.delivery.pickedUpAt = new Date().toISOString();
       push(order, 'picked_up');
       push(order, 'out_for_delivery');
+      notify(db, order.userId, 'out_for_delivery', { title: 'On the way', body: `${order.delivery.partnerName} is bringing order ${order.orderNumber}. Keep your delivery code ready.`, params: { number: order.orderNumber, partner: order.delivery.partnerName }, data: { orderId: order.id, route: 'DeliveryOtp' } });
     }
 
     if (action === 'release') {
@@ -255,6 +258,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
       order.completedAt = order.delivery.deliveredAt;
       order.payment = { ...order.payment, status: 'paid' };
       push(order, 'delivered');
+      notify(db, order.userId, 'order_delivered', { title: 'Delivered', body: `Order ${order.orderNumber} was delivered.`, params: { number: order.orderNumber }, data: { orderId: order.id } });
     }
 
     await save();

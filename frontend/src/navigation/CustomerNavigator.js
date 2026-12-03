@@ -10,6 +10,8 @@ import LocationPickerScreen from '../screens/location/LocationPickerScreen';
 import AddressListScreen from '../screens/customer/addresses/AddressListScreen';
 import AddressFormScreen from '../screens/customer/addresses/AddressFormScreen';
 import { useLocation } from '../context/LocationContext';
+import { useCart } from '../context/CartContext';
+import CartSummaryBar from '../components/order/CartSummaryBar';
 import HomeScreen from '../screens/customer/home/HomeScreen';
 import NearbyStoresScreen from '../screens/customer/stores/NearbyStoresScreen';
 import StoreDetailsScreen from '../screens/customer/stores/StoreDetailsScreen';
@@ -27,14 +29,25 @@ import DeliverySuccessScreen from '../screens/customer/orders/DeliverySuccessScr
 import DeliveryOtpScreen from '../screens/customer/orders/DeliveryOtpScreen';
 import env from '../config/env';
 import { placeholder } from './placeholder';
+import { accountScreens } from './accountScreens';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
 
+// Tabs where the floating cart bar appears (quick-commerce pattern: the cart is always one tap away).
+const CART_BAR_TABS = ['HomeTab', 'StoresTab', 'FavouritesTab'];
+
+function FloatingCart({ state, navigation }) {
+  const { cart, itemCount, subtotal } = useCart();
+  const current = state.routes[state.index]?.name;
+  if (!itemCount || !CART_BAR_TABS.includes(current)) return null;
+  return <CartSummaryBar itemCount={itemCount} subtotal={subtotal} storeName={cart.store?.name} onPress={() => navigation.navigate('Cart')} />;
+}
+
 function CustomerTabs() {
   const { t } = useTranslation();
   return (
-    <Tab.Navigator tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tab.Navigator tabBar={(props) => <TabBar {...props} accessory={<FloatingCart {...props} />} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: t('tabs.home'), tabBarIconName: 'home' }} />
       <Tab.Screen name="StoresTab" component={NearbyStoresScreen} options={{ title: t('tabs.stores'), tabBarIconName: 'storefront' }} />
       <Tab.Screen name="OrdersTab" component={MyOrdersScreen} options={{ title: t('tabs.orders'), tabBarIconName: 'receipt' }} />
@@ -45,15 +58,8 @@ function CustomerTabs() {
 }
 
 // Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
-const STACK_ROUTES = [
-  ['Notifications', 'Notifications', 'F11'],
-  ['EditProfile', 'Edit profile', 'F2'],
-  ['LanguageSettings', 'Language', 'F11'],
-  ['NotificationSettings', 'profile.notifications', 'F11'],
-  ['Help', 'profile.help', 'F11'],
-  ['PrivacyPolicy', 'profile.privacy', 'F11'],
-  ['Terms', 'profile.terms', 'F11'],
-];
+// (Language is chosen inline on Profile; notifications/help/legal come from accountScreens.)
+const STACK_ROUTES = [['EditProfile', 'Edit profile', 'F2']];
 
 /** Customers choose a shopping location (500 m rule) before anything else. */
 export default function CustomerNavigator() {
@@ -80,6 +86,7 @@ export default function CustomerNavigator() {
       {STACK_ROUTES.map(([name, title, phase]) => (
         <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
       ))}
+      {accountScreens(Stack)}
       {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
     </Stack.Navigator>
   );

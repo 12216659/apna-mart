@@ -4,8 +4,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import NotificationBanner from './src/components/common/NotificationBanner';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { NotoSansTelugu_400Regular, NotoSansTelugu_500Medium, NotoSansTelugu_600SemiBold, NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu';
 import {
@@ -41,6 +42,9 @@ const queryClient = new QueryClient({
   },
 });
 
+// Lets UI outside the navigators (notification banner) navigate.
+const navigationRef = createNavigationContainerRef();
+
 const navTheme = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, primary: colors.primary, background: colors.background, card: colors.surface, text: colors.textPrimary, border: colors.border },
@@ -59,10 +63,11 @@ function AppShell() {
           <NotificationProvider>
             <ToastProvider>
               <View style={{ flex: 1, backgroundColor: colors.background }}>
-                <NavigationContainer theme={navTheme} linking={linking} documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Apna Mart` : 'Apna Mart') }}>
+                <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking} documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Apna Mart` : 'Apna Mart') }}>
                   <RootNavigator />
                 </NavigationContainer>
                 <OfflineBanner />
+                <NotificationBanner navigationRef={navigationRef} />
               </View>
             </ToastProvider>
           </NotificationProvider>

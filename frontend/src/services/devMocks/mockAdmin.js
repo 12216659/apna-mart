@@ -5,7 +5,8 @@
 // deactivated stores disappear for customers; admin cancel restores stock; settings feed the
 // commission and partner payout used everywhere else.
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
-import { INVENTORY, STORE, platformSettings, syncCatalog } from './mockCatalog';
+import { notify } from './mockNotify';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, categoryList, platformSettings, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
 import { deliveryView } from './mockOrders';
 
@@ -206,6 +207,12 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       }
     }
     app.decidedAt = new Date().toISOString();
+    notify(db, applicant.id, m[2] === 'reject' ? 'application_rejected' : 'application_approved', {
+      title: m[2] === 'reject' ? 'Application not approved' : 'You’re approved',
+      body: m[2] === 'reject' ? app.reason : 'You can start using Apna Mart now.',
+      params: { reason: app.reason || '' },
+      data: {},
+    });
     app.decidedBy = user.id;
     await save();
     syncCatalog(db);
@@ -296,6 +303,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       o.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() });
       o.cancelReason = reason;
       o.cancelledBy = 'admin';
+      notify(db, o.userId, 'order_cancelled_admin', { title: 'Order cancelled', body: reason, params: { number: o.orderNumber, reason }, data: { orderId: o.id } });
       o.canCancel = false;
       if (db.deliveryOtps) delete db.deliveryOtps[o.id];
       o.items.forEach((it) => {
@@ -308,6 +316,93 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       return ok(orderDetail(db, o));
     }
     return null;
+  }
+
+  // ---- catalogue (F10b): categories + product moderation ----
+  const categoryRow = (c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    isActive: c.isActive !== false,
+    isNew: Boolean(c.isNew),
+    sortOrder: c.sortOrder,
+    productCount: Object.values(PRODUCT).filter((p) => p.categoryId === c.id).length,
+  });
+  if (method === 'GET' && path === '/admin/categories') return ok(categoryList({ all: true }).map(categoryRow));
+  if (method === 'POST' && path === '/admin/categories') {
+    const name = String(body.name || '').trim();
+    if (name.length < 2 || name.length > 40) return fail(400, 'VALIDATION_ERROR', 'Name must be 2–40 characters.', { fieldErrors: { name: 'Name must be 2–40 characters.' } });
+    if (Object.values(CATEGORY).some((c) => c.name.toLowerCase() === name.toLowerCase())) return fail(409, 'DUPLICATE', 'A category with this name already exists.', { fieldErrors: { name: 'A category with this name already exists.' } });
+    db.categorySeq = (db.categorySeq || 0) + 1;
+    const id = `cat_c${db.categorySeq}`;
+    db.extraCategories.push({ id, slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, imageUrl: null, isNew: true, isActive: true, sortOrder: categoryList({ all: true }).length });
+    await save();
+    syncCatalog(db);
+    return ok(categoryRow(CATEGORY[id]), 201);
+  }
+  let cm = /^\/admin\/categories\/([^/]+)(\/move)?$/.exec(path);
+  if (cm) {
+    const c = CATEGORY[decodeURIComponent(cm[1])];
+    if (!c) return fail(404, 'NOT_FOUND', 'Category not found.');
+    const o = (db.categoryOverrides[c.id] = { ...(db.categoryOverrides[c.id] || {}) });
+    if (method === 'POST' && cm[2]) {
+      const list = categoryList({ all: true });
+      const i = list.findIndex((x) => x.id === c.id);
+      const j = body.direction === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= list.length) return ok(list.map(categoryRow));
+      [list[i], list[j]] = [list[j], list[i]];
+      list.forEach((x, k) => {
+        db.categoryOverrides[x.id] = { ...(db.categoryOverrides[x.id] || {}), sortOrder: k };
+      });
+    } else if (method === 'PATCH' && !cm[2]) {
+      if ('name' in body) {
+        const name = String(body.name || '').trim();
+        if (name.length < 2 || name.length > 40) return fail(400, 'VALIDATION_ERROR', 'Name must be 2–40 characters.', { fieldErrors: { name: 'Name must be 2–40 characters.' } });
+        o.name = name;
+      }
+      if ('isActive' in body) o.isActive = Boolean(body.isActive);
+      if ('isNew' in body) o.isNew = Boolean(body.isNew);
+    } else return null;
+    await save();
+    syncCatalog(db);
+    return ok(categoryList({ all: true }).map(categoryRow));
+  }
+
+  if (method === 'GET' && path === '/admin/products') {
+    let list = Object.values(PRODUCT).map((p) => {
+      const invs = INVENTORY.filter((i) => i.productId === p.id);
+      const block = (db.productBlocks || {})[p.id];
+      return {
+        productId: p.id,
+        name: p.name,
+        brand: p.brand,
+        unitLabel: p.unitLabel,
+        categoryId: p.categoryId,
+        categoryName: CATEGORY[p.categoryId]?.name ?? '—',
+        isCustom: Boolean(p.isCustom),
+        storeName: p.isCustom ? STORE[invs[0]?.storeId]?.name ?? null : null,
+        storesCount: invs.length,
+        blocked: Boolean(block),
+        blockReason: block?.reason ?? null,
+      };
+    });
+    if (query.source === 'shop') list = list.filter((p) => p.isCustom);
+    if (query.source === 'catalogue') list = list.filter((p) => !p.isCustom);
+    if (query.status === 'blocked') list = list.filter((p) => p.blocked);
+    list = list.filter((p) => matches(query.q, p.name, p.brand, p.storeName)).sort((a, b) => Number(b.isCustom) - Number(a.isCustom) || a.name.localeCompare(b.name));
+    return ok(paginate(list, query));
+  }
+  const pm = /^\/admin\/products\/([^/]+)\/block$/.exec(path);
+  if (method === 'POST' && pm) {
+    const p = PRODUCT[decodeURIComponent(pm[1])];
+    if (!p) return fail(404, 'NOT_FOUND', 'Product not found.');
+    const reason = String(body.reason || '').trim();
+    if (body.blocked && reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Give a reason (3–300 characters).', { fieldErrors: { reason: 'Give a reason (3–300 characters).' } });
+    if (body.blocked) db.productBlocks[p.id] = { reason, at: new Date().toISOString(), by: user.id };
+    else delete db.productBlocks[p.id];
+    await save();
+    syncCatalog(db);
+    return ok({ productId: p.id, blocked: Boolean(body.blocked), blockReason: body.blocked ? reason : null });
   }
 
   // ---- settings & reports ----

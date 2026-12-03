@@ -1,5 +1,22 @@
 # APNA MART – Design System (F0 plan)
 
+## 0. Identity v2 – "Fresh Kirana" (Dec 2026, supersedes §2 colours/type)
+
+The owner asked for a fresh visual identity with quick-commerce UX (inspired by how apps like Blinkit / Swiggy Instamart work, **not** their branding). Token *names* did not change, so every screen picked it up.
+
+| Token | Value | Use |
+|---|---|---|
+| `primary` / `primaryDark` / `primaryTint` | `#0F766E` / `#115E59` / `#E6F4F1` | brand teal: actions, selected states, price pills |
+| `accent` / `accentTint` / `accentText` | `#F5A524` / `#FFF4DC` / `#8A5300` | marigold: savings, badges, cart count, **admin: only items waiting on a decision** |
+| `background` / `surface` / `surfaceMuted` | `#F5F6F8` / `#FFFFFF` / `#F0F2F5` | cool neutrals |
+| `textPrimary` / `textSecondary` / `textMuted` | `#111827` / `#4B5563` / `#6B7280` | ink text (all ≥ 4.5:1 on white) |
+| `headerTop` → `headerBottom` | `#0F766E` → `#134E4A` | customer header gradient, admin sidebar |
+
+- **Type:** Plus Jakarta Sans (400–800) for Latin; Noto Sans Telugu / Devanagari unchanged. Tight letter-spacing on headings (Latin only). New `price` variant (extra-bold 15).
+- **Shape:** 16 px screen gutters; radii xs 6 · sm 8 · md 10 · lg 14 · xl 18; buttons are rounded rectangles (md); cards have a 1 px hairline border, shadows only on floating things (cart bar, sheets).
+- **Quick-commerce patterns:** teal header with location + cart · search bar pinned while scrolling, cycling backend popular searches ("Search for "milk"") · product card with "x% OFF" tag on the image and an outlined **ADD** on the image corner (stepper once added) · **floating cart bar** above the tab bar on Home / Stores / Favourites and on the store page (items · total · store · View cart) · store logos as rounded squares · flat tab bar with a teal marker on the active tab.
+- **Admin console:** deep-teal sidebar, ledger rows instead of card grids, tabular numbers; dashboard leads with the approvals queue and an "orders right now" pipeline bar.
+
 ## 1. Reference image analysis
 
 Only **one** reference image exists in the project folder: `Screenshot 2026-12-02 131206.png`.

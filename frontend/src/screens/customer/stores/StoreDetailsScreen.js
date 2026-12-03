@@ -253,7 +253,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
 
       {showBar ? (
         <SafeAreaView edges={['bottom']} style={styles.bar}>
-          <CartSummaryBar itemCount={cartState.itemCount} subtotal={cartState.subtotal} onPress={() => navigation.navigate('Cart')} />
+          <CartSummaryBar itemCount={cartState.itemCount} subtotal={cartState.subtotal} storeName={cartState.cart.store?.name} onPress={() => navigation.navigate('Cart')} />
         </SafeAreaView>
       ) : null}
 

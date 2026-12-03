@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   chipScroll: { flexGrow: 0, marginHorizontal: -spacing.screen },
   chips: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingVertical: spacing.md, alignItems: 'center' },
   sep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: spacing.xs },
-  list: { paddingBottom: spacing.xxxl },
+  list: { paddingBottom: 96 }, // room for the floating cart bar
   card: { marginBottom: spacing.md },
   cardInner: { paddingHorizontal: spacing.lg },
   more: { marginVertical: spacing.lg },

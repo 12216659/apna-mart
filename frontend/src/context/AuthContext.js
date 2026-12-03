@@ -8,6 +8,7 @@ import * as storage from '../services/storageService';
 import { ApiError, ERROR_CODES, setSessionExpiredHandler } from '../services/apiClient';
 import { getMe } from '../services/userService';
 import * as authService from '../services/authService';
+import { forgetDevice } from '../services/notificationService';
 import { STATUS } from '../navigation/selectNavigator';
 
 export const AUTH_STATUS = STATUS;
@@ -27,6 +28,7 @@ export function AuthProvider({ children }) {
   const restoring = useRef(false);
 
   const logout = useCallback(async () => {
+    await forgetDevice(); // F11: while the session is still valid
     await authService.logout();
     setUser(null);
     setDevPreviewRole(null);

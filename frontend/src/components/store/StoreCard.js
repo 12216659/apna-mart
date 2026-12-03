@@ -33,7 +33,7 @@ export default function StoreCard({
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Avatar uri={logoUrl} name={name} size={56} background={colors.surfaceMuted} />
+      <Avatar uri={logoUrl} name={name} size={56} background={colors.surfaceMuted} shape="square" />
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <AppText variant="h3" numberOfLines={1} style={styles.flex}>

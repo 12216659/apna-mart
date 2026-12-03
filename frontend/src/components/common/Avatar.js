@@ -14,8 +14,9 @@ function initials(name = '') {
 }
 
 /** Circular image (store logo / profile) or initials when there is no image. */
-export default function Avatar({ uri, name, size = 52, background = colors.primaryTint }) {
-  const box = { width: size, height: size, borderRadius: size / 2, backgroundColor: background };
+/** `shape`: 'circle' for people, 'square' (rounded) for stores – identity v2. */
+export default function Avatar({ uri, name, size = 52, background = colors.primaryTint, shape = 'circle' }) {
+  const box = { width: size, height: size, borderRadius: shape === 'square' ? Math.round(size * 0.26) : size / 2, backgroundColor: background };
   if (uri) {
     return <ImageWithFallback uri={uri} style={[box, styles.clip]} contentFit="cover" accessibilityLabel={name} fallbackIcon="storefront-outline" />;
   }

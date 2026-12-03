@@ -394,5 +394,39 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 ```
 `commissionRate` and `partnerPay` drive shop earnings (F7) and partner pay (F8) everywhere. `codEnabled: false` makes Cash on Delivery unavailable at checkout (the only payment method today). Catalogue management (categories, product moderation) is planned as F10b.
 
+## Catalogue management (F10b, admin only)
+
+| Method & path | Body / query | Success `data` |
+|---|---|---|
+| `GET /admin/categories` | – | `[{ id, name, slug, isActive, isNew, sortOrder, productCount }]` in display order (hidden ones included) |
+| `POST /admin/categories` | `{ name }` (2–40, unique) | 201 category. 409 `DUPLICATE` |
+| `PATCH /admin/categories/:id` | `{ name?, isActive?, isNew? }` | full category list |
+| `POST /admin/categories/:id/move` | `{ direction: "up" | "down" }` | full category list (new order) |
+| `GET /admin/products` | `q, source=catalogue|shop, status=blocked, page` | Page<`{ productId, name, brand, unitLabel, categoryId, categoryName, isCustom, storeName, storesCount, blocked, blockReason }`> |
+| `POST /admin/products/:productId/block` | `{ blocked, reason? }` (reason required to block) | `{ productId, blocked, blockReason }` |
+
+- `GET /categories` (customers, shops) returns only **active** categories in admin order. Products in a **hidden category** disappear for customers.
+- A **blocked** product is hidden for customers in every store (lists, search, product page, cart add). Shops see it as `isBlocked: true`, inactive; trying to switch it back on returns 409 `PRODUCT_BLOCKED`.
+- Category images and moving products between categories need an upload endpoint / product editing – later.
+
+## Notifications (F11, any signed-in role)
+
+| Endpoint | Body / query | Returns |
+|---|---|---|
+| `GET /notifications` | `page, pageSize (≤50)` | Page<Notification> + `unreadCount` |
+| `GET /notifications/unread-count` | – | `{ unreadCount }` |
+| `POST /notifications/:id/read` | – | `{ unreadCount }` |
+| `POST /notifications/read-all` | – | `{ unreadCount: 0 }` |
+| `GET /notifications/preferences` | – | `{ keys: string[], preferences: { [key]: boolean } }` |
+| `PATCH /notifications/preferences` | `{ [key]: boolean }` (only this role's keys) | same as GET; unknown key → 400 `VALIDATION_ERROR` |
+| `POST /notifications/devices` | `{ token: 'ExponentPushToken[…]', platform }` | `{ registered: true }` (a token moves to the latest user) |
+| `DELETE /notifications/devices/:token` | – | `{ removed: true }` (call on logout) |
+
+`Notification = { id, type, title, body, params, data: { orderId?, route? }, read, createdAt }`.
+- `title`/`body` are the English text the push message carries; the app shows `type` + `params` in the user's language (`notif.<type>` strings).
+- Types: `order_placed, order_accepted, order_rejected, order_ready_pickup, order_collected, partner_assigned, out_for_delivery, order_delivered, order_cancelled_admin` (customer); `new_order, order_cancelled_by_customer` (shop); `delivery_request` (rider); `application_approved, application_rejected` (shop/rider, always sent).
+- Preference keys by role: customer `orderUpdates, offers` (offers defaults off), shopkeeper `newOrders`, delivery `deliveryRequests`, admin none.
+- Push: the backend sends through the Expo push service to every registered token whose owner's preference allows the type. The app polls `GET /notifications` every 30 s while open and de-duplicates by `id`.
+
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.

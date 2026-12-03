@@ -4,6 +4,7 @@
 // stock can never go negative; every stock change is recorded in history; customers see the
 // shop's edits (price, stock, active flag, store settings) through the same catalogue.
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
+import { notify } from './mockNotify';
 import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
@@ -78,7 +79,8 @@ function shopProduct(inv) {
   return {
     ...storeProduct(inv),
     imageUrl: devImage(p.id),
-    isActive: inv.isActive !== false,
+    isActive: inv.isActive !== false && !inv.blocked,
+    isBlocked: Boolean(inv.blocked), // hidden by Apna Mart moderation (F10b) – shop can't re-enable
     lowStockThreshold: inv.lowStockThreshold ?? 5,
     isLowStock: inv.isActive !== false && inv.availableQuantity <= (inv.lowStockThreshold ?? 5),
     isCustom: Boolean(p.isCustom),
@@ -315,6 +317,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       const o = (db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}) });
       if ('price' in body) o.price = body.price;
       if ('mrp' in body) o.mrp = body.mrp ?? undefined;
+      if (body.isActive === true && inv.blocked) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
       if ('isActive' in body) o.isActive = Boolean(body.isActive);
       if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
       if (isCustom) {
@@ -380,6 +383,16 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       const now = new Date().toISOString();
       order.status = next;
       order.statusHistory.push({ status: next, at: now });
+      const toCustomer = { confirmed: 'order_accepted', rejected: 'order_rejected', ready_for_pickup: 'order_ready_pickup', collected: 'order_collected' }[next];
+      if (toCustomer) {
+        notify(db, order.userId, toCustomer, { title: `Order ${order.orderNumber}`, body: `${store.name}: ${next.replace(/_/g, ' ')}`, params: { number: order.orderNumber, store: store.name, reason: reason || '' }, data: { orderId: order.id } });
+      }
+      if (next === 'ready') {
+        // Tell online partners a delivery is waiting (the backend would pick nearby ones).
+        Object.entries(db.partners || {}).forEach(([uid, p]) => {
+          if (p.online) notify(db, uid, 'delivery_request', { title: 'New delivery request', body: `Pick up from ${store.name}.`, params: { store: store.name }, data: { route: 'DeliveryDashboard' } });
+        });
+      }
       order.canCancel = false;
       if (action === 'reject') {
         order.rejectReason = reason;

@@ -12,6 +12,7 @@ import DeliveryProfileScreen from '../screens/delivery/DeliveryProfileScreen';
 import AssignmentDetailsScreen from '../screens/delivery/AssignmentDetailsScreen';
 import CompletionResultScreen from '../screens/delivery/CompletionResultScreen';
 import { useDeliveryDashboard, useLocationSharing } from '../hooks/useDelivery';
+import { accountScreens } from './accountScreens';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -37,6 +38,7 @@ export default function DeliveryNavigator() {
       <Stack.Screen name="DeliveryTabs" component={DeliveryTabs} />
       <Stack.Screen name="AssignmentDetails" component={AssignmentDetailsScreen} />
       <Stack.Screen name="CompletionResult" component={CompletionResultScreen} options={{ gestureEnabled: false }} />
+      {accountScreens(Stack)}
     </Stack.Navigator>
   );
 }

@@ -45,6 +45,15 @@ export function syncCatalog(db) {
   db.productOverrides = db.productOverrides || {};
   db.shopProducts = db.shopProducts || [];
   db.storeOverrides = db.storeOverrides || {};
+  db.categoryOverrides = db.categoryOverrides || {};
+  db.extraCategories = db.extraCategories || [];
+  db.productBlocks = db.productBlocks || {};
+  db.extraCategories.forEach((c) => {
+    if (!BASE_CATEGORY[c.id]) BASE_CATEGORY[c.id] = { ...c };
+  });
+  Object.keys(BASE_CATEGORY).forEach((id) => {
+    CATEGORY[id] = { ...BASE_CATEGORY[id], ...(db.categoryOverrides[id] || {}) };
+  });
 
   for (let i = INVENTORY.length - 1; i >= 0; i -= 1) if (!SEED_INVENTORY_IDS.has(INVENTORY[i].id)) INVENTORY.splice(i, 1);
   db.shopProducts.forEach((sp) => {
@@ -59,6 +68,8 @@ export function syncCatalog(db) {
     i.isActive = o.isActive !== false;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
     i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
+    i.blocked = Boolean(db.productBlocks[i.productId]); // moderated by Apna Mart (F10b)
+    i.categoryHidden = CATEGORY[PRODUCT[i.productId]?.categoryId]?.isActive === false;
   });
   // Stores admitted by an admin (F10) join the catalogue like the seed stores.
   (db.extraStores || []).forEach((st) => {
@@ -77,8 +88,16 @@ export function syncCatalog(db) {
 export const syncStock = syncCatalog;
 
 /** Items customers can see/buy (shopkeepers can deactivate products). */
-export const liveInventory = () => INVENTORY.filter((i) => i.isActive !== false);
-export const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c) => [c.id, c]));
+export const liveInventory = () => INVENTORY.filter((i) => i.isActive !== false && !i.blocked && !i.categoryHidden);
+export const CATEGORY = Object.fromEntries(SEED_CATEGORIES.map((c, i) => [c.id, { ...c, sortOrder: i, isActive: true }]));
+const BASE_CATEGORY = JSON.parse(JSON.stringify(CATEGORY));
+
+/** Categories in display order (F10b: admin can rename, hide, reorder, add). `all` includes hidden. */
+export function categoryList({ all = false } = {}) {
+  return Object.values(CATEGORY)
+    .filter((c) => all || c.isActive !== false)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
 
 const point = (q) => {
   const latitude = Number(q.lat);
@@ -117,7 +136,7 @@ function storeDetails(s, at) {
     serviceRadiusMetres: RADIUS_M,
     delivery: s.delivery,
     pickup: s.pickup,
-    categories: SEED_CATEGORIES.filter((c) => catIds.includes(c.id)).map(({ id, name }) => ({ id, name })),
+    categories: categoryList().filter((c) => catIds.includes(c.id)).map(({ id, name }) => ({ id, name })),
   };
 }
 
@@ -215,7 +234,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   syncCatalog(db);
   const at = point(query);
 
-  const categories = () => SEED_CATEGORIES.map((c) => ({ ...c, imageUrl: devImage(c.id) }));
+  const categories = () => categoryList().map(({ sortOrder: _s, isActive: _a, ...c }) => ({ ...c, imageUrl: devImage(c.id) }));
   const banners = () => SEED_BANNERS.map((b) => ({ ...b, imageUrl: devImage(b.id) }));
 
   if (method === 'GET' && path === '/categories') return ok(categories());

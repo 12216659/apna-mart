@@ -1167,5 +1167,207 @@
       "body": "Your order from {{store}} was delivered by {{partner}}.",
       "paid": "Paid · {{method}}"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAll": "Mark all read",
+    "unread": "Unread",
+    "emptyTitle": "No notifications yet",
+    "emptyBody": "Order updates and other news will show up here."
+  },
+  "notifSettings": {
+    "title": "Notification settings",
+    "inApp": "What you hear about",
+    "none": "There's nothing to set up for this account.",
+    "alwaysOn": "Important account messages, such as an application decision, are always sent.",
+    "push": "Push on this phone",
+    "pushWhy": "Get order updates even when Apna Mart is closed. Your phone will ask for permission.",
+    "pushEnable": "Turn on push",
+    "pushOn": "Push notifications are on for this phone.",
+    "pushDenied": "Notifications are blocked for Apna Mart. Allow them in your phone's settings, then come back.",
+    "unavailable": {
+      "web": "Push isn't available in the browser. You'll still see notifications here while the app is open.",
+      "expoGo": "Push needs the installed Apna Mart app; it doesn't work in Expo Go. In-app notifications still work.",
+      "noProject": "Push isn't set up for this build yet. In-app notifications still work.",
+      "simulator": "Push only works on a real phone, not an emulator."
+    },
+    "keys": {
+      "orderUpdates": {
+        "title": "Order updates",
+        "body": "Accepted, on the way, delivered and cancelled."
+      },
+      "offers": {
+        "title": "Offers",
+        "body": "Deals from stores near you. Off unless you turn it on."
+      },
+      "newOrders": {
+        "title": "New orders",
+        "body": "When a customer orders from your store or cancels."
+      },
+      "deliveryRequests": {
+        "title": "Delivery requests",
+        "body": "Orders ready for pickup near you while you're online."
+      }
+    }
+  },
+  "notif": {
+    "order_placed": {
+      "title": "Order placed",
+      "body": "{{store}} has your order {{number}}."
+    },
+    "order_accepted": {
+      "title": "Order accepted",
+      "body": "{{store}} is preparing order {{number}}."
+    },
+    "order_rejected": {
+      "title": "Order not accepted",
+      "body": "{{store}} couldn't take order {{number}}. {{reason}}"
+    },
+    "order_ready_pickup": {
+      "title": "Ready for pickup",
+      "body": "Order {{number}} is ready to collect at {{store}}."
+    },
+    "order_collected": {
+      "title": "Order collected",
+      "body": "You collected order {{number}} from {{store}}."
+    },
+    "partner_assigned": {
+      "title": "Delivery partner assigned",
+      "body": "{{partner}} will deliver order {{number}}."
+    },
+    "out_for_delivery": {
+      "title": "On the way",
+      "body": "{{partner}} is bringing order {{number}}. Keep your delivery code ready."
+    },
+    "order_delivered": {
+      "title": "Delivered",
+      "body": "Order {{number}} was delivered."
+    },
+    "order_cancelled_admin": {
+      "title": "Order cancelled",
+      "body": "Order {{number}} was cancelled by Apna Mart. {{reason}}"
+    },
+    "new_order": {
+      "title": "New order",
+      "body": "Order {{number}}: {{count}} items, ₹{{total}}."
+    },
+    "order_cancelled_by_customer": {
+      "title": "Order cancelled",
+      "body": "The customer cancelled order {{number}}."
+    },
+    "delivery_request": {
+      "title": "New delivery request",
+      "body": "Pick up from {{store}}."
+    },
+    "application_approved": {
+      "title": "You're approved",
+      "body": "You can start using Apna Mart now."
+    },
+    "application_rejected": {
+      "title": "Application not approved",
+      "body": "{{reason}}"
+    }
+  },
+  "help": {
+    "faq": "Common questions",
+    "contact": "Contact us",
+    "contactSoon": "Support phone and email will be added here before launch.",
+    "customer": {
+      "radius": {
+        "q": "Why do I only see some stores?",
+        "a": "Apna Mart shows stores within 500 m of the location you choose, so orders arrive fast. Change your location from the top of the Home screen to see other stores."
+      },
+      "oneStore": {
+        "q": "Can I order from two stores at once?",
+        "a": "No. One cart holds items from one store. Adding from a different store asks before clearing your cart."
+      },
+      "code": {
+        "q": "What is the delivery code?",
+        "a": "A 4-digit code shown on your order while it's on the way. Tell it to the delivery partner only when you have your items."
+      },
+      "cancel": {
+        "q": "How do I cancel an order?",
+        "a": "Open the order and tap Cancel. This is possible until the store accepts it; after that, contact the store."
+      },
+      "payment": {
+        "q": "How do I pay?",
+        "a": "Cash on delivery or at pickup for now. Online payment will come later."
+      }
+    },
+    "shopkeeper": {
+      "accept": {
+        "q": "How do I handle a new order?",
+        "a": "Open Orders, accept or reject the new order, then mark it ready when it's packed. A delivery partner nearby is then offered the pickup."
+      },
+      "stock": {
+        "q": "How do I update stock?",
+        "a": "Use Inventory to add or remove stock. Every change is kept in the stock history."
+      },
+      "blocked": {
+        "q": "Why is a product marked blocked?",
+        "a": "Apna Mart has hidden it from customers in every store. It can't be switched back on from the app."
+      },
+      "commission": {
+        "q": "How are earnings worked out?",
+        "a": "Earnings shows each completed order with Apna Mart's commission taken off. The commission rate is set by Apna Mart."
+      }
+    },
+    "delivery": {
+      "offers": {
+        "q": "Why am I not getting delivery requests?",
+        "a": "Requests only come while you're online and an order is ready at a store within 3 km of you."
+      },
+      "code": {
+        "q": "How do I finish a delivery?",
+        "a": "Ask the customer for their 4-digit delivery code and enter it. After 5 wrong tries the order is locked and support has to help."
+      },
+      "pay": {
+        "q": "How am I paid?",
+        "a": "You earn a fixed amount for each completed delivery, shown on your Profile. Your history lists every delivery."
+      }
+    }
+  },
+  "legal": {
+    "draft": "Draft: this is a plain summary of how the app works, not the final legal text. The official version will replace it before launch.",
+    "privacy": {
+      "collect": {
+        "title": "What we collect",
+        "body": "Your name, phone number, username, delivery addresses and your orders."
+      },
+      "location": {
+        "title": "Location",
+        "body": "Your chosen location finds stores near you. Delivery partners share their location only while they're online, so customers can follow their order."
+      },
+      "use": {
+        "title": "How it's used",
+        "body": "To show nearby stores, deliver orders, send order updates and keep accounts safe."
+      },
+      "share": {
+        "title": "Who sees it",
+        "body": "The store and delivery partner for an order see what they need to fulfil it: your name, address and the items."
+      },
+      "choices": {
+        "title": "Your choices",
+        "body": "You can change notification settings, delete saved addresses and change the app language at any time."
+      }
+    },
+    "terms": {
+      "service": {
+        "title": "The service",
+        "body": "Apna Mart connects you with local stores near you. Each store sets its own prices and stock."
+      },
+      "orders": {
+        "title": "Orders",
+        "body": "An order is confirmed when the store accepts it. You can cancel until then."
+      },
+      "payment": {
+        "title": "Payment",
+        "body": "Pay cash on delivery or at pickup. The total shown at checkout is what you pay."
+      },
+      "accounts": {
+        "title": "Your account",
+        "body": "Keep your login details private. Accounts that misuse the service can be suspended."
+      }
+    }
   }
 }

@@ -29,8 +29,8 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 20 | Order details | customer | F9 | — | orders/:id | ☑ (incl. cancel before acceptance) |
 | 21 | Live tracking | customer | F9 | — + glass map cards | tracking, socket | ◐ (polling every 10 s; socket when SOCKET_URL exists) |
 | 22 | Delivery OTP + success | customer | F9 | — | delivery-otp, socket | ☑ |
-| 23 | Notifications | customer | F11 | — | notifications | ☐ |
-| 24 | Profile (+ language, settings, help, legal) | customer | F2/F11 | — | users/me | ◐ (identity, language, logout done; sub-pages F11) |
+| 23 | Notifications (centre + settings + push) | customer, shopkeeper, delivery | F11 | — | notifications | ☑ (push needs a dev build + EAS project id) |
+| 24 | Profile (+ language, settings, help, legal) | customer | F2/F11 | — | users/me | ☑ (help, privacy, terms = draft text until legal copy is supplied; Edit profile still placeholder) |
 | 25 | Shopkeeper registration + pending | shopkeeper | F7 | — | shopkeeper/register | ☑ (photo/documents need an upload API) |
 | 26 | Shop dashboard | shopkeeper | F7 | — | shopkeeper/dashboard | ☑ |
 | 27 | Store management | shopkeeper | F7 | — | shopkeeper/store | ☑ (in Store settings) |
@@ -38,7 +38,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 29 | Inventory | shopkeeper | F7 | — | inventory | ☑ |
 | 30 | Shop orders | shopkeeper | F7 | — | shopkeeper/orders | ☑ |
 | 31 | Earnings | shopkeeper | F7 | — | earnings | ☑ |
-| 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☑ (notification prefs F11) |
+| 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☑ (notification prefs: More → Notification settings) |
 | 33 | Partner registration + pending | delivery | F8 | — | delivery/register | ☑ (photo/ID need an upload API) |
 | 34 | Partner dashboard | delivery | F8 | — | delivery status | ☑ (online/offline + offers) |
 | 35 | Assigned orders | delivery | F8 | — | assignments | ☑ |

@@ -4,9 +4,29 @@
     {
       "name": "apna-mart-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8081", "--clear"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081",
+        "--clear"
+      ],
       "cwd": "frontend",
       "port": 8081
+    },
+    {
+      "name": "apna-mart-web-8083",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8083"
+      ],
+      "cwd": "frontend",
+      "port": 8083
     }
   ]
 }

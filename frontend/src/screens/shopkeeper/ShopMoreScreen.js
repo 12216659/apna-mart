@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Avatar, Card, Chip, ConfirmDialog, Header, Screen, SectionHeader } from '../../components/common';
+import { AccountLinks, AppText, Avatar, Card, Chip, ConfirmDialog, Header, Screen, SectionHeader } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useShopStore } from '../../hooks/useShop';
@@ -76,6 +76,8 @@ export default function ShopMoreScreen({ navigation }) {
           ))}
         </View>
       </Card>
+
+      <AccountLinks />
 
       <Card padded={false} style={styles.gapTop}>
         <Row icon="log-out-outline" label={t('profile.logout')} danger onPress={() => setConfirm(true)} testID="more-logout" />

@@ -1,12 +1,12 @@
 // Customer profile (F2 version): identity, language, links to later-phase screens, logout.
-// Edit profile, notification settings, help and legal pages are completed in F11.
+// Notifications, help and legal links (F11) come from the shared AccountLinks.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Avatar, Card, Chip, ConfirmDialog, Header, Screen, SectionHeader } from '../../../components/common';
+import { AccountLinks, AppText, Avatar, Card, Chip, ConfirmDialog, Header, Screen, SectionHeader } from '../../../components/common';
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { LANGUAGES } from '../../../config/constants';
@@ -76,16 +76,7 @@ export default function ProfileScreen({ navigation }) {
           ))}
         </View>
       </Card>
-      <Card padded={false} style={styles.gapTop}>
-        <Row icon="notifications-outline" label={t('profile.notifications')} onPress={() => navigation.navigate('NotificationSettings')} />
-      </Card>
-
-      <SectionHeader title={t('profile.about')} />
-      <Card padded={false}>
-        <Row icon="help-circle-outline" label={t('profile.help')} onPress={() => navigation.navigate('Help')} />
-        <Row icon="shield-checkmark-outline" label={t('profile.privacy')} onPress={() => navigation.navigate('PrivacyPolicy')} />
-        <Row icon="document-text-outline" label={t('profile.terms')} onPress={() => navigation.navigate('Terms')} />
-      </Card>
+      <AccountLinks />
 
       <Card padded={false} style={styles.gapTop}>
         <Row icon="log-out-outline" label={t('profile.logout')} danger onPress={() => setConfirm(true)} testID="profile-logout" />

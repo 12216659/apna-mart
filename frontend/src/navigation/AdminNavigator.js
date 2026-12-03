@@ -12,11 +12,11 @@ import { useAuth } from '../context/AuthContext';
 import { useAdminDashboard } from '../hooks/useAdmin';
 import { colors, fontFamilyFor, radius, spacing } from '../theme';
 import { useLanguage } from '../context/LanguageContext';
-import { placeholder } from './placeholder';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import { AdminCustomersScreen, AdminOrdersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
 import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
 import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
+import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -28,7 +28,7 @@ const MENU = [
   ['AdminCustomers', 'customers', 'people-outline', AdminCustomersScreen],
   ['AdminOrders', 'orders', 'receipt-outline', AdminOrdersScreen],
   ['AdminReports', 'reports', 'bar-chart-outline', AdminReportsScreen],
-  ['AdminProducts', 'products', 'pricetags-outline', placeholder('AdminProducts', 'admin.products', 'F10b')],
+  ['AdminProducts', 'products', 'pricetags-outline', AdminCatalogueScreen],
   ['AdminSettings', 'settings', 'settings-outline', AdminSettingsScreen],
 ];
 const DETAILS = [

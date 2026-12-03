@@ -20,7 +20,7 @@ export function useAdminDashboard() {
 /** Paged admin list. `kind`: applications | stores | customers | partners | orders. */
 export function useAdminList(kind, filters = {}) {
   const { key, enabled } = useKey();
-  const fetchers = { applications: admin.getApplications, stores: admin.getStores, customers: admin.getCustomers, partners: admin.getPartners, orders: admin.getOrders };
+  const fetchers = { applications: admin.getApplications, stores: admin.getStores, customers: admin.getCustomers, partners: admin.getPartners, orders: admin.getOrders, products: admin.getProducts };
   return useInfiniteQuery({
     queryKey: [...key, kind, filters],
     queryFn: ({ pageParam, signal }) => fetchers[kind]({ ...filters, page: pageParam, signal }),
@@ -33,6 +33,11 @@ export function useAdminItem(kind, id) {
   const { key, enabled } = useKey();
   const fetchers = { store: admin.getStore, user: admin.getUser, order: admin.getOrder };
   return useQuery({ queryKey: [...key, kind, id], queryFn: ({ signal }) => fetchers[kind](id, { signal }), enabled: enabled && Boolean(id) });
+}
+
+export function useAdminCategories() {
+  const { key, enabled } = useKey();
+  return useQuery({ queryKey: [...key, 'categories'], queryFn: ({ signal }) => admin.getCategories({ signal }), enabled });
 }
 
 export function useAdminSettings() {
@@ -55,6 +60,19 @@ export function useAdminMutations() {
     setStoreActive: useMutation({ mutationFn: ({ id, active, reason }) => admin.setStoreActive(id, active, reason), onSettled: refreshAll }),
     setSuspended: useMutation({ mutationFn: ({ id, suspended, reason }) => admin.setSuspended(id, suspended, reason), onSettled: refreshAll }),
     cancelOrder: useMutation({ mutationFn: ({ id, reason }) => admin.cancelOrder(id, reason), onSettled: refreshAll }),
+    // Catalogue changes also affect what customers and shops see.
+    createCategory: useMutation({ mutationFn: admin.createCategory, onSettled: () => Promise.all([refreshAll(), qc.invalidateQueries({ queryKey: ['categories'] })]) }),
+    updateCategory: useMutation({
+      mutationFn: ({ id, ...patch }) => admin.updateCategory(id, patch),
+      onSuccess: (list) => qc.setQueryData([...key, 'categories'], list),
+      onSettled: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+    }),
+    moveCategory: useMutation({
+      mutationFn: ({ id, direction }) => admin.moveCategory(id, direction),
+      onSuccess: (list) => qc.setQueryData([...key, 'categories'], list),
+      onSettled: () => qc.invalidateQueries({ queryKey: ['categories'] }),
+    }),
+    setProductBlocked: useMutation({ mutationFn: ({ productId, blocked, reason }) => admin.setProductBlocked(productId, blocked, reason), onSettled: refreshAll }),
     updateSettings: useMutation({ mutationFn: admin.updateSettings, onSuccess: (s) => qc.setQueryData([...key, 'settings'], s), onSettled: refreshAll }),
   };
 }

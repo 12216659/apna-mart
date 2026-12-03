@@ -100,13 +100,13 @@ export default function ShopProductsScreen({ navigation }) {
                   <Switch
                     value={item.isActive}
                     onValueChange={() => toggle(item)}
-                    disabled={saveProduct.isPending}
+                    disabled={saveProduct.isPending || item.isBlocked}
                     trackColor={{ true: colors.primary, false: colors.border }}
                     thumbColor={colors.surface}
                     accessibilityLabel={t('shop.products.visibleNamed', { name: item.name })}
                   />
                   <AppText variant="micro" color={colors.textSecondary}>
-                    {item.isActive ? t('shop.products.visible') : t('shop.products.hiddenShort')}
+                    {item.isBlocked ? t('shop.products.blocked') : item.isActive ? t('shop.products.visible') : t('shop.products.hiddenShort')}
                   </AppText>
                 </View>
               }

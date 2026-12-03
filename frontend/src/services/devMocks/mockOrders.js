@@ -3,6 +3,7 @@
 // within 500 m of the store, store open, stock re-checked at placement, minimum order, and
 // Idempotency-Key on POST /orders so a retried request never creates a second order.
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
+import { notify } from './mockNotify';
 import { distanceMetres } from './mockLocation';
 import { INVENTORY, STORE, platformSettings, presentCart, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
@@ -173,6 +174,9 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
       recordStock(db, it.storeProductId, -it.quantity, 'order', { orderNumber: order.orderNumber, balance: Math.max(0, (inv?.availableQuantity ?? 0) - it.quantity) });
     });
     db.orders.unshift(order);
+    const owner = db.users.find((u) => u.storeId === order.store.id);
+    notify(db, user.id, 'order_placed', { title: 'Order placed', body: `${order.store.name} has your order ${order.orderNumber}.`, params: { number: order.orderNumber, store: order.store.name }, data: { orderId: order.id } });
+    notify(db, owner?.id, 'new_order', { title: 'New order', body: `Order ${order.orderNumber}: ${order.itemCount} items, ₹${order.total}.`, params: { number: order.orderNumber, count: order.itemCount, total: order.total }, data: { orderId: order.id } });
     db.idempotency[`${user.id}:${key}`] = { request, orderId: order.id };
     delete db.carts[user.id];
     syncCatalog(db);
@@ -215,6 +219,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     order.status = 'cancelled';
     order.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() });
     order.cancelReason = reason;
+    notify(db, db.users.find((u) => u.storeId === order.store.id)?.id, 'order_cancelled_by_customer', { title: 'Order cancelled', body: `The customer cancelled order ${order.orderNumber}.`, params: { number: order.orderNumber }, data: { orderId: order.id } });
     order.canCancel = false;
     order.items.forEach((it) => {
       db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);

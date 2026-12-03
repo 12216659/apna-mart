@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Avatar, Button, Card, Chip, ConfirmDialog, Header, InlineAlert, Screen, SectionHeader } from '../../components/common';
+import { AccountLinks, AppText, Avatar, Button, Card, Chip, ConfirmDialog, Header, InlineAlert, Screen, SectionHeader } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useDeliveryMe, useDeliveryMutations } from '../../hooks/useDelivery';
@@ -82,6 +82,8 @@ export default function DeliveryProfileScreen() {
           ))}
         </View>
       </Card>
+
+      <AccountLinks />
 
       <InlineAlert message={error} style={styles.gapTop} />
       <Button title={t('profile.logout')} variant="ghost" icon="log-out-outline" onPress={() => setConfirm(true)} style={styles.gapTop} testID="rider-logout" />
