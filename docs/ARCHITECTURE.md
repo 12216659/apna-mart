@@ -154,3 +154,5 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - Delivery/pickup chosen on the store page is sent with the add that creates the cart (`fulfilment`), later changes use `PATCH /cart`.
 - Cards with an action button (ProductCard, ProductRow, CollectionCard, address card) keep the tappable info area and the button as **siblings** – nested buttons are invalid on web and confuse screen readers.
 - Dev mock catalogue: `devMocks/seedCatalog.js` (8 categories, 28 products, per-store prices/stock) + `mockCatalog.js` (500 m rule, filters, pagination, cart rules).
+- **Dev artwork**: `frontend/scripts/generate-dev-art.js` draws original vector illustrations (no stock photos, brands or text) and renders them to `frontend/assets/dev-catalog/*.png` (46 files, ~200 KB). `devMocks/devImages.js` turns them into image URLs that the mock returns as `imageUrl` / `logoUrl` / `coverUrl`, the same way a real backend would. They are only referenced from the mock, so release builds don't include them. Regenerate with `npm i --no-save sharp && node scripts/generate-dev-art.js`.
+- Bottom tab bar shows every tab's label (active = green + underline).

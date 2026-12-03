@@ -121,7 +121,7 @@ Every store/product query carries the customer's selected point as `lat` & `lng`
   "price": 32, "mrp": 40, "stockStatus": "in_stock | low_stock | out_of_stock", "availableQuantity": 18, "maxPerOrder": 10 }
 
 // Banner (admin-managed promotions)
-{ "id": "bn_1", "title": "Fresh vegetables", "subtitle": "From stores near you", "imageUrl": null, "tone": "green | orange", "target": { "type": "category", "id": "cat_veg" } }
+{ "id": "bn_1", "title": "Fresh vegetables", "subtitle": "From stores near you", "imageUrl": "https://… (illustration shown beside the title)", "tone": "green | orange", "target": { "type": "category", "id": "cat_veg" } }
 ```
 Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 20, "total": 57, "hasMore": true }`.
 

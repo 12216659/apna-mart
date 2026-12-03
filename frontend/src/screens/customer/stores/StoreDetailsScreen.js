@@ -16,6 +16,7 @@ import {
   EmptyState,
   ErrorState,
   IconButton,
+  ImageWithFallback,
   InlineAlert,
   SearchBar,
   SectionHeader,
@@ -120,6 +121,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
   const header = (
     <View>
       <View style={styles.cover}>
+        {s.coverUrl ? <ImageWithFallback uri={s.coverUrl} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={s.name} /> : null}
         <SafeAreaView edges={['top']} style={styles.coverBar}>
           <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
           <CartButton onPress={() => navigation.navigate('Cart')} />
@@ -236,7 +238,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: spacing.screen },
   gap: { marginTop: spacing.lg },
-  cover: { height: 150, backgroundColor: colors.primaryTint },
+  cover: { height: 180, backgroundColor: colors.primaryTint, overflow: 'hidden' },
   coverBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screen, paddingTop: spacing.sm },
   identity: { marginTop: -40, marginBottom: spacing.lg },
   logo: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background },

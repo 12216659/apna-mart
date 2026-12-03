@@ -41,14 +41,11 @@ export default function TabBar({ state, descriptors, navigation }) {
               <Ionicons name={focused ? iconBase : `${iconBase}-outline`} size={24} color={focused ? colors.primary : colors.textSecondary} />
               {badge ? <View style={styles.dot} /> : null}
             </View>
-            {focused ? (
-              <>
-                <AppText variant="micro" color={colors.primary} numberOfLines={1} style={styles.label}>
-                  {label}
-                </AppText>
-                <View style={styles.indicator} />
-              </>
-            ) : null}
+            {/* Labels are always visible (icons alone aren't clear enough); the active tab is green + underlined. */}
+            <AppText variant="micro" color={focused ? colors.primary : colors.textSecondary} numberOfLines={1} style={styles.label}>
+              {label}
+            </AppText>
+            <View style={[styles.indicator, !focused && styles.indicatorHidden]} />
           </Pressable>
         );
       })}
@@ -67,5 +64,6 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 48 },
   label: { marginTop: 2 },
   indicator: { width: 22, height: 3, borderRadius: 2, backgroundColor: colors.primary, marginTop: 3 },
+  indicatorHidden: { backgroundColor: 'transparent' },
   dot: { position: 'absolute', top: -1, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent },
 });

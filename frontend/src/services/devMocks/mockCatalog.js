@@ -5,6 +5,7 @@ import { fail, load, ok, save, userFromAuth } from './mockAuth';
 import { distanceMetres } from './mockLocation';
 import { SEED_STORES } from './seedStores';
 import { POPULAR_SEARCHES, SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
+import { devImage } from './devImages';
 
 const RADIUS_M = 500;
 const INVENTORY = buildInventory();
@@ -24,7 +25,7 @@ function storeSummary(s, at) {
   return {
     id: s.id,
     name: s.name,
-    logoUrl: null,
+    logoUrl: devImage(`${s.id}_logo`),
     category: s.category,
     distanceMetres: Math.round(distanceMetres(at, s)),
     isOpen: s.isOpen,
@@ -41,7 +42,7 @@ function storeDetails(s, at) {
   const catIds = [...new Set(INVENTORY.filter((i) => i.storeId === s.id).map((i) => PRODUCT[i.productId].categoryId))];
   return {
     ...storeSummary(s, at),
-    coverUrl: null,
+    coverUrl: devImage(`${s.id}_cover`),
     address: s.address,
     hours: s.hours,
     hoursLabel: s.hoursLabel,
@@ -64,8 +65,8 @@ function storeProduct(inv) {
     brand: p.brand,
     unitLabel: p.unitLabel,
     description: p.description,
-    imageUrl: null,
-    images: [],
+    imageUrl: devImage(p.id),
+    images: devImage(p.id) ? [devImage(p.id)] : [],
     categoryId: p.categoryId,
     price: inv.price,
     mrp: p.mrp,
@@ -109,7 +110,7 @@ function presentCart(raw) {
       storeProductId: inv.id,
       name: p.name,
       unitLabel: p.unitLabel,
-      imageUrl: null,
+      imageUrl: devImage(p.id),
       price: inv.price,
       quantity: it.quantity,
       lineTotal: inv.price * it.quantity,
@@ -142,7 +143,10 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   db.carts = db.carts || {};
   const at = point(query);
 
-  if (method === 'GET' && path === '/categories') return ok(SEED_CATEGORIES);
+  const categories = () => SEED_CATEGORIES.map((c) => ({ ...c, imageUrl: devImage(c.id) }));
+  const banners = () => SEED_BANNERS.map((b) => ({ ...b, imageUrl: devImage(b.id) }));
+
+  if (method === 'GET' && path === '/categories') return ok(categories());
 
   if (method === 'GET' && path === '/home') {
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
@@ -153,7 +157,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
       .filter((i, idx, arr) => arr.findIndex((x) => x.productId === i.productId) === idx)
       .slice(0, 10)
       .map(storeProduct);
-    return ok({ banners: stores.length ? SEED_BANNERS : [], categories: SEED_CATEGORIES, nearbyStores: stores.slice(0, 10), popularProducts: popular, radiusMetres: RADIUS_M });
+    return ok({ banners: stores.length ? banners() : [], categories: categories(), nearbyStores: stores.slice(0, 10), popularProducts: popular, radiusMetres: RADIUS_M });
   }
 
   if (method === 'GET' && path === '/stores/nearby') {
