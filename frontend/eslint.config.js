@@ -12,7 +12,7 @@ module.exports = defineConfig([
   { ignores: ['dist/*', 'web-build/*', '.expo/*', 'node_modules/*'] },
   {
     files: ['jest.setup.js', 'src/**/__tests__/**'],
-    languageOptions: { globals: { jest: 'readonly', describe: 'readonly', it: 'readonly', expect: 'readonly', beforeEach: 'readonly', afterEach: 'readonly', require: 'readonly', global: 'readonly' } },
+    languageOptions: { globals: { jest: 'readonly', describe: 'readonly', it: 'readonly', expect: 'readonly', beforeEach: 'readonly', beforeAll: 'readonly', afterEach: 'readonly', afterAll: 'readonly', require: 'readonly', global: 'readonly' } },
   },
   {
     files: ['src/screens/**', 'src/components/**', 'src/navigation/**'],

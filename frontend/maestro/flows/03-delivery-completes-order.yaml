@@ -1,0 +1,153 @@
+appId: com.apnamart.app
+---
+# F12 E2E: the full delivery path in one flow, switching accounts by logging out and back in
+# (the same pattern the Jest tests use) — a customer places a home-delivery order, the shop
+# gets it ready, a delivery partner picks it up and enters the delivery code, and the order is
+# marked delivered. Self-contained: does not depend on the other flows having run first.
+#
+# The delivery code is only ever shown to the customer, so the dev mock just logs it
+# ("[DEV MOCK] delivery code for order AM... : ####") instead of putting it on screen. Maestro
+# can't read that on iOS, so on iOS run this flow by hand and paste the code at the `inputText`
+# step near the bottom. On Android, grab it with:
+#   adb logcat -d | grep "DEV MOCK" | grep "delivery code" | tail -1
+#
+# The address step searches a live geocoder (whatever GEOCODER_URL/.env points at), so it needs
+# the device to be online, and "tap the first result" can pick a different address than you
+# expect — check the picked address card before confirming, or replace this step with the
+# address you actually want to test.
+#
+# Precondition: the app is on the Login screen (see maestro/README.md).
+
+- launchApp:
+    clearState: false
+- tapOn:
+    id: "login-identifier"
+- inputText: "customer_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+
+- tapOn: "Stores"
+- tapOn: "Fresh Mart Supermarket"
+- assertVisible: "Fresh Mart"
+- tapOn: "Home Delivery"
+
+- tapOn:
+    text: "ADD"
+    index: 0
+- tapOn:
+    text: "ADD"
+    index: 0
+- tapOn:
+    text: "ADD"
+    index: 1
+- tapOn:
+    text: "ADD"
+    index: 1
+
+- tapOn:
+    id: "cart-checkout"
+- tapOn:
+    text: "Add new address"
+- tapOn:
+    id: "picker-search"
+- inputText: "Ameerpet, Hyderabad"
+- tapOn:
+    text: "Ameerpet"
+    index: 0
+- tapOn:
+    id: "picker-confirm"
+- tapOn:
+    id: "address-house"
+- inputText: "Flat 2"
+- tapOn:
+    id: "address-area"
+- inputText: "Ameerpet"
+- tapOn:
+    id: "address-city"
+- inputText: "Hyderabad"
+- tapOn:
+    id: "address-state"
+- inputText: "Telangana"
+- tapOn:
+    id: "address-pin"
+- inputText: "500016"
+- tapOn:
+    id: "address-save"
+
+- assertVisible:
+    text: "Checkout"
+- tapOn:
+    id: "checkout-place"
+- assertVisible:
+    text: "Order"
+    timeout: 15000
+
+# Switch to the shop: accept, prepare, mark ready for a delivery partner to pick up.
+- tapOn: "Profile"
+- tapOn: "Log out"
+- tapOn: "Log out"
+- tapOn:
+    id: "login-identifier"
+- inputText: "shop_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+
+- tapOn: "Orders"
+- tapOn:
+    id: "shop-order-.*"
+- tapOn:
+    id: "order-accept"
+- tapOn:
+    id: "order-start_preparing"
+- tapOn:
+    id: "order-mark_ready"
+- assertVisible: "Marked as ready"
+
+# Switch to the delivery partner: go online, accept the offer, pick up, verify the code.
+- tapOn: "More"
+- tapOn: "Log out"
+- tapOn: "Log out"
+- tapOn:
+    id: "login-identifier"
+- inputText: "rider_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+
+- tapOn: "Dashboard"
+- tapOn:
+    id: "rider-online-switch"
+- tapOn:
+    text: "Allow"
+    optional: true
+- tapOn:
+    id: "accept-.*"
+    timeout: 15000
+- tapOn: "Assigned"
+- tapOn:
+    id: "rider-pickup"
+- tapOn:
+    text: "Confirm"
+- tapOn:
+    id: "rider-otp"
+- inputText: "0000" # replace with the logged code (see header)
+- tapOn:
+    id: "rider-deliver"
+- assertVisible:
+    text: "Delivered"
+    timeout: 10000
+- tapOn:
+    id: "rider-done"
+
+# Log out so the device is back at the Login screen for the next flow.
+- tapOn: "Profile"
+- tapOn: "Log out"
+- tapOn: "Log out"

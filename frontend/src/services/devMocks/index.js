@@ -19,7 +19,11 @@ function respond(status, body) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
 }
 
-export default async function mockFetch(url, init = {}) {
+function abortError() {
+  return new DOMException('The operation was aborted.', 'AbortError');
+}
+
+async function process(url, init) {
   const parsed = new URL(url);
   const path = parsed.pathname.replace(/^.*?\/api\/v1/, '');
   const query = Object.fromEntries(parsed.searchParams.entries());
@@ -30,11 +34,28 @@ export default async function mockFetch(url, init = {}) {
     body = {};
   }
 
-  await new Promise((r) => setTimeout(r, LATENCY_MS));
-
   for (const handle of handlers) {
     const res = await handle(init.method || 'GET', path, { body, query, headers: init.headers || {} });
     if (res) return respond(res.status, res.body);
   }
   return respond(501, { error: { code: 'NOT_MOCKED', message: `Dev mock has no handler for ${init.method || 'GET'} ${path}` } });
+}
+
+// Mirrors real fetch: an aborted signal rejects immediately instead of leaving the latency timer
+// (and this request's share of work) running in the background after the caller stopped caring.
+export default function mockFetch(url, init = {}) {
+  const { signal } = init;
+  if (signal?.aborted) return Promise.reject(abortError());
+
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.('abort', onAbort);
+      process(url, init).then(resolve, reject);
+    }, LATENCY_MS);
+    signal?.addEventListener?.('abort', onAbort);
+  });
 }

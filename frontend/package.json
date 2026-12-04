@@ -59,6 +59,7 @@
     "lint": "expo lint",
     "test": "jest",
     "test:watch": "jest --watch",
+    "qa": "node scripts/qa-checks.js",
     "doctor": "npx expo-doctor",
     "postinstall": "node scripts/copy-maplibre-worker.js"
   },

@@ -1,0 +1,40 @@
+appId: com.apnamart.app
+---
+# F12 E2E: the shop owner accepts the newest order from customer-order.yaml and marks it ready
+# for pickup. Run customer-order.yaml first in the same session so a "new" order exists — it
+# ends by logging out, so the device is on the Login screen when this flow starts.
+- launchApp:
+    clearState: false
+- tapOn:
+    id: "login-identifier"
+- inputText: "shop_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+
+- tapOn: "Orders"
+- assertVisible: "New"
+- tapOn:
+    text: "New"
+    optional: true
+# Each OrderCard here has testID "shop-order-<id>" — any match is a "new" order to accept.
+- tapOn:
+    id: "shop-order-.*"
+
+# Accept → start preparing → mark ready. The button's testID changes with the primary action.
+- tapOn:
+    id: "order-accept"
+- assertVisible: "Order accepted"
+- tapOn:
+    id: "order-start_preparing"
+- assertVisible: "Marked as preparing"
+- tapOn:
+    id: "order-mark_ready"
+- assertVisible: "Marked as ready"
+
+# Log out so the device is back at the Login screen for the next flow.
+- tapOn: "More"
+- tapOn: "Log out"
+- tapOn: "Log out"

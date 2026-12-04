@@ -1,0 +1,61 @@
+appId: com.apnamart.app
+---
+# F12 E2E: a customer logs in, browses a store, adds items, and places a pickup order, then
+# logs out so the device is back at the Login screen for shop-fulfils-order.yaml to continue.
+# Precondition: the app is on the Login screen (see maestro/README.md).
+- launchApp:
+    clearState: false
+- tapOn:
+    id: "login-identifier"
+- inputText: "customer_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+- assertVisible:
+    text: "Apna Mart"
+    optional: true
+
+# Home → Stores tab → the dev sample store.
+- tapOn: "Stores"
+- tapOn: "Fresh Mart Supermarket"
+- assertVisible: "Fresh Mart"
+
+# Pick Store Pickup before adding items, so the whole cart (and the order) is pickup, cash on
+# collection, no address needed. (Delivery is otherwise the default when a store offers it.)
+- tapOn: "Store Pickup"
+
+# Add two different in-stock items so the order clears the ₹250 minimum.
+- tapOn:
+    text: "ADD"
+    index: 0
+- tapOn:
+    text: "ADD"
+    index: 0
+- tapOn:
+    text: "ADD"
+    index: 1
+- tapOn:
+    text: "ADD"
+    index: 1
+
+- tapOn:
+    id: "cart-checkout"
+- assertVisible:
+    text: "Checkout"
+
+- tapOn:
+    id: "checkout-place"
+- assertVisible:
+    text: "Order"
+    timeout: 15000
+
+- tapOn:
+    id: "confirmation-orders"
+- assertVisible: "Fresh Mart"
+
+# Log out so the device is back at the Login screen.
+- tapOn: "Profile"
+- tapOn: "Log out"
+- tapOn: "Log out"

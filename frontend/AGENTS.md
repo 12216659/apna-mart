@@ -21,8 +21,11 @@ npx expo install <package>   # always, for SDK-compatible versions
 npx expo start               # dev server (web: --web)
 npm run lint                 # expo lint
 npm test                     # jest
+npm run qa                   # static QA checks (i18n parity/usage, no raw hex, no dup testID…)
 npx expo-doctor
 ```
+
+See `../docs/TESTING.md` for the full test strategy (Jest + QA checks + Maestro E2E, F12).
 
 ## Native builds
 

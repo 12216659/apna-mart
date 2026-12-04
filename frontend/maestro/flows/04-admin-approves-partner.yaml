@@ -1,0 +1,26 @@
+appId: com.apnamart.app
+---
+# F12 E2E: the admin approves the seeded pending delivery-partner application (rider_pending,
+# src/services/devMocks/seed.js). Self-contained; doesn't depend on the other flows.
+# Precondition: the app is on the Login screen (see maestro/README.md).
+- launchApp:
+    clearState: false
+- tapOn:
+    id: "login-identifier"
+- inputText: "admin_dev"
+- tapOn:
+    id: "login-password"
+- inputText: "Test@1234"
+- tapOn:
+    id: "login-submit"
+
+- assertVisible: "Waiting for you"
+- tapOn:
+    id: "approve-.*"
+- assertVisible:
+    text: "approved"
+    timeout: 10000
+
+# Log out so the device is back at the Login screen (no confirm dialog on the admin console).
+- tapOn:
+    id: "admin-logout"
