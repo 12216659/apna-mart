@@ -137,6 +137,10 @@ export default function OrderTrackingScreen({ navigation, route }) {
           </AppText>
         </View>
 
+        {/* The delivery OTP sits right under the status: it is what the customer needs at the door. */}
+        <View style={styles.gapMd}>
+          <DeliveryCodeCard orderId={tr.orderId} status={tr.status} fulfilment={tr.fulfilment} />
+        </View>
         {banners.map((b) => (
           <InlineAlert key={b} tone={b === 'offline' ? 'danger' : 'warning'} message={t(`track.banner.${b}`, { name: p?.name ?? '' })} style={styles.gapMd} />
         ))}
@@ -159,14 +163,11 @@ export default function OrderTrackingScreen({ navigation, route }) {
             </AppText>
           </Card>
         ) : !isPickup ? (
-          <InlineAlert tone="info" message={t('track.waitingPartner')} style={styles.gapMd} />
+          tr.status === 'ready' ? <InlineAlert tone="info" message={t('track.waitingPartner')} style={styles.gapMd} /> : null
         ) : (
           <InlineAlert tone="info" message={tr.status === 'ready_for_pickup' ? t('track.pickupReady', { store: tr.store.name }) : t('track.pickupNotYet')} style={styles.gapMd} />
         )}
 
-        <View style={styles.gapMd}>
-          <DeliveryCodeCard orderId={tr.orderId} status={tr.status} />
-        </View>
 
         <Card style={styles.gapMd}>
           <OrderTimeline steps={buildSteps(tr)} cancelled={['cancelled', 'rejected'].includes(tr.status)} />

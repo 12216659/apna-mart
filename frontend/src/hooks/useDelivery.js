@@ -35,7 +35,12 @@ export function useCurrentAssignment() {
 
 export function useAssignment(orderId) {
   const { key, enabled } = useKey();
-  return useQuery({ queryKey: [...key, 'assignment', orderId], queryFn: ({ signal }) => delivery.getAssignment(orderId, { signal }), enabled: enabled && Boolean(orderId) });
+  return useQuery({
+    queryKey: [...key, 'assignment', orderId],
+    queryFn: ({ signal }) => delivery.getAssignment(orderId, { signal }),
+    enabled: enabled && Boolean(orderId),
+    refetchInterval: (q) => (['delivered', 'cancelled', 'rejected'].includes(q.state.data?.status) ? false : 20_000),
+  });
 }
 
 export function useDeliveryHistory() {

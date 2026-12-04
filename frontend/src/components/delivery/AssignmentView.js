@@ -130,11 +130,14 @@ export default function AssignmentView({ assignment: a, onDelivered, onReleased 
       onDelivered?.(done);
     } catch (e) {
       setCode('');
+      // Any failure (wrong / expired code, no network) leaves the order exactly as it was.
       if (e?.code === 'OTP_INVALID') setCodeError(t('rider.otp.wrong', { count: e.details?.attemptsLeft ?? 0 }));
       else if (e?.code === 'OTP_ATTEMPTS_EXCEEDED') {
         setLocked(true);
         setCodeError(t('rider.otp.locked'));
-      } else setCodeError(errorMessage(e, t));
+      } else if (e?.code === 'OTP_EXPIRED') setCodeError(t('rider.otp.expired'));
+      else if (e?.code === 'OTP_ALREADY_USED' || e?.code === 'INVALID_TRANSITION') setCodeError(t('shop.order.changed'));
+      else setCodeError(errorMessage(e, t));
     }
   };
 

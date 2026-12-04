@@ -7,10 +7,10 @@ import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVeri
 import { notify } from './mockNotify';
 import { distanceMetres } from './mockLocation';
 import { STORE, platformSettings, syncCatalog } from './mockCatalog';
+import { attemptsLeft, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
 
 const OFFER_RADIUS_M = 3000;
 const LOCATION_MAX_AGE_MS = 10 * 60 * 1000;
-const OTP_ATTEMPTS = 5;
 const VEHICLES = ['bicycle', 'ebike', 'scooter', 'motorcycle'];
 const NEEDS_NUMBER = ['scooter', 'motorcycle'];
 const VEHICLE_NO_RE = /^[A-Z]{2}\s?\d{1,2}\s?[A-Z]{0,3}\s?\d{4}$/;
@@ -46,7 +46,6 @@ function assignment(db, o) {
   const s = STORE[o.store.id];
   const customer = db.users.find((u) => u.id === o.userId);
   const step = o.status === 'assigned' ? 'to_store' : ['picked_up', 'out_for_delivery'].includes(o.status) ? 'to_customer' : o.status === 'delivered' ? 'delivered' : 'closed';
-  const code = db.deliveryOtps?.[o.id];
   return {
     orderId: o.id,
     orderNumber: o.orderNumber,
@@ -69,7 +68,8 @@ function assignment(db, o) {
     assignedAt: o.delivery.assignedAt,
     pickedUpAt: o.delivery.pickedUpAt ?? null,
     deliveredAt: o.delivery.deliveredAt ?? null,
-    otpAttemptsLeft: code ? code.attemptsLeft : null,
+    otpAttemptsLeft: attemptsLeft(otpRecord(db, o.id)), // never the code itself
+    collectedAt: o.delivery.pickedUpAt ?? null,
     allowedActions: step === 'to_store' ? ['pickup', 'release'] : step === 'to_customer' ? ['deliver'] : [],
   };
 }
@@ -198,10 +198,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: platformSettings(db).partnerPay };
     push(order, 'assigned');
     notify(db, order.userId, 'partner_assigned', { title: 'Delivery partner assigned', body: `${user.fullName} will deliver order ${order.orderNumber}.`, params: { number: order.orderNumber, partner: user.fullName }, data: { orderId: order.id } });
-    const code = String(Math.floor(1000 + Math.random() * 9000));
-    db.deliveryOtps[order.id] = { code, attemptsLeft: OTP_ATTEMPTS };
-    const customer = db.users.find((u) => u.id === order.userId);
-    if (__DEV__) console.log(`[DEV MOCK] delivery code for order ${order.orderNumber} (shown to ${maskPhone(customer?.phone || '')} in their app): ${code}`);
+    if (!otpRecord(db, order.id)) await issueOtp(db, order); // orders placed before OTPs moved to checkout
     await save();
     return ok(assignment(db, order));
   }
@@ -224,17 +221,20 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     }
 
     if (action === 'pickup') {
+      // Collection: only the assigned partner, only once, only after the store marked it ready.
+      if (!order.statusHistory.some((h) => h.status === 'ready')) return fail(409, 'NOT_READY', 'The store has not marked this order ready for pickup yet.');
       order.delivery.pickedUpAt = new Date().toISOString();
       push(order, 'picked_up');
       push(order, 'out_for_delivery');
       notify(db, order.userId, 'out_for_delivery', { title: 'On the way', body: `${order.delivery.partnerName} is bringing order ${order.orderNumber}. Keep your delivery code ready.`, params: { number: order.orderNumber, partner: order.delivery.partnerName }, data: { orderId: order.id, route: 'DeliveryOtp' } });
+      const owner = db.users.find((u) => u.storeId === order.store.id);
+      notify(db, owner?.id, 'order_collected_by_partner', { title: 'Order collected', body: `${order.delivery.partnerName} collected order ${order.orderNumber}.`, params: { number: order.orderNumber, partner: order.delivery.partnerName }, data: { orderId: order.id } });
     }
 
     if (action === 'release') {
       const reason = String(body.reason || '').trim();
       if (reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Tell us why (3–200 characters).', { fieldErrors: { reason: 'Tell us why (3–200 characters).' } });
-      delete order.delivery;
-      delete db.deliveryOtps[order.id];
+      delete order.delivery; // the customer's OTP stays: it belongs to the order, not the partner
       push(order, 'ready'); // back to the offer pool
       db.declinedOffers = db.declinedOffers || {};
       db.declinedOffers[user.id] = [...new Set([...(db.declinedOffers[user.id] || []), order.id])];
@@ -243,15 +243,21 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     }
 
     if (action === 'deliver') {
-      const otp = db.deliveryOtps[order.id];
-      if (!otp || otp.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong codes. Call Apna Mart support to complete this delivery.');
-      if (String(body.otp || '') !== otp.code) {
-        otp.attemptsLeft -= 1;
-        await save();
-        if (otp.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong codes. Call Apna Mart support to complete this delivery.');
-        return fail(400, 'OTP_INVALID', 'Incorrect code. Ask the customer to check the code in their app.', { details: { attemptsLeft: otp.attemptsLeft } });
+      const result = await verifyOtp(db, order, body.otp, user.id);
+      if (!result.ok) {
+        await save(); // a wrong try is counted even though nothing else changes
+        const errors = {
+          OTP_INVALID: [400, 'Incorrect OTP. Please try again.'],
+          OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect OTPs. Call Apna Mart support to complete this delivery.'],
+          OTP_EXPIRED: [410, 'This OTP has expired. Ask the customer to get a new OTP in their app.'],
+          OTP_ALREADY_USED: [409, 'This OTP has already been used.'],
+          OTP_NOT_AVAILABLE: [409, 'There is no delivery OTP for this order. Call Apna Mart support.'],
+        };
+        const [status, message] = errors[result.code];
+        return fail(status, result.code, message, { details: { attemptsLeft: result.attemptsLeft ?? null } });
       }
-      delete db.deliveryOtps[order.id];
+      order.delivery.otpVerifiedAt = result.verifiedAt;
+      order.delivery.deliveredBy = user.id;
       const cash = order.payment.status === 'paid' ? 0 : order.payment.amountDue ?? order.total;
       order.delivery.deliveredAt = new Date().toISOString();
       order.delivery.cashCollected = cash;

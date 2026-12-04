@@ -126,8 +126,8 @@ describe('online, offers and location', () => {
 
 describe('a delivery from accept to delivered', () => {
   it('accept → pickup → wrong code → right code; customer sees the partner name but never the code', async () => {
-    const order = await readyDeliveryOrder();
     const capture = captureCode();
+    const order = await readyDeliveryOrder();
     try {
       await riderOnlineNearStore();
       const a = await rider.acceptOffer(order.id);
@@ -164,8 +164,8 @@ describe('a delivery from accept to delivered', () => {
   });
 
   it('five wrong codes lock the delivery for support', async () => {
-    const order = await readyDeliveryOrder();
     const capture = captureCode();
+    const order = await readyDeliveryOrder();
     try {
       await riderOnlineNearStore();
       await rider.acceptOffer(order.id);
@@ -230,8 +230,8 @@ describe('ActiveDeliveryScreen', () => {
   };
 
   it('confirms pickup, then completes with the customer code', async () => {
-    const order = await readyDeliveryOrder();
     const capture = captureCode();
+    const order = await readyDeliveryOrder();
     try {
       await riderOnlineNearStore();
       await rider.acceptOffer(order.id);
@@ -242,7 +242,7 @@ describe('ActiveDeliveryScreen', () => {
         fireEvent.press(pickupButton);
       });
       // The dialog's confirm button carries the same label as the screen button; it renders last.
-      const labels = screen.getAllByText('Picked up – start delivery');
+      const labels = screen.getAllByText('COLLECT ORDER');
       await act(async () => {
         fireEvent.press(labels[labels.length - 1]);
       });

@@ -97,12 +97,13 @@ describe('cancel', () => {
 
 describe('tracking & delivery code', () => {
   it('shows the partner live and gives the customer (only) the code', async () => {
+    const capture = captureCode();
     const order = await placeDeliveryOrder();
-    await expect(orders.getDeliveryOtp(order.id)).rejects.toMatchObject({ code: 'OTP_NOT_AVAILABLE' });
+    // The backend creates the OTP at checkout, so the customer has it from the start.
+    expect(await orders.getDeliveryOtp(order.id)).toMatchObject({ code: capture.code(), length: 4, expired: false, attemptsLeft: 5, locked: false });
     let tr = await orders.getTracking(order.id);
     expect(tr).toMatchObject({ status: 'placed', partner: null, etaMinutes: null, destination: { latitude: NEAR_STORE.latitude } });
 
-    const capture = captureCode();
     try {
       await toOutForDelivery(order);
       await switchTo('customer_dev');
@@ -110,7 +111,7 @@ describe('tracking & delivery code', () => {
       expect(tr).toMatchObject({ status: 'out_for_delivery', pollAfterSeconds: 10, partner: { name: 'Dev Rider', vehicleType: 'scooter', online: true, locationStale: false } });
       expect(tr.partner.location).toMatchObject({ latitude: 17.4368, longitude: 78.4495 });
       const code = await orders.getDeliveryOtp(order.id);
-      expect(code).toEqual({ code: capture.code(), attemptsLeft: 5 });
+      expect(code).toMatchObject({ code: capture.code(), attemptsLeft: 5 });
 
       await switchTo('rider_dev');
       await rider.deliver(order.id, capture.code());
@@ -184,8 +185,8 @@ describe('screens', () => {
   };
 
   it('tracking shows the partner and the delivery code', async () => {
-    const order = await placeDeliveryOrder();
     const capture = captureCode();
+    const order = await placeDeliveryOrder();
     try {
       await toOutForDelivery(order);
       await switchTo('customer_dev');

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { AppText, BottomSheet, Button, Card, Chip, EmptyState, ErrorState, Header, Input, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import CartItemRow from '../../components/order/CartItemRow';
 import PriceBreakdown from '../../components/order/PriceBreakdown';
-import StatusBadge from '../../components/order/StatusBadge';
+import StatusBadge, { statusLabel } from '../../components/order/StatusBadge';
 import { useShopMutations, useShopOrder } from '../../hooks/useShop';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatAddress } from '../../utils/address';
@@ -25,6 +25,9 @@ const ORDER = ['accept', 'start_preparing', 'mark_ready', 'mark_collected'];
 export function primaryAction(allowed = []) {
   return ORDER.find((a) => allowed.includes(a)) ?? null;
 }
+
+// Delivery orders the partner has collected (the shop's "Collected"); only the partner's OTP check delivers them.
+const COLLECTED = ['picked_up', 'out_for_delivery'];
 
 export default function ShopOrderDetailsScreen({ navigation, route }) {
   const { orderId } = route.params || {};
@@ -90,7 +93,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
                   {[o.customer.phoneMasked, formatDateTime(o.placedAt, lang)].filter(Boolean).join(' · ')}
                 </AppText>
               </View>
-              <StatusBadge status={o.status} />
+              <StatusBadge status={o.status} audience="shop" />
             </View>
             <View style={[styles.row, styles.gapMd]}>
               <Chip label={t(`shop.fulfilment.${o.fulfilment}`)} icon={isPickup ? 'storefront-outline' : 'bicycle-outline'} tone="primary" />
@@ -103,10 +106,15 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
           {o.delivery?.partnerName ? (
             <InlineAlert
               tone="info"
-              message={t('shop.order.partner', {
-                name: o.delivery.partnerName,
-              })}
+              message={
+                COLLECTED.includes(o.status)
+                  ? t('shop.order.collectedBy', { name: o.delivery.partnerName })
+                  : o.status === 'delivered'
+                    ? t('shop.order.deliveredBy', { name: o.delivery.partnerName })
+                    : t('shop.order.partner', { name: o.delivery.partnerName })
+              }
               style={styles.gapMd}
+              testID="shop-order-partner"
             />
           ) : null}
           {o.status === 'ready_for_pickup' ? <InlineAlert tone="info" message={t('shop.order.waitingCustomer')} style={styles.gapMd} /> : null}
@@ -150,7 +158,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
               <View key={`${h.status}-${i}`} style={[styles.row, i > 0 && styles.gapSm]}>
                 <Ionicons name="ellipse" size={8} color={colors.primary} />
                 <AppText variant="bodySm" style={styles.flex}>
-                  {t(`order.status.${h.status}`, { defaultValue: h.status })}
+                  {statusLabel(t, h.status, 'shop')}
                 </AppText>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {formatDateTime(h.at, lang)}

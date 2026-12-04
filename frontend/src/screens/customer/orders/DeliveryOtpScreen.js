@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, EmptyState, Header, Screen, Skeleton } from '../../../components/common';
 import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
-import { useOrder } from '../../../hooks/useOrders';
+import { showsDeliveryCode, useOrder } from '../../../hooks/useOrders';
 import { colors, radius, spacing } from '../../../theme';
 
 export default function DeliveryOtpScreen({ navigation, route }) {
@@ -13,7 +13,7 @@ export default function DeliveryOtpScreen({ navigation, route }) {
   const { t } = useTranslation();
   const order = useOrder(orderId);
   const o = order.data;
-  const showing = o && ['assigned', 'picked_up', 'out_for_delivery'].includes(o.status);
+  const showing = o && showsDeliveryCode(o.status, o.fulfilment);
 
   return (
     <Screen>
@@ -25,7 +25,7 @@ export default function DeliveryOtpScreen({ navigation, route }) {
           <AppText variant="body" color={colors.textSecondary} style={styles.intro}>
             {t('track.code.fullHint', { name: o.delivery?.partnerName ?? '' })}
           </AppText>
-          <DeliveryCodeCard orderId={o.id} status={o.status} large />
+          <DeliveryCodeCard orderId={o.id} status={o.status} fulfilment={o.fulfilment} large />
         </View>
       ) : (
         <EmptyState icon="shield-checkmark-outline" title={t('track.code.notYet')} body="" actionLabel={t('track.viewDetails')} onAction={() => navigation.replace('OrderDetails', { orderId })} />

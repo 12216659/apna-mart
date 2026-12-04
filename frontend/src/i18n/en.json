@@ -408,17 +408,31 @@
     "total": "Total",
     "status": {
       "placed": "Order placed",
-      "confirmed": "Store confirmed",
+      "confirmed": "Accepted",
       "preparing": "Preparing",
       "ready": "Ready",
       "assigned": "Partner assigned",
-      "picked_up": "Picked up",
+      "picked_up": "Order collected",
       "out_for_delivery": "Out for delivery",
       "delivered": "Delivered",
       "cancelled": "Cancelled",
       "rejected": "Rejected",
       "ready_for_pickup": "Ready for pickup",
       "collected": "Collected"
+    },
+    "shopStatus": {
+      "placed": "New order",
+      "confirmed": "Accepted",
+      "preparing": "Preparing",
+      "ready": "Ready for pickup",
+      "assigned": "Partner on the way",
+      "picked_up": "Collected",
+      "out_for_delivery": "Collected",
+      "delivered": "Delivered",
+      "ready_for_pickup": "Ready for pickup",
+      "collected": "Collected",
+      "cancelled": "Cancelled",
+      "rejected": "Rejected"
     }
   },
   "empty": {
@@ -860,7 +874,7 @@
       "actions": {
         "accept": "Accept order",
         "start_preparing": "Start preparing",
-        "mark_ready": "Mark ready",
+        "mark_ready": "READY FOR PICKUP",
         "mark_collected": "Customer collected"
       },
       "done": {
@@ -873,7 +887,9 @@
       "changed": "This order changed in the meantime. The latest status is shown.",
       "waitingPartner": "Ready. Waiting for a delivery partner to accept.",
       "waitingCustomer": "Ready for pickup. Hand it over when the customer arrives.",
-      "partner": "Delivery partner: {{name}}"
+      "partner": "Delivery partner: {{name}}",
+      "collectedBy": "{{name}} collected this order and is delivering it.",
+      "deliveredBy": "{{name}} delivered this order (OTP verified)."
     },
     "products": {
       "title": "Products",
@@ -1093,11 +1109,11 @@
     "items_other": "{{count}} items to check",
     "pickup": {
       "hint": "Check every item with the store before confirming.",
-      "confirm": "Picked up – start delivery",
-      "confirmTitle": "Confirm pickup?",
+      "confirm": "COLLECT ORDER",
+      "confirmTitle": "Collect this order?",
       "confirmBody_one": "You have {{count}} item from {{store}}.",
       "confirmBody_other": "You have all {{count}} items from {{store}}.",
-      "done": "Pickup confirmed – head to the customer"
+      "done": "Order collected – head to the customer"
     },
     "release": {
       "cta": "I can't do this delivery",
@@ -1113,12 +1129,13 @@
       }
     },
     "otp": {
-      "title": "Enter delivery code",
-      "body": "Ask {{name}} for the 4-digit code shown in their Apna Mart app.",
-      "complete": "Complete delivery",
-      "wrong_one": "Wrong code. {{count}} try left.",
-      "wrong_other": "Wrong code. {{count}} tries left.",
-      "locked": "Too many wrong codes. Call Apna Mart support to complete this delivery."
+      "title": "VERIFY DELIVERY OTP",
+      "body": "Ask {{name}} for the 4-digit OTP shown in their Apna Mart app.",
+      "complete": "VERIFY OTP & COMPLETE DELIVERY",
+      "wrong_one": "Incorrect OTP. Please try again. {{count}} try left.",
+      "wrong_other": "Incorrect OTP. Please try again. {{count}} tries left.",
+      "locked": "Too many incorrect OTPs. Call Apna Mart support to complete this delivery.",
+      "expired": "This OTP has expired. Ask the customer to get a new OTP in their app."
     },
     "done": {
       "title": "Delivered!",
@@ -1198,14 +1215,18 @@
       "stale": "{{name}}'s location hasn't updated for a few minutes."
     },
     "code": {
-      "title": "Delivery code",
-      "hint": "Share this code with the delivery partner only when you receive your order.",
+      "title": "Delivery OTP",
+      "hint": "Share this OTP with your delivery partner only when your order arrives.",
       "fullHint": "Show or read this code to {{name}} when you receive your order.",
       "a11y": "Delivery code {{code}}",
-      "unavailable": "The code will appear here shortly.",
+      "unavailable": "Your delivery OTP will appear here shortly.",
       "notYet": "The code appears once a delivery partner is on the way.",
       "triesLeft_one": "{{count}} try left for the partner",
-      "triesLeft_other": "{{count}} tries left for the partner"
+      "triesLeft_other": "{{count}} tries left for the partner",
+      "expired": "This OTP has expired.",
+      "locked": "Too many wrong tries with this OTP.",
+      "renew": "Get a new OTP",
+      "renewed": "New OTP ready"
     },
     "cancel": {
       "cta": "Cancel order",
@@ -1327,6 +1348,10 @@
     "application_rejected": {
       "title": "Application not approved",
       "body": "{{reason}}"
+    },
+    "order_collected_by_partner": {
+      "title": "Order collected",
+      "body": "{{partner}} collected order {{number}}."
     }
   },
   "help": {

@@ -34,4 +34,5 @@ export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/or
 // ---- F9: tracking, delivery code, cancel ----
 export const getTracking = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/tracking`, { signal }));
 export const getDeliveryOtp = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/delivery-otp`, { signal }));
+export const regenerateDeliveryOtp = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/delivery-otp/regenerate`, {}));
 export const cancelOrder = async (id, reason) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason }));

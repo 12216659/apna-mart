@@ -85,7 +85,9 @@ export function useOrders(status) {
 }
 
 export const ACTIVE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
-export const CODE_STATUSES = ['assigned', 'picked_up', 'out_for_delivery'];
+// The customer's delivery OTP is shown for the whole life of an active delivery order.
+export const CODE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'out_for_delivery'];
+export const showsDeliveryCode = (status, fulfilment = 'delivery') => fulfilment === 'delivery' && CODE_STATUSES.includes(status);
 export const isActive = (status) => ACTIVE_STATUSES.includes(status);
 
 /** Order details; refreshes every 20 s while the order is still in progress. */
@@ -118,13 +120,22 @@ export function useTracking(orderId) {
 }
 
 /** The customer's delivery code, only while a partner is on the job. */
-export function useDeliveryCode(orderId, status) {
-  const visible = CODE_STATUSES.includes(status);
+export function useDeliveryCode(orderId, status, fulfilment) {
+  const visible = showsDeliveryCode(status, fulfilment);
   return useQuery({
     queryKey: ['deliveryCode', orderId],
     queryFn: ({ signal }) => orderService.getDeliveryOtp(orderId, { signal }),
     enabled: Boolean(orderId) && visible,
     refetchInterval: visible ? 15_000 : false, // attempts left changes as the partner tries
+  });
+}
+
+/** Customer asks the backend for a new OTP (expired or locked); rate-limited server-side. */
+export function useRegenerateDeliveryCode(orderId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => orderService.regenerateDeliveryOtp(orderId),
+    onSuccess: (data) => qc.setQueryData(['deliveryCode', orderId], data),
   });
 }
 

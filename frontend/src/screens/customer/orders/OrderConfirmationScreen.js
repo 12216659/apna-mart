@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton } from '../../../components/common';
 import CartItemRow from '../../../components/order/CartItemRow';
+import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
 import StatusBadge from '../../../components/order/StatusBadge';
 import { useOrder } from '../../../hooks/useOrders';
@@ -103,6 +104,10 @@ export default function OrderConfirmationScreen({ navigation, route }) {
               style={styles.gapMd}
             />
           ) : null}
+
+          <View style={styles.gapMd}>
+            <DeliveryCodeCard orderId={o.id} status={o.status} fulfilment={o.fulfilment} testID="confirmation-delivery-code" />
+          </View>
 
           <SectionHeader title={isPickup ? t('checkout.pickupFrom') : t('checkout.deliverTo')} />
           <Card>

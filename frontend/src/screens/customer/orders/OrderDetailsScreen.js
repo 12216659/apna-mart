@@ -128,7 +128,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
           ) : null}
 
           <View style={styles.gapMd}>
-            <DeliveryCodeCard orderId={o.id} status={o.status} />
+            <DeliveryCodeCard orderId={o.id} status={o.status} fulfilment={o.fulfilment} />
           </View>
 
           <SectionHeader title={t('shop.order.timeline')} />

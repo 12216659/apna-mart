@@ -17,10 +17,16 @@ const TONE = {
   rejected: 'danger',
 };
 
+/** Label key for a status as one panel words it (`shop`: "New order", "Collected"…; default: customer). */
+export function statusLabel(t, status, audience = 'customer') {
+  const base = t(`order.status.${status}`, { defaultValue: status.replace(/_/g, ' ') });
+  return audience === 'shop' ? t(`order.shopStatus.${status}`, { defaultValue: base }) : base;
+}
+
 /** Order status pill. Unknown statuses from the backend are shown as-is in neutral tone. */
-export default function StatusBadge({ status }) {
+export default function StatusBadge({ status, audience = 'customer' }) {
   const { t } = useTranslation();
   if (!status) return null;
-  const label = t(`order.status.${status}`, { defaultValue: status.replace(/_/g, ' ') });
+  const label = statusLabel(t, status, audience);
   return <Chip label={label} tone={TONE[status] || 'neutral'} />;
 }

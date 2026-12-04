@@ -7,6 +7,7 @@ import { notify } from './mockNotify';
 import { distanceMetres } from './mockLocation';
 import { INVENTORY, STORE, platformSettings, presentCart, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
+import { canRegenerate, customerView, issueOtp, otpRecord } from './mockDeliveryOtp';
 
 const RADIUS_M = 500;
 const MAX_INSTRUCTIONS = 200;
@@ -174,6 +175,8 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
       recordStock(db, it.storeProductId, -it.quantity, 'order', { orderNumber: order.orderNumber, balance: Math.max(0, (inv?.availableQuantity ?? 0) - it.quantity) });
     });
     db.orders.unshift(order);
+    // Delivery orders get their OTP now, so the customer can see it from the start (F9 fix).
+    if (order.fulfilment === 'delivery') await issueOtp(db, order);
     const owner = db.users.find((u) => u.storeId === order.store.id);
     notify(db, user.id, 'order_placed', { title: 'Order placed', body: `${order.store.name} has your order ${order.orderNumber}.`, params: { number: order.orderNumber, store: order.store.name }, data: { orderId: order.id } });
     notify(db, owner?.id, 'new_order', { title: 'New order', body: `Order ${order.orderNumber}: ${order.itemCount} items, ₹${order.total}.`, params: { number: order.orderNumber, count: order.itemCount, total: order.total }, data: { orderId: order.id } });
@@ -195,7 +198,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
   }
 
-  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/cancel)?$/.exec(path);
+  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/cancel)?$/.exec(path);
   if (!m) return null;
   const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
   if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
@@ -207,9 +210,23 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
 
   // The customer reads this code to the delivery partner; never exposed on partner/shop endpoints.
   if (method === 'GET' && m[2] === '/delivery-otp') {
-    const code = (db.deliveryOtps || {})[order.id];
-    if (!code || !OTP_VISIBLE.includes(order.status)) return fail(409, 'OTP_NOT_AVAILABLE', 'The delivery code appears once a delivery partner is assigned.');
-    return ok({ code: code.code, attemptsLeft: code.attemptsLeft });
+    const rec = otpRecord(db, order.id);
+    if (order.fulfilment !== 'delivery' || !rec || !OTP_VISIBLE.includes(order.status)) return fail(409, 'OTP_NOT_AVAILABLE', 'There is no delivery OTP for this order.');
+    return ok(customerView(rec));
+  }
+
+  // Customer-only: replaces an expired (or unwanted) OTP. Rate-limited; resets wrong attempts.
+  if (method === 'POST' && m[2] === '/delivery-otp/regenerate') {
+    const rec = otpRecord(db, order.id);
+    if (order.fulfilment !== 'delivery' || !rec || !OTP_VISIBLE.includes(order.status)) return fail(409, 'OTP_NOT_AVAILABLE', 'There is no delivery OTP for this order.');
+    const can = canRegenerate(rec);
+    if (!can.ok) {
+      const msg = can.code === 'OTP_REGEN_TOO_SOON' ? `Please wait ${can.retryAfterSeconds} s before asking for a new OTP.` : 'You can’t get another OTP for this order. Please contact support.';
+      return fail(429, can.code, msg, { details: { retryAfterSeconds: can.retryAfterSeconds ?? null } });
+    }
+    await issueOtp(db, order, { regenerations: rec.regenerations + 1 });
+    await save();
+    return ok(customerView(otpRecord(db, order.id)));
   }
 
   if (method === 'POST' && m[2] === '/cancel') {
@@ -234,7 +251,9 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
   return null;
 }
 
-const OTP_VISIBLE = ['assigned', 'picked_up', 'out_for_delivery'];
+// The customer sees the OTP for the whole life of an active delivery order.
+const OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'out_for_delivery'];
+const LIVE = ['assigned', 'picked_up', 'out_for_delivery'];
 const LOCATION_STALE_MS = 2 * 60 * 1000;
 
 /** Live view of one order: map points, partner (name, vehicle, last fix) and status. */
@@ -243,7 +262,7 @@ function tracking(db, o) {
   const d = o.delivery;
   const partnerState = d ? (db.partners || {})[d.partnerId] : null;
   const last = d?.lastLocation || null;
-  const live = OTP_VISIBLE.includes(o.status);
+  const live = LIVE.includes(o.status);
   return {
     orderId: o.id,
     orderNumber: o.orderNumber,

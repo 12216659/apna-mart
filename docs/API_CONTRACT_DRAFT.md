@@ -329,11 +329,19 @@ The app sends location **only while online**, in the foreground, every ~15 s / 2
 |---|---|---|---|
 | `GET /delivery/assignments/current` | – | Assignment or `null` | – |
 | `GET /delivery/assignments/:orderId` | – | Assignment (own deliveries only) | 404 |
-| `POST /delivery/assignments/:orderId/pickup` | – | order → `picked_up` → `out_for_delivery` | 409 `INVALID_TRANSITION` |
+| `POST /delivery/assignments/:orderId/pickup` | – | **Collect order.** Only the assigned partner, only once, only after the store marked it `ready`. Records `pickedUpAt`; order → `picked_up` → `out_for_delivery` (shop sees "Collected", customer "Order collected"); the shop owner is notified (`order_collected_by_partner`) | 409 `INVALID_TRANSITION` (repeat / wrong step) · 409 `NOT_READY` · 404 (not your delivery) |
 | `POST /delivery/assignments/:orderId/release` | `{ reason }` (before pickup only) | `{ released: true }`; order back to `ready` for other partners | 400 · 409 |
-| `POST /delivery/assignments/:orderId/deliver` | `{ otp }` | order → `delivered`, COD marked paid, `cashCollected` + `earning` recorded | 400 `OTP_INVALID` (`details.attemptsLeft`) · 429 `OTP_ATTEMPTS_EXCEEDED` (after 5 wrong codes → support) · 409 |
+| `POST /delivery/assignments/:orderId/deliver` | `{ otp }` | **Verify OTP & complete.** Only the assigned partner, only after collection. On success: OTP marked used (`verifiedAt`, `verifiedBy`), order → `delivered`, `delivery.otpVerifiedAt` + `deliveredBy` recorded, COD marked paid, `cashCollected` + `earning` recorded. On any failure nothing about the order changes | 400 `OTP_INVALID` ("Incorrect OTP. Please try again.", `details.attemptsLeft`) · 410 `OTP_EXPIRED` (no attempt used) · 429 `OTP_ATTEMPTS_EXCEEDED` (after 5 wrong codes → support) · 409 `OTP_ALREADY_USED` / `INVALID_TRANSITION` (repeat) · 404 (not your delivery) |
 
-**Delivery code:** a 4-digit code is created when a partner accepts. It is **never returned by any partner endpoint**; the customer sees it in their app (`GET /orders/:id/delivery-otp`, F9) and reads it to the partner. Orders returned to customers and shops expose only `delivery: { partnerName, assignedAt, pickedUpAt, deliveredAt }`.
+**Delivery OTP (backend rules):**
+- Created by the backend **when a delivery order is placed** (`POST /orders`), one per order, 4 digits from a CSPRNG with no modulo bias. Never hard-coded, never logged in production.
+- Stored as `otp_hash = SHA-256(salt + ":" + otp)` with a random 16-byte `otp_salt`. Verification compares hashes in constant time. The customer-visible copy is kept **encrypted at rest** (AES-256-GCM, KMS key) and decrypted only for `GET /orders/:id/delivery-otp`.
+- `otp_expires_at` = created + `DELIVERY_OTP_TTL` (config, default 6 h). `otp_attempts` counts wrong tries; `DELIVERY_OTP_MAX_ATTEMPTS` (default 5) locks it. `otp_verified_at` + `otp_verified_by` mark it used; a used OTP can't be verified again.
+- Returned **only** by the customer's own `GET /orders/:id/delivery-otp`. Never by partner, shop or admin endpoints (partners see `otpAttemptsLeft` only). Only the partner assigned to the order can verify it (others get 404).
+- Releasing a delivery keeps the OTP (it belongs to the order). Admin cancel withdraws it.
+- Suggested columns on `orders` / a `delivery_otps` table: `otp_hash`, `otp_salt`, `otp_sealed`, `otp_expires_at`, `otp_attempts`, `otp_verified_at`, `otp_verified_by`, `otp_regenerations`, plus `collected_at` (= `delivery.pickedUpAt`) and `delivered_at`.
+
+Orders returned to customers and shops expose only `delivery: { partnerName, assignedAt, pickedUpAt, deliveredAt }`.
 
 ### History
 `GET /delivery/history?page&pageSize` → Page<`{ orderId, orderNumber, storeName, dropArea, deliveredAt, earning, cashCollected }`> (newest first) + `summary: { today, week }` each `{ deliveries, earnings, cashCollected }`. Payout per delivery is set by admin (F10); the dev mock uses a sample ₹25.
@@ -343,7 +351,8 @@ The app sends location **only while online**, in the foreground, every ~15 s / 2
 | Method & path | Body | Success `data` | Errors |
 |---|---|---|---|
 | `GET /orders/:id/tracking` | – | Tracking (below) | 404 |
-| `GET /orders/:id/delivery-otp` | – | `{ code, attemptsLeft }` | 409 `OTP_NOT_AVAILABLE` (no partner yet / already delivered) · 404 |
+| `GET /orders/:id/delivery-otp` | – | `{ code, length, expiresAt, expired, attemptsLeft, locked, canRegenerate }`. `code` is `null` once expired, locked or used. Available for delivery orders from `placed` until delivered | 409 `OTP_NOT_AVAILABLE` (pickup order / finished) · 404 |
+| `POST /orders/:id/delivery-otp/regenerate` | – | Same shape with a new code; resets wrong attempts. Rate-limited: 60 s after the last OTP, at most 3 per order | 429 `OTP_REGEN_TOO_SOON` (`details.retryAfterSeconds`) · 429 `OTP_REGEN_LIMIT` · 409 `OTP_NOT_AVAILABLE` |
 | `POST /orders/:id/cancel` | `{ reason }` (3–200) | Order (`status: "cancelled"`, `cancelReason`) — stock is restored | 409 `CANNOT_CANCEL` (only while `placed`, i.e. before the store accepts) · 400 |
 
 ```json

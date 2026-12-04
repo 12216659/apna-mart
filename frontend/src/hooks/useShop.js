@@ -30,14 +30,21 @@ export function useShopOrders(status) {
     queryKey: [...key, 'orders', status || 'all'],
     queryFn: ({ pageParam, signal }) => shop.getOrders({ status, page: pageParam, pageSize: PAGE_SIZE, signal }),
     enabled,
-    refetchInterval: status === 'new' ? 20_000 : false, // new orders also arrive by push/socket (F11)
+    // Polled so partner pickups / deliveries show up without a manual refresh (push/socket later).
+    refetchInterval: status === 'new' || status === 'active' ? 20_000 : false,
     ...pages,
   });
 }
 
 export function useShopOrder(id) {
   const { key, enabled } = useShopKey();
-  return useQuery({ queryKey: [...key, 'order', id], queryFn: ({ signal }) => shop.getOrder(id, { signal }), enabled: enabled && Boolean(id) });
+  return useQuery({
+    queryKey: [...key, 'order', id],
+    queryFn: ({ signal }) => shop.getOrder(id, { signal }),
+    enabled: enabled && Boolean(id),
+    // Keep the status in step with the partner's app until the order is finished.
+    refetchInterval: (q) => (['delivered', 'collected', 'cancelled', 'rejected'].includes(q.state.data?.status) ? false : 15_000),
+  });
 }
 
 export function useShopProducts(filters) {

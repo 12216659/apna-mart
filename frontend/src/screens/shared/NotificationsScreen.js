@@ -23,6 +23,7 @@ const ICONS = {
   out_for_delivery: 'bicycle-outline',
   order_delivered: 'home-outline',
   order_collected: 'bag-check-outline',
+  order_collected_by_partner: 'bag-check-outline',
   order_cancelled_admin: 'close-circle-outline',
   new_order: 'notifications-outline',
   order_cancelled_by_customer: 'close-circle-outline',
