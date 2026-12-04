@@ -27,7 +27,14 @@ export default function ShopOrdersScreen({ navigation, route }) {
   return (
     <Screen edges={['top', 'left', 'right']}>
       <Header title={t('shop.orders.title')} />
-      <SegmentedTabs value={tab} onChange={setTab} tabs={SHOP_ORDER_TABS.map((key) => ({ key, label: t(`shop.orders.tabs.${key}`) }))} />
+      <SegmentedTabs
+        value={tab}
+        onChange={setTab}
+        tabs={SHOP_ORDER_TABS.map((key) => ({
+          key,
+          label: t(`shop.orders.tabs.${key}`),
+        }))}
+      />
       <AsyncContent
         loading={orders.isLoading}
         error={orders.error}
@@ -39,7 +46,11 @@ export default function ShopOrdersScreen({ navigation, route }) {
             <SkeletonStoreRow />
           </View>
         }
-        empty={{ icon: 'receipt-outline', title: t(`shop.orders.empty.${tab}`), body: tab === 'new' ? t('shop.orders.emptyNewBody') : '' }}
+        empty={{
+          icon: 'receipt-outline',
+          title: t(`shop.orders.empty.${tab}`),
+          body: tab === 'new' ? t('shop.orders.emptyNewBody') : '',
+        }}
       >
         <FlatList
           data={list}
@@ -52,6 +63,7 @@ export default function ShopOrdersScreen({ navigation, route }) {
           ListFooterComponent={orders.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.more} /> : null}
           renderItem={({ item }) => (
             <OrderCard
+              testID={`shop-order-${item.id}`}
               orderNumber={item.orderNumber}
               storeName={item.customerName}
               placedAt={item.placedAt}

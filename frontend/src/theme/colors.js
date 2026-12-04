@@ -1,37 +1,46 @@
-// Apna Mart visual identity v2 ("Fresh Kirana", docs/DESIGN_SYSTEM.md §2).
-// Deep teal brand + marigold highlights on cool neutrals. Components must use these tokens,
-// never raw hex. Token NAMES are stable so every screen picks up the new identity.
+// Apna Mart visual identity v3 ("Apni Dukaan", docs/DESIGN_SYSTEM.md §2): official brand palette –
+// green for brand/actions, orange only for discounts, offers and promotions, white cards on a soft
+// green-grey background. Components must use these tokens, never raw hex. Token NAMES are stable so
+// every screen picks up the identity.
 const colors = Object.freeze({
-  primary: '#0F766E', // deep teal – brand, primary actions, selected states
-  primaryDark: '#115E59', // pressed states, text on tint
-  primaryTint: '#E6F4F1', // selected chips, success fills, price pills
-  primarySoft: '#CCEAE4', // borders on tinted surfaces
-  accent: '#F5A524', // marigold – savings, highlights, badges
-  accentTint: '#FFF4DC',
+  primary: '#159447', // Primary Green – brand, primary actions, selected states
+  primaryDark: '#107438', // Dark Green – pressed states, headers, text on tint
+  primaryTint: '#E7F5EC', // selected chips, success fills, price pills
+  primarySoft: '#C6E7D2', // borders on tinted surfaces
+  accent: '#F5A623', // Accent Orange – discounts, offers, promotions
+  accentDark: '#E0901A', // pressed state
+  accentTint: '#FFF3DE',
   accentText: '#8A5300', // readable text on accentTint (4.5:1)
-  background: '#F5F6F8',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F0F2F5',
-  textPrimary: '#111827',
-  textSecondary: '#4B5563', // 7:1 on white
-  textMuted: '#6B7280', // 4.8:1 – hints, captions
+  background: '#F5F7F5',
+  surface: '#FFFFFF', // cards
+  surfaceMuted: '#EEF2EE',
+  textPrimary: '#202820',
+  textSecondary: '#5B635B', // body copy that needs more contrast than the brand grey
+  textMuted: '#727B72', // Secondary Text – hints, captions (4.6:1 on white)
   textOnPrimary: '#FFFFFF',
-  border: '#E5E7EB',
-  borderStrong: '#D1D5DB',
+  border: '#E3E8E3',
+  borderStrong: '#CDD5CD',
   danger: '#DC2626',
+  dangerDark: '#B91C1C', // pressed state
   dangerTint: '#FDECEC',
-  success: '#0F766E',
-  info: '#2563EB',
-  infoTint: '#E8F0FE',
-  dark: '#0B1F1E', // ink – dark pills, overlays on images
-  overlay: 'rgba(11, 31, 30, 0.5)',
-  onPrimarySubtle: 'rgba(255, 255, 255, 0.16)', // chips/controls sitting on teal
-  onPrimaryMuted: 'rgba(255, 255, 255, 0.78)', // secondary text on teal
-  headerTop: '#0F766E', // gradient for the customer header
-  headerBottom: '#134E4A',
-  skeleton: '#E9ECEF',
-  // Soft, food-friendly backdrops for product/category images.
-  pastel: ['#E7F5EF', '#FDEFE4', '#FFF6D9', '#FBE9EC', '#E6F0FB', '#EFEAF9'],
+  success: '#159447',
+  info: '#107438', // v3: info uses the brand dark green (no unrelated blue)
+  infoTint: '#E7F4EC',
+  dark: '#14201A', // ink – dark pills, overlays on images
+  overlay: 'rgba(20, 32, 26, 0.5)',
+  onPrimarySubtle: 'rgba(255, 255, 255, 0.18)', // chips/controls sitting on green
+  onPrimaryMuted: 'rgba(255, 255, 255, 0.82)', // secondary text on green
+  coverScrim: 'rgba(16, 116, 56, 0.42)', // dark-green wash over store cover photos (keeps white icons legible)
+  glass: 'rgba(255, 255, 255, 0.72)', // frosted panels over the green header / imagery
+  glassBorder: 'rgba(255, 255, 255, 0.55)',
+  headerTop: '#159447', // gradient for the customer header
+  headerBottom: '#107438',
+  dealBand: '#FFF6E6', // warm band behind the deals rail (orange = offers)
+  imageWell: '#F3F6F3', // neutral backdrop behind product photos
+  watermark: '#C9D2C9', // the big faded tagline at the end of Home
+  skeleton: '#E6EBE6',
+  // Soft, food-friendly backdrops for category tiles and themed bands.
+  pastel: ['#E5F4EA', '#FDEEDD', '#FFF5D6', '#FBE7EA', '#E3EEFA', '#EEE8F8'],
 });
 
 // Deterministic pastel per id so a card keeps its colour across renders.

@@ -7,7 +7,13 @@ const KINDS = ['store', 'home', 'rider'];
 export function cleanMarkers(markers = []) {
   return (markers || [])
     .filter((m) => m && Number.isFinite(m.latitude) && Number.isFinite(m.longitude))
-    .map((m) => ({ id: String(m.id), kind: KINDS.includes(m.kind) ? m.kind : 'store', latitude: m.latitude, longitude: m.longitude, label: m.label || '' }));
+    .map((m) => ({
+      id: String(m.id),
+      kind: KINDS.includes(m.kind) ? m.kind : 'store',
+      latitude: m.latitude,
+      longitude: m.longitude,
+      label: m.label || '',
+    }));
 }
 
 /**
@@ -16,9 +22,9 @@ export function cleanMarkers(markers = []) {
  */
 export const MARKERS_JS = `
 var AM_MARKER = {
-  store: { bg: '#0F766E', glyph: '\\u{1F3EA}' },
-  home: { bg: '#F5A524', glyph: '\\u{1F3E0}' },
-  rider: { bg: '#0B1F1E', glyph: '\\u{1F6F5}' }
+  store: { bg: '#159447', glyph: '\\u{1F3EA}' },
+  home: { bg: '#F5A623', glyph: '\\u{1F3E0}' },
+  rider: { bg: '#14201A', glyph: '\\u{1F6F5}' }
 };
 function amMarkerEl(kind, label) {
   var st = AM_MARKER[kind] || AM_MARKER.store;

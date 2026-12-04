@@ -1,5 +1,25 @@
 # APNA MART – Design System (F0 plan)
 
+## 00. Identity v3 – official brand palette, Home as the master reference (Dec 2026, supersedes §0 and §2 colours)
+
+Every screen follows the Home page: one green brand header, white cards on a soft green-grey background, orange only for offers.
+
+| Token | Value | Use |
+|---|---|---|
+| `primary` / `primaryDark` / `primaryTint` | `#159447` / `#107438` / `#E7F5EC` | brand green: actions, selected states, headers (`headerTop`) |
+| `accent` | `#F5A623` | **offers only**: % OFF tags, deal badges, unread counts |
+| `background` / `surface` | `#F5F7F5` / `#FFFFFF` | page background / cards |
+| `textPrimary` / `textMuted` | `#202820` / `#727B72` | text |
+| `info` / `infoTint` | `#107438` / `#E7F4EC` | info alerts and chips use brand green (no blue) |
+| `imageWell`, `dealBand`, `glass`, `coverScrim`, `onPrimaryMuted` | see `colors.js` | product image wells, deal rail band, frosted buttons on green, store cover overlay, muted text on green |
+
+- **Radius:** xs 6 · sm 8 · md 10 · lg 14 · xl 18 · `header` 28 (bottom corners of every green header) · pill. **Shadows:** `card` (cards), `soft` (search, hero cards), `raised` (bottom bars).
+- **Brand header (`components/common/Header.js`):** green bar that bleeds to the screen edges and under the status bar (via `ScreenLayoutContext`, published by `Screen`), rounded bottom corners, white h1/h2 title, muted subtitle, frosted back button, `right` actions, `center` slot (Search puts its input there) and `children` (chips, search, identity). Anything inside gets on-green styling automatically through `OnBrandContext`: `IconButton`, `CartButton`, `Chip`, `Button` (ghost/secondary/outline become frosted white).
+- **Auth (`AuthLayout`):** green hero with logo + wordmark, title, subtitle; the form sits on a white card overlapping the hero.
+- **Cards:** borderless white with `shadows.card`; `outlined` adds a hairline. Lists of rows (cart items, profile links) sit in one card; row icons on a `primaryTint` tile.
+- **Custom tops:** Home (TopBar + sticky search), store page (cover image + green scrim + identity card), Order Tracking (map + green status card), Location picker (map).
+- **Motion:** `PressableScale` spring on tiles and cards; Top deals carousel auto-advances (off with reduced motion).
+
 ## 0. Identity v2 – "Fresh Kirana" (Dec 2026, supersedes §2 colours/type)
 
 The owner asked for a fresh visual identity with quick-commerce UX (inspired by how apps like Blinkit / Swiggy Instamart work, **not** their branding). Token *names* did not change, so every screen picked it up.

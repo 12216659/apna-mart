@@ -35,8 +35,18 @@ export default function MyOrdersScreen({ navigation }) {
         }
         empty={
           tab === 'all'
-            ? { icon: 'receipt-outline', title: t('orders.emptyTitle'), body: t('orders.emptyBody'), actionLabel: t('product.browseStores'), onAction: () => navigation.navigate('StoresTab') }
-            : { icon: 'receipt-outline', title: t(`orders.empty.${tab}`), body: '' }
+            ? {
+                icon: 'receipt-outline',
+                title: t('orders.emptyTitle'),
+                body: t('orders.emptyBody'),
+                actionLabel: t('product.browseStores'),
+                onAction: () => navigation.navigate('StoresTab'),
+              }
+            : {
+                icon: 'receipt-outline',
+                title: t(`orders.empty.${tab}`),
+                body: '',
+              }
         }
       >
         <FlatList
@@ -50,6 +60,7 @@ export default function MyOrdersScreen({ navigation }) {
           ListFooterComponent={orders.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.more} /> : null}
           renderItem={({ item }) => (
             <OrderCard
+              testID={`my-order-${item.id}`}
               orderNumber={item.orderNumber}
               storeName={item.storeName}
               placedAt={item.placedAt}

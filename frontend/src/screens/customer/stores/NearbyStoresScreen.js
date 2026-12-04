@@ -6,7 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { AsyncContent, Card, CartButton, Chip, Header, Screen, SkeletonStoreRow } from '../../../components/common';
 import StoreCard from '../../../components/store/StoreCard';
-import RadiusNotice from '../../../components/store/RadiusNotice';
+import { SERVICE_RADIUS_METRES } from '../../../config/constants';
+import { formatDistance } from '../../../utils/format';
 import { flattenPages, useCategories, useNearbyStores } from '../../../hooks/useCatalog';
 import { colors, spacing } from '../../../theme';
 
@@ -17,7 +18,10 @@ export default function NearbyStoresScreen({ navigation, route }) {
   const categoryId = route.params?.categoryId ?? null;
   const [toggles, setToggles] = useState({});
   const categories = useCategories();
-  const filters = { categoryId: categoryId || undefined, ...Object.fromEntries(Object.entries(toggles).filter(([, v]) => v)) };
+  const filters = {
+    categoryId: categoryId || undefined,
+    ...Object.fromEntries(Object.entries(toggles).filter(([, v]) => v)),
+  };
   const stores = useNearbyStores(filters);
   const list = flattenPages(stores.data);
   const filtered = Boolean(categoryId) || Object.values(toggles).some(Boolean);
@@ -29,16 +33,24 @@ export default function NearbyStoresScreen({ navigation, route }) {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Header title={t('stores.title')} right={<CartButton onPress={() => navigation.navigate('Cart')} />} />
-      <RadiusNotice />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
+      <Header
+        title={t('stores.title')}
+        subtitle={t('home.radiusShort', {
+          radius: formatDistance(SERVICE_RADIUS_METRES),
+        })}
+        right={<CartButton onPress={() => navigation.navigate('Cart')} />}
+      >
+        {/* Category shortcuts on the green header (as Home's tab strip); availability filters below. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
+          <Chip label={t('stores.all')} selected={!categoryId} onPress={() => navigation.setParams({ categoryId: undefined })} />
+          {(categories.data || []).map((c) => (
+            <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => navigation.setParams({ categoryId: c.id })} />
+          ))}
+        </ScrollView>
+      </Header>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.toggles} style={styles.chipScroll}>
         {TOGGLES.map((key) => (
           <Chip key={key} label={t(`stores.${key}`)} selected={Boolean(toggles[key])} onPress={() => setToggles((s) => ({ ...s, [key]: !s[key] }))} />
-        ))}
-        <View style={styles.sep} />
-        <Chip label={t('stores.all')} selected={!categoryId} onPress={() => navigation.setParams({ categoryId: undefined })} />
-        {(categories.data || []).map((c) => (
-          <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => navigation.setParams({ categoryId: c.id })} />
         ))}
       </ScrollView>
 
@@ -56,8 +68,20 @@ export default function NearbyStoresScreen({ navigation, route }) {
         }
         empty={
           filtered
-            ? { icon: 'filter-outline', title: t('stores.emptyFiltered'), body: '', actionLabel: t('stores.clearFilters'), onAction: clearFilters }
-            : { icon: 'storefront-outline', title: t('home.noStoresTitle'), body: t('home.noStoresBody'), actionLabel: t('home.changeLocation'), onAction: () => navigation.navigate('AddressList', { mode: 'select' }) }
+            ? {
+                icon: 'filter-outline',
+                title: t('stores.emptyFiltered'),
+                body: '',
+                actionLabel: t('stores.clearFilters'),
+                onAction: clearFilters,
+              }
+            : {
+                icon: 'storefront-outline',
+                title: t('home.noStoresTitle'),
+                body: t('home.noStoresBody'),
+                actionLabel: t('home.changeLocation'),
+                onAction: () => navigation.navigate('AddressList', { mode: 'select' }),
+              }
         }
       >
         <FlatList
@@ -84,10 +108,19 @@ export default function NearbyStoresScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   chipScroll: { flexGrow: 0, marginHorizontal: -spacing.screen },
-  chips: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingVertical: spacing.md, alignItems: 'center' },
-  sep: { width: 1, height: 24, backgroundColor: colors.border, marginHorizontal: spacing.xs },
+  chips: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    alignItems: 'center',
+  },
+  toggles: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.md,
+    alignItems: 'center',
+  },
   list: { paddingBottom: 96 }, // room for the floating cart bar
   card: { marginBottom: spacing.md },
-  cardInner: { paddingHorizontal: spacing.lg },
+  cardInner: { paddingHorizontal: spacing.md },
   more: { marginVertical: spacing.lg },
 });

@@ -31,6 +31,7 @@ export { default as Logo } from './Logo';
 export { default as OfflineBanner } from './OfflineBanner';
 export { default as OtpInput } from './OtpInput';
 export { default as Screen } from './Screen';
+export { default as PressableScale } from './PressableScale';
 export { default as SearchBar } from './SearchBar';
 export { default as SectionHeader } from './SectionHeader';
 export { default as SegmentedTabs } from './SegmentedTabs';

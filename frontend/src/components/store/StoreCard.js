@@ -7,13 +7,15 @@ import Avatar from '../common/Avatar';
 import Chip from '../common/Chip';
 import OpenStatusBadge from './OpenStatusBadge';
 import { formatDistance } from '../../utils/format';
-import { colors, spacing } from '../../theme';
+import { colors, pastelFor, spacing } from '../../theme';
 
 /**
- * Store row from the reference Home ("Pick perk markets"): round logo, name, meta line, tag chips.
+ * Store row (identity v3): logo on a pastel tile (as Home's store spotlight), name, open status +
+ * category + distance, delivery/pickup chips.
  * Every optional field is hidden when the backend doesn't send it – no invented ratings or ETAs.
  */
 export default function StoreCard({
+  id,
   name,
   logoUrl,
   category,
@@ -33,7 +35,7 @@ export default function StoreCard({
 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Avatar uri={logoUrl} name={name} size={56} background={colors.surfaceMuted} shape="square" />
+      <Avatar uri={logoUrl} name={name} size={64} background={pastelFor(id)} shape="square" />
       <View style={styles.body}>
         <View style={styles.titleRow}>
           <AppText variant="h3" numberOfLines={1} style={styles.flex}>
@@ -92,9 +94,18 @@ const styles = StyleSheet.create({
   body: { flex: 1, marginLeft: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
-  rating: { flexDirection: 'row', alignItems: 'center', marginLeft: spacing.sm },
+  rating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: spacing.sm,
+  },
   ratingText: { marginLeft: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
   metaText: { marginLeft: 3, flexShrink: 1 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
+  tags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: spacing.sm,
+  },
 });

@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 
+import { ScreenLayoutContext, useSafeInsets } from './layoutContext';
 import { colors, spacing } from '../../theme';
 
 /**
@@ -20,23 +21,31 @@ export default function Screen({
   keyboardShouldPersistTaps = 'handled',
   testID,
 }) {
+  const insets = useSafeInsets();
   const inner = { paddingHorizontal: padded ? spacing.screen : 0 };
+  // Lets a brand <Header> bleed to the screen edges and up under the status bar (Home look).
+  const layout = {
+    padX: padded ? spacing.screen : 0,
+    topInset: edges.includes('top') ? insets.top : 0,
+  };
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: background }]} edges={edges} testID={testID}>
-      <StatusBar style={statusBar} />
-      {scroll ? (
-        <ScrollView
-          contentContainerStyle={[inner, styles.scrollContent, contentStyle]}
-          refreshControl={refreshControl}
-          keyboardShouldPersistTaps={keyboardShouldPersistTaps}
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.root, inner, contentStyle]}>{children}</View>
-      )}
-    </SafeAreaView>
+    <ScreenLayoutContext.Provider value={layout}>
+      <SafeAreaView style={[styles.root, { backgroundColor: background }]} edges={edges} testID={testID}>
+        <StatusBar style={statusBar} />
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={[inner, styles.scrollContent, contentStyle]}
+            refreshControl={refreshControl}
+            keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.root, inner, contentStyle]}>{children}</View>
+        )}
+      </SafeAreaView>
+    </ScreenLayoutContext.Provider>
   );
 }
 

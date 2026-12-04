@@ -52,9 +52,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
 
   return (
     <Screen padded={false}>
-      <View style={styles.pad}>
-        <Header title={justPlaced ? '' : t('orders.orderNumber', { number: o.orderNumber })} back={!justPlaced} onBack={back} />
-      </View>
+      <Header title={justPlaced ? '' : t('orders.orderNumber', { number: o.orderNumber })} back={!justPlaced} onBack={back} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
           {justPlaced ? (
@@ -87,12 +85,24 @@ export default function OrderConfirmationScreen({ navigation, route }) {
             <View style={[styles.row, styles.gapMd]}>
               <Ionicons name="cash-outline" size={18} color={colors.primary} />
               <AppText variant="bodySm" style={styles.flex}>
-                {t('orders.payOnArrival', { amount: formatCurrency(o.payment?.amountDue ?? o.total), method: o.payment?.label })}
+                {t('orders.payOnArrival', {
+                  amount: formatCurrency(o.payment?.amountDue ?? o.total),
+                  method: o.payment?.label,
+                })}
               </AppText>
             </View>
           </Card>
 
-          {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('orders.rejectedBy', { store: o.store.name, reason: o.rejectReason })} style={styles.gapMd} /> : null}
+          {o.status === 'rejected' && o.rejectReason ? (
+            <InlineAlert
+              tone="danger"
+              message={t('orders.rejectedBy', {
+                store: o.store.name,
+                reason: o.rejectReason,
+              })}
+              style={styles.gapMd}
+            />
+          ) : null}
 
           <SectionHeader title={isPickup ? t('checkout.pickupFrom') : t('checkout.deliverTo')} />
           <Card>
@@ -146,7 +156,12 @@ export default function OrderConfirmationScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: spacing.xxxl },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -155,6 +170,14 @@ const styles = StyleSheet.create({
   gapMd: { marginTop: spacing.md },
   gapLg: { marginTop: spacing.lg },
   hero: { alignItems: 'center', paddingVertical: spacing.lg },
-  tick: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg },
+  tick: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
   actions: { gap: spacing.md, marginTop: spacing.xl },
 });

@@ -51,7 +51,12 @@ function BackButton({ navigation }) {
 function RecentOrders({ orders, navigation }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
-  if (!orders?.length) return <AppText variant="bodySm" color={colors.textSecondary}>{t('admin.empty.orders')}</AppText>;
+  if (!orders?.length)
+    return (
+      <AppText variant="bodySm" color={colors.textSecondary}>
+        {t('admin.empty.orders')}
+      </AppText>
+    );
   return (
     <View style={styles.list}>
       {orders.map((o, i) => (
@@ -78,7 +83,12 @@ export function AdminStoreDetailScreen({ navigation, route }) {
   const s = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.stores')} back={back} />;
-  if (q.error || !s) return <AdminPage title={t('admin.stores')} actions={back}>{q.error?.code === 'NOT_FOUND' ? <EmptyState icon="storefront-outline" title={t('store.notFound')} body="" /> : <ErrorState error={q.error} onRetry={q.refetch} />}</AdminPage>;
+  if (q.error || !s)
+    return (
+      <AdminPage title={t('admin.stores')} actions={back}>
+        {q.error?.code === 'NOT_FOUND' ? <EmptyState icon="storefront-outline" title={t('store.notFound')} body="" /> : <ErrorState error={q.error} onRetry={q.refetch} />}
+      </AdminPage>
+    );
 
   const toggle = async (active, reason) => {
     try {
@@ -105,7 +115,14 @@ export function AdminStoreDetailScreen({ navigation, route }) {
         </>
       }
     >
-      {!s.isActive ? <InlineAlert tone="warning" message={t('admin.store.inactiveNote', { reason: s.deactivateReason || '—' })} /> : null}
+      {!s.isActive ? (
+        <InlineAlert
+          tone="warning"
+          message={t('admin.store.inactiveNote', {
+            reason: s.deactivateReason || '—',
+          })}
+        />
+      ) : null}
       <AdminSection title={t('admin.details')} style={styles.first}>
         <Facts
           rows={[
@@ -149,7 +166,12 @@ export function AdminUserDetailScreen({ navigation, route }) {
   const u = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.person')} back={back} />;
-  if (q.error || !u) return <AdminPage title={t('admin.person')} actions={back}><ErrorState error={q.error} onRetry={q.refetch} /></AdminPage>;
+  if (q.error || !u)
+    return (
+      <AdminPage title={t('admin.person')} actions={back}>
+        <ErrorState error={q.error} onRetry={q.refetch} />
+      </AdminPage>
+    );
 
   const set = async (suspended, reason) => {
     try {
@@ -178,13 +200,25 @@ export function AdminUserDetailScreen({ navigation, route }) {
         </>
       }
     >
-      {u.suspended ? <InlineAlert tone="danger" message={t('admin.user.suspendedNote', { reason: u.suspendReason || '—' })} /> : null}
+      {u.suspended ? (
+        <InlineAlert
+          tone="danger"
+          message={t('admin.user.suspendedNote', {
+            reason: u.suspendReason || '—',
+          })}
+        />
+      ) : null}
       <AdminSection title={t('admin.details')} style={styles.first}>
         <Facts
           rows={[
             [t('admin.user.role'), t(`admin.roles.${u.role}`)],
             [t('auth.phoneLabel'), u.phoneMasked],
-            [t('admin.user.approval'), t(`admin.app.status.${u.approvalStatus}`, { defaultValue: u.approvalStatus })],
+            [
+              t('admin.user.approval'),
+              t(`admin.app.status.${u.approvalStatus}`, {
+                defaultValue: u.approvalStatus,
+              }),
+            ],
             u.role === 'customer' ? [t('admin.user.spent'), `${formatCurrency(u.spent)} (${t('admin.ordersCount', { count: u.orders })})`] : null,
             u.role === 'delivery' ? [t('rider.profile.vehicle'), u.vehicle ? `${t(`rider.vehicles.${u.vehicle.type}`)} ${u.vehicle.number || ''}` : '—'] : null,
             u.role === 'delivery' ? [t('admin.user.deliveries'), String(u.deliveries)] : null,
@@ -219,7 +253,12 @@ export function AdminOrderDetailScreen({ navigation, route }) {
   const o = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.orders')} back={back} />;
-  if (q.error || !o) return <AdminPage title={t('admin.orders')} actions={back}><ErrorState error={q.error} onRetry={q.refetch} /></AdminPage>;
+  if (q.error || !o)
+    return (
+      <AdminPage title={t('admin.orders')} actions={back}>
+        <ErrorState error={q.error} onRetry={q.refetch} />
+      </AdminPage>
+    );
 
   return (
     <AdminPage
@@ -238,7 +277,9 @@ export function AdminOrderDetailScreen({ navigation, route }) {
         <Chip label={`${o.payment?.label}: ${o.payment?.status === 'paid' ? t('track.paid') : t('track.toPay')}`} tone={o.payment?.status === 'paid' ? 'primary' : 'accent'} />
       </View>
       {o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapSm} /> : null}
-      {o.cancelReason ? <InlineAlert tone="info" message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'track.cancel.youCancelled', { reason: o.cancelReason })} style={styles.gapSm} /> : null}
+      {o.cancelReason ? (
+        <InlineAlert tone="info" message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'track.cancel.youCancelled', { reason: o.cancelReason })} style={styles.gapSm} />
+      ) : null}
 
       <View style={styles.columns}>
         <View style={styles.col}>
@@ -252,7 +293,9 @@ export function AdminOrderDetailScreen({ navigation, route }) {
                 o.instructions ? [t('shop.order.customerNote'), o.instructions] : null,
               ]}
             />
-            {o.customer?.id ? <Button title={t('admin.order.openCustomer')} variant="ghost" size="sm" fullWidth={false} onPress={() => navigation.navigate('AdminUserDetail', { id: o.customer.id })} /> : null}
+            {o.customer?.id ? (
+              <Button title={t('admin.order.openCustomer')} variant="ghost" size="sm" fullWidth={false} onPress={() => navigation.navigate('AdminUserDetail', { id: o.customer.id })} />
+            ) : null}
           </AdminSection>
           <AdminSection title={t('checkout.bill')}>
             <View style={styles.panel}>
@@ -302,12 +345,36 @@ const styles = StyleSheet.create({
   first: { marginTop: 0 },
   flex: { flex: 1 },
   gapSm: { marginTop: spacing.sm },
-  facts: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
-  fact: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm, alignItems: 'flex-start' },
+  facts: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  fact: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    alignItems: 'flex-start',
+  },
   factLabel: { width: 130, paddingTop: 2 },
-  list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  list: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.lg },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+  },
   statusLine: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xl },
   col: { flexGrow: 1, flexBasis: 320 },

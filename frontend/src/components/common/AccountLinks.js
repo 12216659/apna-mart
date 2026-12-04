@@ -21,7 +21,9 @@ function Row({ icon, label, route, count, testID }) {
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Ionicons name={icon} size={20} color={colors.textPrimary} />
+      <View style={styles.icon}>
+        <Ionicons name={icon} size={18} color={colors.primaryDark} />
+      </View>
       <AppText variant="bodyMedium" style={styles.label}>
         {label}
       </AppText>
@@ -58,9 +60,31 @@ export default function AccountLinks() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: spacing.lg, gap: spacing.md },
+  icon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
   pressed: { backgroundColor: colors.surfaceMuted },
   label: { flex: 1 },
-  badge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   badgeText: { fontWeight: '700' },
 });

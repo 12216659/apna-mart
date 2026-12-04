@@ -127,7 +127,7 @@ Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 
 
 | Method & path | Query | Success `data` |
 |---|---|---|
-| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), radiusMetres: 500 }` |
+| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), topDeals: StoreProduct[] (≤5), radiusMetres: 500 }` – `topDeals`: in-stock products at open in-range stores with the biggest discount (`mrp` vs `price`) that was live at any point in the **last 5 days**, biggest first, one entry per product. The window and ranking are server-side; the app shows them as-is in the Home hero carousel. (Dev mock keeps no price history, so it ranks current prices.) |
 | `GET /categories` | – | Category[] |
 | `GET /stores/nearby` | `lat,lng,categoryId?,openNow?,delivery?,pickup?,sort=distance,page,pageSize` | Page<StoreSummary> |
 | `GET /stores/:id` | `lat,lng` | Store. 404 `STORE_NOT_FOUND`; 403 `STORE_OUT_OF_RANGE` if the store is not within 500 m of `lat,lng` |

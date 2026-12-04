@@ -11,8 +11,16 @@ import WebViewMap from './WebViewMap';
 import env from '../../config/env';
 import { cleanMarkers } from './markers';
 
-const NATIVE_MARKER = { store: '#0F766E', home: '#F5A524', rider: '#0B1F1E' };
-const nativeStyles = StyleSheet.create({ marker: { width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: '#FFFFFF' } });
+const NATIVE_MARKER = { store: '#159447', home: '#F5A623', rider: '#14201A' };
+const nativeStyles = StyleSheet.create({
+  marker: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+  },
+});
 
 // Check for the native module BEFORE importing the package: its import calls
 // TurboModuleRegistry.getEnforcing(), which throws in Expo Go.
@@ -49,7 +57,12 @@ const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 1
   const { Map, Camera } = MapLibre;
 
   useImperativeHandle(ref, () => ({
-    flyTo: ({ latitude, longitude, zoom }) => camera.current?.flyTo({ center: [longitude, latitude], zoom: zoom ?? initialZoom, duration: 700 }),
+    flyTo: ({ latitude, longitude, zoom }) =>
+      camera.current?.flyTo({
+        center: [longitude, latitude],
+        zoom: zoom ?? initialZoom,
+        duration: 700,
+      }),
   }));
 
   return (
@@ -64,7 +77,13 @@ const NativeMap = forwardRef(function NativeMap({ initialCenter, initialZoom = 1
         if (Number.isFinite(latitude)) onCenterChange?.({ latitude, longitude }, Boolean(e.nativeEvent?.userInteraction));
       }}
     >
-      <Camera ref={camera} initialViewState={{ center: [initialCenter.longitude, initialCenter.latitude], zoom: initialZoom }} />
+      <Camera
+        ref={camera}
+        initialViewState={{
+          center: [initialCenter.longitude, initialCenter.latitude],
+          zoom: initialZoom,
+        }}
+      />
       {/* Tracking markers (F9). Native build untested until a development build exists (F13). */}
       {MapLibre.MarkerView
         ? cleanMarkers(markers).map((m) => (

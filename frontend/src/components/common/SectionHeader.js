@@ -6,13 +6,20 @@ import AppText from './AppText';
 import { colors, spacing } from '../../theme';
 
 /** "Stores to help you save ........ Show all" */
-export default function SectionHeader({ title, actionLabel, onAction, style }) {
+export default function SectionHeader({ title, subtitle, actionLabel, onAction, style }) {
   const { t } = useTranslation();
   return (
     <View style={[styles.row, style]}>
-      <AppText variant="h2" style={styles.title} accessibilityRole="header">
-        {title}
-      </AppText>
+      <View style={styles.title}>
+        <AppText variant="h2" accessibilityRole="header">
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="caption" color={colors.textMuted} style={styles.subtitle}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
       {onAction ? (
         <Pressable onPress={onAction} hitSlop={12} accessibilityRole="button" accessibilityLabel={`${actionLabel || t('common.seeAll')}: ${title}`}>
           <View style={styles.action}>
@@ -28,7 +35,13 @@ export default function SectionHeader({ title, actionLabel, onAction, style }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xl, marginBottom: spacing.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.xl,
+    marginBottom: spacing.md,
+  },
   action: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   title: { flex: 1 },
+  subtitle: { marginTop: 2 },
 });

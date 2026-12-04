@@ -8,10 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { colors, fontFamilyFor, radius, spacing, MAX_FONT_SCALE } from '../../theme';
 
 /** Text field with label, inline error, optional left icon and password visibility toggle. */
-const Input = forwardRef(function Input(
-  { label, error, hint, leftIcon, prefix, secure = false, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest },
-  ref
-) {
+const Input = forwardRef(function Input({ label, error, hint, leftIcon, prefix, secure = false, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest }, ref) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const [focused, setFocused] = useState(false);
@@ -26,7 +23,15 @@ const Input = forwardRef(function Input(
           {label}
         </AppText>
       ) : null}
-      <View style={[styles.field, { borderColor, backgroundColor: editable ? colors.surface : colors.surfaceMuted }]}>
+      <View
+        style={[
+          styles.field,
+          {
+            borderColor,
+            backgroundColor: editable ? colors.surface : colors.surfaceMuted,
+          },
+        ]}
+      >
         {leftIcon ? <Ionicons name={leftIcon} size={18} color={colors.textSecondary} style={styles.leftIcon} /> : null}
         {prefix ? (
           <AppText variant="bodyMedium" color={colors.textPrimary} style={styles.prefix}>
@@ -54,12 +59,7 @@ const Input = forwardRef(function Input(
           {...rest}
         />
         {secure ? (
-          <Pressable
-            onPress={() => setHidden((h) => !h)}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={hidden ? t('common.showPassword') : t('common.hidePassword')}
-          >
+          <Pressable onPress={() => setHidden((h) => !h)} hitSlop={12} accessibilityRole="button" accessibilityLabel={hidden ? t('common.showPassword') : t('common.hidePassword')}>
             <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textSecondary} />
           </Pressable>
         ) : null}
@@ -83,15 +83,26 @@ const styles = StyleSheet.create({
   wrap: { marginBottom: spacing.lg },
   label: { marginBottom: spacing.xs },
   field: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: 1.5,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
   },
   leftIcon: { marginRight: spacing.sm },
-  prefix: { marginRight: spacing.sm, paddingRight: spacing.sm, borderRightWidth: 1, borderRightColor: colors.border },
-  input: { flex: 1, fontSize: 15, color: colors.textPrimary, paddingVertical: spacing.md, ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }) },
+  prefix: {
+    marginRight: spacing.sm,
+    paddingRight: spacing.sm,
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  input: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.textPrimary,
+    paddingVertical: spacing.md,
+    ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }),
+  },
   helper: { marginTop: spacing.xs },
 });

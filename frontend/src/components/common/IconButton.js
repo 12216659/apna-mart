@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
+import { useOnBrand } from './layoutContext';
 import { colors, radius, shadows, touchTarget } from '../../theme';
 
 /**
@@ -24,14 +25,30 @@ export default function IconButton({
   color, // overrides the icon colour (e.g. red filled heart)
   accessibilityState,
 }) {
+  // Inside the green brand header, light variants become frosted white (Home header buttons).
+  const onBrand = useOnBrand();
+  const tone = onBrand && ['surface', 'tint', 'plain'].includes(variant) ? 'onDark' : variant;
   const palette = {
-    surface: { bg: colors.surface, fg: colors.textPrimary, shadow: shadows.none, border: colors.border },
-    primary: { bg: colors.primary, fg: colors.textOnPrimary, shadow: shadows.none },
+    surface: {
+      bg: colors.surface,
+      fg: colors.textPrimary,
+      shadow: shadows.none,
+      border: colors.border,
+    },
+    primary: {
+      bg: colors.primary,
+      fg: colors.textOnPrimary,
+      shadow: shadows.none,
+    },
     dark: { bg: colors.dark, fg: colors.textOnPrimary, shadow: shadows.none },
     tint: { bg: colors.primaryTint, fg: colors.primary, shadow: shadows.none },
     plain: { bg: 'transparent', fg: colors.textPrimary, shadow: shadows.none },
-    onDark: { bg: colors.onPrimarySubtle, fg: colors.textOnPrimary, shadow: shadows.none },
-  }[variant];
+    onDark: {
+      bg: colors.onPrimarySubtle,
+      fg: colors.textOnPrimary,
+      shadow: shadows.none,
+    },
+  }[tone];
 
   const hit = Math.max(0, (touchTarget - size) / 2);
 

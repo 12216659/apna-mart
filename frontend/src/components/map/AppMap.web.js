@@ -8,7 +8,11 @@ import MapUnavailable from './MapUnavailable';
 import env from '../../config/env';
 import { cleanMarkers } from './markers';
 
-const MARKER = { store: ['#0F766E', '🏪'], home: ['#F5A524', '🏠'], rider: ['#0B1F1E', '🛵'] };
+const MARKER = {
+  store: ['#159447', '🏪'],
+  home: ['#F5A623', '🏠'],
+  rider: ['#14201A', '🛵'],
+};
 
 function markerEl(kind, label) {
   const [bg, glyph] = MARKER[kind] || MARKER.store;
@@ -37,7 +41,12 @@ const AppMap = forwardRef(function AppMap({ initialCenter, initialZoom = 16, onC
   });
 
   useImperativeHandle(ref, () => ({
-    flyTo: ({ latitude, longitude, zoom }) => map.current?.flyTo({ center: [longitude, latitude], zoom: zoom ?? initialZoom, duration: 700 }),
+    flyTo: ({ latitude, longitude, zoom }) =>
+      map.current?.flyTo({
+        center: [longitude, latitude],
+        zoom: zoom ?? initialZoom,
+        duration: 700,
+      }),
   }));
 
   useEffect(() => {
@@ -79,7 +88,12 @@ const AppMap = forwardRef(function AppMap({ initialCenter, initialZoom = 16, onC
     list.forEach((mk) => {
       seen.add(mk.id);
       if (registry.current[mk.id]) registry.current[mk.id].setLngLat([mk.longitude, mk.latitude]);
-      else registry.current[mk.id] = new Marker({ element: markerEl(mk.kind, mk.label) }).setLngLat([mk.longitude, mk.latitude]).addTo(m);
+      else
+        registry.current[mk.id] = new Marker({
+          element: markerEl(mk.kind, mk.label),
+        })
+          .setLngLat([mk.longitude, mk.latitude])
+          .addTo(m);
     });
     Object.keys(registry.current).forEach((id) => {
       if (!seen.has(id)) {
@@ -90,7 +104,11 @@ const AppMap = forwardRef(function AppMap({ initialCenter, initialZoom = 16, onC
     if (fitMarkers && !fitted.current && list.length) {
       fitted.current = true;
       if (list.length === 1) m.jumpTo({ center: [list[0].longitude, list[0].latitude], zoom: 16 });
-      else m.fitBounds(list.reduce((b, mk) => b.extend([mk.longitude, mk.latitude]), new LngLatBounds()), { padding: 70, maxZoom: 16, duration: 0 });
+      else
+        m.fitBounds(
+          list.reduce((b, mk) => b.extend([mk.longitude, mk.latitude]), new LngLatBounds()),
+          { padding: 70, maxZoom: 16, duration: 0 },
+        );
     }
   }, [markerJson, fitMarkers]);
 

@@ -31,13 +31,7 @@ export function pickAddressId(addresses = [], preferredId) {
 }
 
 function Radio({ selected, disabled }) {
-  return (
-    <Ionicons
-      name={selected ? 'radio-button-on' : 'radio-button-off'}
-      size={22}
-      color={disabled ? colors.border : selected ? colors.primary : colors.textSecondary}
-    />
-  );
+  return <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={disabled ? colors.border : selected ? colors.primary : colors.textSecondary} />;
 }
 
 function AddressOption({ address, selected, onPress, storeName }) {
@@ -62,7 +56,9 @@ function AddressOption({ address, selected, onPress, storeName }) {
           <Chip label={t('checkout.addressTooFar', { store: storeName })} tone="accent" icon="information-circle-outline" style={styles.chip} />
         ) : address.distanceMetres != null ? (
           <AppText variant="caption" color={colors.primaryDark} style={styles.gapXs}>
-            {t('checkout.fromStore', { distance: formatDistance(address.distanceMetres) })}
+            {t('checkout.fromStore', {
+              distance: formatDistance(address.distanceMetres),
+            })}
           </AppText>
         ) : null}
       </View>
@@ -86,7 +82,10 @@ export default function CheckoutScreen({ navigation }) {
   const known = lastPreview?.addresses;
   const pickStillOk = known?.some((a) => a.id === chosenAddressId && a.eligible);
   const addressId = pickStillOk ? chosenAddressId : pickAddressId(known, shoppingAt?.addressId);
-  const preview = useCheckoutPreview({ fulfilment, addressId: fulfilment === 'delivery' ? addressId : undefined });
+  const preview = useCheckoutPreview({
+    fulfilment,
+    addressId: fulfilment === 'delivery' ? addressId : undefined,
+  });
   const p = preview.data;
   if (p && p !== lastPreview) setLastPreview(p); // adjust state during render (React-approved pattern)
   const { place, placing } = usePlaceOrder();
@@ -101,12 +100,28 @@ export default function CheckoutScreen({ navigation }) {
     try {
       const order = await place(req);
       if (!order) return; // a request is already in flight
-      navigation.reset({ index: 1, routes: [{ name: 'CustomerTabs' }, { name: 'OrderConfirmation', params: { orderId: order.id, justPlaced: true } }] });
+      navigation.reset({
+        index: 1,
+        routes: [
+          { name: 'CustomerTabs' },
+          {
+            name: 'OrderConfirmation',
+            params: { orderId: order.id, justPlaced: true },
+          },
+        ],
+      });
     } catch (e) {
       if (RETRYABLE.includes(e?.code)) {
-        setFailure({ kind: 'retry', message: t('checkout.retryBody'), request: req });
+        setFailure({
+          kind: 'retry',
+          message: t('checkout.retryBody'),
+          request: req,
+        });
       } else if (REFRESH_CODES.includes(e?.code)) {
-        setFailure({ kind: 'changed', message: e.code === 'PRICE_CHANGED' ? t('checkout.priceChanged') : e.message || errorMessage(e, t) });
+        setFailure({
+          kind: 'changed',
+          message: e.code === 'PRICE_CHANGED' ? t('checkout.priceChanged') : e.message || errorMessage(e, t),
+        });
         preview.refetch();
         cartState.refresh().catch(() => {});
       } else if (e?.code === 'CART_EMPTY') {
@@ -123,7 +138,13 @@ export default function CheckoutScreen({ navigation }) {
     return (
       <Screen>
         <Header title={t('checkout.title')} back />
-        <EmptyState icon="cart-outline" title={t('cart.emptyTitle')} body={t('cart.emptyBody')} actionLabel={t('product.browseStores')} onAction={() => navigation.navigate('CustomerTabs', { screen: 'StoresTab' })} />
+        <EmptyState
+          icon="cart-outline"
+          title={t('cart.emptyTitle')}
+          body={t('cart.emptyBody')}
+          actionLabel={t('product.browseStores')}
+          onAction={() => navigation.navigate('CustomerTabs', { screen: 'StoresTab' })}
+        />
       </Screen>
     );
   }
@@ -166,9 +187,7 @@ export default function CheckoutScreen({ navigation }) {
 
   return (
     <Screen padded={false}>
-      <View style={styles.pad}>
-        <Header title={t('checkout.title')} back />
-      </View>
+      <Header title={t('checkout.title')} back />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.content}>
           <Card elevated>
@@ -198,7 +217,15 @@ export default function CheckoutScreen({ navigation }) {
               ) : (
                 <InlineAlert tone="info" message={t('checkout.noAddresses')} />
               )}
-              {p.addresses.length && !p.addresses.some((a) => a.eligible) ? <InlineAlert tone="warning" message={t('checkout.noEligibleAddress', { store: p.store.name })} style={styles.gapMd} /> : null}
+              {p.addresses.length && !p.addresses.some((a) => a.eligible) ? (
+                <InlineAlert
+                  tone="warning"
+                  message={t('checkout.noEligibleAddress', {
+                    store: p.store.name,
+                  })}
+                  style={styles.gapMd}
+                />
+              ) : null}
               <Button title={t('checkout.addAddress')} variant="ghost" icon="add" fullWidth={false} onPress={() => navigation.navigate('AddressList')} style={styles.addAddress} />
             </>
           ) : (
@@ -241,7 +268,10 @@ export default function CheckoutScreen({ navigation }) {
                 onPress={() => (setFailure(null), setPaymentMethod(m.id))}
                 disabled={!m.available}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: paymentMethod === m.id, disabled: !m.available }}
+                accessibilityState={{
+                  selected: paymentMethod === m.id,
+                  disabled: !m.available,
+                }}
                 style={[styles.option, paymentMethod === m.id && styles.optionSelected]}
               >
                 <Ionicons name="cash-outline" size={20} color={colors.primary} />
@@ -288,7 +318,13 @@ export default function CheckoutScreen({ navigation }) {
             onPress={() =>
               failure?.kind === 'retry'
                 ? submit(failure.request)
-                : submit({ fulfilment: p.fulfilment, addressId: isDelivery ? addressId : null, paymentMethod, instructions: instructions.trim(), expectedTotal: p.total })
+                : submit({
+                    fulfilment: p.fulfilment,
+                    addressId: isDelivery ? addressId : null,
+                    paymentMethod,
+                    instructions: instructions.trim(),
+                    expectedTotal: p.total,
+                  })
             }
             testID="checkout-place"
           />
@@ -300,19 +336,44 @@ export default function CheckoutScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: 140 },
   flex: { flex: 1 },
   gapXs: { marginTop: spacing.xs },
   gapMd: { marginTop: spacing.md },
   gapLg: { marginTop: spacing.lg },
   options: { gap: spacing.sm },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
-  optionSelected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    backgroundColor: colors.surface,
+    ...shadows.card,
+  },
+  optionSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryTint,
+  },
   optionDisabled: { opacity: 0.75 },
   chip: { alignSelf: 'flex-start', marginTop: spacing.xs },
   addAddress: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.screen, backgroundColor: colors.background },
+  barWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.screen,
+    backgroundColor: colors.background,
+  },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

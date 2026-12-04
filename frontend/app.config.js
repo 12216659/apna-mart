@@ -19,7 +19,7 @@ module.exports = () => ({
     android: {
       package: process.env.ANDROID_PACKAGE || 'com.apnamart.app',
       adaptiveIcon: {
-        backgroundColor: '#0F766E',
+        backgroundColor: '#159447',
         foregroundImage: './assets/android-icon-foreground.png',
         backgroundImage: './assets/android-icon-background.png',
         monochromeImage: './assets/android-icon-monochrome.png',
@@ -32,9 +32,9 @@ module.exports = () => ({
     plugins: [
       'expo-secure-store',
       'expo-font',
-      ['expo-splash-screen', { backgroundColor: '#0F766E', image: './assets/splash-icon.png', imageWidth: 160 }],
+      ['expo-splash-screen', { backgroundColor: '#159447', image: './assets/splash-icon.png', imageWidth: 160 }],
       'expo-localization',
-      ['expo-notifications', { color: '#0F766E' }], // F11: Android notification tint (identity v2 teal)
+      ['expo-notifications', { color: '#159447' }], // F11: Android notification tint (brand green)
       'expo-image',
       [
         'expo-location',

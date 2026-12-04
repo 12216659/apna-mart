@@ -10,9 +10,17 @@ export default function Skeleton({ width = '100%', height = 16, borderRadius = r
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.5, duration: 700, useNativeDriver: true }),
-      ])
+        Animated.timing(opacity, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.5,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
     );
     loop.start();
     return () => loop.stop();
@@ -22,7 +30,16 @@ export default function Skeleton({ width = '100%', height = 16, borderRadius = r
     <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[{ width, height, borderRadius, backgroundColor: colors.skeleton, opacity }, style]}
+      style={[
+        {
+          width,
+          height,
+          borderRadius,
+          backgroundColor: colors.skeleton,
+          opacity,
+        },
+        style,
+      ]}
     />
   );
 }
@@ -44,7 +61,14 @@ export function SkeletonTileGrid({ count = 8, columns = 4 }) {
   return (
     <View style={styles.grid}>
       {Array.from({ length: count }).map((_, i) => (
-        <View key={i} style={{ width: `${100 / columns}%`, padding: spacing.xs, alignItems: 'center' }}>
+        <View
+          key={i}
+          style={{
+            width: `${100 / columns}%`,
+            padding: spacing.xs,
+            alignItems: 'center',
+          }}
+        >
           <Skeleton height={68} borderRadius={radius.md} />
           <Skeleton width="70%" height={10} style={styles.gap} />
         </View>
@@ -54,7 +78,11 @@ export function SkeletonTileGrid({ count = 8, columns = 4 }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
   rowText: { flex: 1, marginLeft: spacing.md },
   gap: { marginTop: spacing.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },

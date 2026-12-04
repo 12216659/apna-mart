@@ -5,7 +5,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Illustration, InlineAlert, Screen } from '../../components/common';
+import { AppText, Button, Card, Header, Illustration, InlineAlert, Screen } from '../../components/common';
 import RadiusNotice from '../../components/store/RadiusNotice';
 import { useLocation } from '../../context/LocationContext';
 import { useAddresses, useDeviceLocation } from '../../hooks/useLocationData';
@@ -32,7 +32,11 @@ export default function LocationSetupScreen({ navigation }) {
       setDraftPick(pos);
       navigation.navigate('LocationPicker', { mode: 'select' });
     } catch (e) {
-      if (e.permission === PERMISSION.BLOCKED) setProblem({ message: t('location.permissionBlocked'), settings: true });
+      if (e.permission === PERMISSION.BLOCKED)
+        setProblem({
+          message: t('location.permissionBlocked'),
+          settings: true,
+        });
       else if (e.permission) setProblem({ message: t('location.permissionDenied') });
       else if (e.reason === 'services_off') setProblem({ message: t('location.servicesOff') });
       else setProblem({ message: t('location.timeout') });
@@ -45,7 +49,12 @@ export default function LocationSetupScreen({ navigation }) {
   };
 
   const pickSaved = async (a) => {
-    await setLocation({ latitude: a.latitude, longitude: a.longitude, label: shortLabel(a), addressId: a.id });
+    await setLocation({
+      latitude: a.latitude,
+      longitude: a.longitude,
+      label: shortLabel(a),
+      addressId: a.id,
+    });
     goToShopping(navigation);
   };
 
@@ -53,20 +62,17 @@ export default function LocationSetupScreen({ navigation }) {
 
   return (
     <Screen scroll edges={['top', 'bottom', 'left', 'right']}>
-      <View style={styles.hero}>
-        <Illustration scene="stores" size={210} />
-        <AppText variant="h1" align="center" style={styles.title} accessibilityRole="header">
-          {t('location.setupTitle')}
-        </AppText>
-        <AppText variant="body" color={colors.textSecondary} align="center" style={styles.body}>
+      <Header title={t('location.setupTitle')}>
+        <AppText variant="body" color={colors.onPrimaryMuted} style={styles.body}>
           {t('location.setupBody')}
         </AppText>
-      </View>
+        <View style={styles.hero}>
+          <Illustration scene="stores" size={180} />
+        </View>
+      </Header>
 
       <InlineAlert message={problem?.message} tone="warning">
-        {problem?.settings ? (
-          <Button title={t('location.openSettings')} variant="ghost" size="sm" fullWidth={false} onPress={() => Linking.openSettings()} style={styles.settings} />
-        ) : null}
+        {problem?.settings ? <Button title={t('location.openSettings')} variant="ghost" size="sm" fullWidth={false} onPress={() => Linking.openSettings()} style={styles.settings} /> : null}
       </InlineAlert>
 
       <View style={styles.actions}>
@@ -98,14 +104,19 @@ export default function LocationSetupScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', paddingTop: spacing.xxl, paddingBottom: spacing.xl },
-  title: { marginTop: spacing.xl },
-  body: { marginTop: spacing.sm, maxWidth: 360 },
+  hero: { alignItems: 'center', marginTop: spacing.md },
+  body: { maxWidth: 420 },
   actions: { gap: spacing.md },
   settings: { marginTop: spacing.xs, marginLeft: -spacing.md },
   notice: { marginTop: spacing.lg },
   saved: { marginTop: spacing.xxl },
   savedTitle: { marginBottom: spacing.sm },
-  savedCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm, padding: spacing.md },
+  savedCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginBottom: spacing.sm,
+    padding: spacing.md,
+  },
   flex: { flex: 1 },
 });

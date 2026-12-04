@@ -22,9 +22,31 @@ import { colors, radius, shadows, spacing } from '../../../theme';
 /** Markers for the map from a Tracking response. */
 export function trackingMarkers(tr, t = (k) => k) {
   if (!tr) return [];
-  const list = [{ id: 'store', kind: 'store', latitude: tr.store.latitude, longitude: tr.store.longitude, label: tr.store.name }];
-  if (tr.destination) list.push({ id: 'home', kind: 'home', latitude: tr.destination.latitude, longitude: tr.destination.longitude, label: t('track.map.home') });
-  if (tr.partner?.location) list.push({ id: 'rider', kind: 'rider', latitude: tr.partner.location.latitude, longitude: tr.partner.location.longitude, label: tr.partner.name });
+  const list = [
+    {
+      id: 'store',
+      kind: 'store',
+      latitude: tr.store.latitude,
+      longitude: tr.store.longitude,
+      label: tr.store.name,
+    },
+  ];
+  if (tr.destination)
+    list.push({
+      id: 'home',
+      kind: 'home',
+      latitude: tr.destination.latitude,
+      longitude: tr.destination.longitude,
+      label: t('track.map.home'),
+    });
+  if (tr.partner?.location)
+    list.push({
+      id: 'rider',
+      kind: 'rider',
+      latitude: tr.partner.location.latitude,
+      longitude: tr.partner.location.longitude,
+      label: tr.partner.name,
+    });
   return list;
 }
 
@@ -85,7 +107,13 @@ export default function OrderTrackingScreen({ navigation, route }) {
         <AppMap initialCenter={tr.destination || tr.store} initialZoom={15} markers={markers} fitMarkers />
         <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
           <IconButton icon="chevron-back" onPress={back} accessibilityLabel={t('common.back')} />
-          <View style={[styles.livePill, shadows.soft]} accessible accessibilityLabel={t('track.updatedAt', { time: formatTime(tr.updatedAt, lang) })}>
+          <View
+            style={[styles.livePill, shadows.soft]}
+            accessible
+            accessibilityLabel={t('track.updatedAt', {
+              time: formatTime(tr.updatedAt, lang),
+            })}
+          >
             <View style={[styles.liveDot, q.isFetching && styles.liveDotOn]} />
             <AppText variant="caption" weight="bold">
               {t('track.updatedAt', { time: formatTime(tr.updatedAt, lang) })}
@@ -96,12 +124,18 @@ export default function OrderTrackingScreen({ navigation, route }) {
 
       <ScrollView style={styles.panel} contentContainerStyle={styles.panelContent}>
         <View style={styles.handle} />
-        <AppText variant="h1" accessibilityRole="header" accessibilityLiveRegion="polite">
-          {t(`track.title.${isPickup && tr.status === 'ready_for_pickup' ? 'ready_for_pickup' : tr.status}`, { defaultValue: t(`order.status.${tr.status}`, { defaultValue: tr.status }) })}
-        </AppText>
-        <AppText variant="bodySm" color={colors.textSecondary} style={styles.gapXs}>
-          {`#${tr.orderNumber} · ${tr.store.name}`}
-        </AppText>
+        <View style={[styles.status, shadows.soft]}>
+          <AppText variant="h1" color={colors.textOnPrimary} accessibilityRole="header" accessibilityLiveRegion="polite">
+            {t(`track.title.${isPickup && tr.status === 'ready_for_pickup' ? 'ready_for_pickup' : tr.status}`, {
+              defaultValue: t(`order.status.${tr.status}`, {
+                defaultValue: tr.status,
+              }),
+            })}
+          </AppText>
+          <AppText variant="bodySm" weight="semibold" color={colors.onPrimaryMuted} style={styles.gapXs}>
+            {`#${tr.orderNumber} · ${tr.store.name}`}
+          </AppText>
+        </View>
 
         {banners.map((b) => (
           <InlineAlert key={b} tone={b === 'offline' ? 'danger' : 'warning'} message={t(`track.banner.${b}`, { name: p?.name ?? '' })} style={styles.gapMd} />
@@ -150,17 +184,75 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: spacing.screen },
   map: { height: '42%', minHeight: 240, backgroundColor: colors.surfaceMuted },
-  topBar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.screen, paddingTop: spacing.sm },
-  livePill: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: 6 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+  },
+  livePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+  },
   liveDotOn: { backgroundColor: colors.accent },
-  panel: { flex: 1, marginTop: -18, backgroundColor: colors.background, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl },
-  panelContent: { paddingHorizontal: spacing.screen, paddingBottom: spacing.xxxl, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, marginVertical: spacing.sm },
+  panel: {
+    flex: 1,
+    marginTop: -18,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+  },
+  panelContent: {
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.xxxl,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    marginVertical: spacing.sm,
+  },
+  status: {
+    backgroundColor: colors.headerTop,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' },
-  details: { marginTop: spacing.lg, alignSelf: 'center', paddingVertical: spacing.sm },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  details: {
+    marginTop: spacing.lg,
+    alignSelf: 'center',
+    paddingVertical: spacing.sm,
+  },
   gapXs: { marginTop: spacing.xs },
   gapSm: { marginTop: spacing.sm },
   gapMd: { marginTop: spacing.md },

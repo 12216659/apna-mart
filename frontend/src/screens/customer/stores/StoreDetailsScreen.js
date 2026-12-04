@@ -1,7 +1,8 @@
 // Store details / shopping page. Store info, delivery-or-pickup choice, store search, category
 // tabs, product grid with store-specific prices + stock, product bottom sheet, fixed cart bar.
 // One cart = one store: adding from another store asks "Replace cart?" first.
-// params: { storeId, productId? } – productId opens that product's sheet.
+// params: { storeId, productId? } – productId opens that product's quick-view sheet (links/notifications);
+// tapping a product in the grid opens the full ProductDetails page, same as Home.
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,7 +42,8 @@ import { useToast } from '../../../components/common/Toast';
 import { SEARCH_DEBOUNCE_MS } from '../../../config/constants';
 import { errorMessage } from '../../../utils/errorMessage';
 import { formatDistance } from '../../../utils/format';
-import { colors, radius, spacing } from '../../../theme';
+import { OnBrandContext } from '../../../components/common/layoutContext';
+import { colors, pastelFor, radius, shadows, spacing } from '../../../theme';
 
 // Product filters for this store (backend-applied: GET /stores/:id/products?inStock&sort).
 const SORTS = [
@@ -51,8 +53,18 @@ const SORTS = [
 
 function fulfilmentOptions(store, t) {
   return [
-    { method: 'delivery', available: store.delivery?.available, feeLabel: store.delivery?.feeLabel, description: store.delivery?.available ? store.delivery?.description : t('store.notOffered') },
-    { method: 'pickup', available: store.pickup?.available, feeLabel: null, description: store.pickup?.available ? store.pickup?.instructions : t('store.notOffered') },
+    {
+      method: 'delivery',
+      available: store.delivery?.available,
+      feeLabel: store.delivery?.feeLabel,
+      description: store.delivery?.available ? store.delivery?.description : t('store.notOffered'),
+    },
+    {
+      method: 'pickup',
+      available: store.pickup?.available,
+      feeLabel: null,
+      description: store.pickup?.available ? store.pickup?.instructions : t('store.notOffered'),
+    },
   ];
 }
 
@@ -143,35 +155,40 @@ export default function StoreDetailsScreen({ navigation, route }) {
   const header = (
     <View>
       <View style={styles.cover}>
-        {s.coverUrl ? <ImageWithFallback uri={s.coverUrl} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel={s.name} /> : null}
-        <SafeAreaView edges={['top']} style={styles.coverBar}>
-          <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
-          <View style={styles.coverActions}>
-            {favourites.enabled ? (
-              <FavouriteButton active={favourites.isFavourite('stores', s.id)} onToggle={() => favourites.toggle('stores', s)} name={s.name} testID="store-favourite" />
-            ) : null}
-            <CartButton onPress={() => navigation.navigate('Cart')} />
-          </View>
-        </SafeAreaView>
+        {s.coverUrl ? <ImageWithFallback uri={s.coverUrl} style={styles.fill} contentFit="cover" accessibilityLabel={s.name} /> : null}
+        <View style={[styles.fill, styles.scrim]} />
+        <OnBrandContext.Provider value>
+          <StatusBar style="light" />
+          <SafeAreaView edges={['top']} style={styles.coverBar}>
+            <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
+            <View style={styles.coverActions}>
+              {favourites.enabled ? <FavouriteButton active={favourites.isFavourite('stores', s.id)} onToggle={() => favourites.toggle('stores', s)} name={s.name} testID="store-favourite" /> : null}
+              <CartButton onPress={() => navigation.navigate('Cart')} />
+            </View>
+          </SafeAreaView>
+        </OnBrandContext.Provider>
       </View>
       <View style={styles.pad}>
-        <View style={styles.identity}>
-          <View style={styles.logo}>
-            <Avatar uri={s.logoUrl} name={s.name} size={72} background={colors.surface} />
-          </View>
-          <AppText variant="h1" accessibilityRole="header" style={styles.name}>
-            {s.name}
-          </AppText>
-          <View style={styles.metaRow}>
-            <OpenStatusBadge isOpen={s.isOpen} />
-            <AppText variant="bodySm" color={colors.textSecondary}>
-              {[s.category, s.distanceMetres != null ? formatDistance(s.distanceMetres) : null].filter(Boolean).map((x) => ` · ${x}`).join('')}
+        <View style={[styles.identity, shadows.soft]}>
+          <Avatar uri={s.logoUrl} name={s.name} size={64} background={pastelFor(s.id)} shape="square" />
+          <View style={styles.identityText}>
+            <AppText variant="h2" accessibilityRole="header" numberOfLines={2}>
+              {s.name}
             </AppText>
-            {s.rating != null ? (
+            <View style={styles.metaRow}>
+              <OpenStatusBadge isOpen={s.isOpen} />
               <AppText variant="bodySm" color={colors.textSecondary}>
-                {` · ★ ${Number(s.rating).toFixed(1)}${s.ratingCount != null ? ` (${s.ratingCount})` : ''}`}
+                {[s.category, s.distanceMetres != null ? formatDistance(s.distanceMetres) : null]
+                  .filter(Boolean)
+                  .map((x) => ` · ${x}`)
+                  .join('')}
               </AppText>
-            ) : null}
+              {s.rating != null ? (
+                <AppText variant="bodySm" color={colors.textSecondary}>
+                  {` · ★ ${Number(s.rating).toFixed(1)}${s.ratingCount != null ? ` (${s.ratingCount})` : ''}`}
+                </AppText>
+              ) : null}
+            </View>
           </View>
         </View>
 
@@ -183,7 +200,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
         <DeliveryMethodSelector options={fulfilmentOptions(s, t)} value={method} onChange={onMethod} />
 
         <View style={styles.search}>
-          <SearchBar value={query} onChangeText={setQuery} placeholder={t('store.searchInStore')} muted testID="store-search" />
+          <SearchBar value={query} onChangeText={setQuery} placeholder={t('store.searchInStore')} elevated testID="store-search" />
         </View>
         <SegmentedTabs tabs={tabs} value={categoryId} onChange={setCategoryId} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
@@ -200,7 +217,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <FlatList
         data={products.isLoading ? [] : list}
         keyExtractor={(p) => p.id}
@@ -242,7 +259,12 @@ export default function StoreDetailsScreen({ navigation, route }) {
               maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
               quantityInCart={cart.quantityOf(item)}
               busy={cart.isBusy(item)}
-              onPress={() => setSheetFor(item.productId)}
+              onPress={() =>
+                navigation.navigate('ProductDetails', {
+                  storeId: item.storeId ?? storeId,
+                  productId: item.productId,
+                })
+              }
               onAdd={() => addProduct(item)}
               onIncrement={() => cart.increment(item)}
               onDecrement={() => cart.decrement(item)}
@@ -270,7 +292,10 @@ export default function StoreDetailsScreen({ navigation, route }) {
         onViewDetails={() => {
           const target = sheetProduct;
           setSheetFor(null);
-          navigation.navigate('ProductDetails', { storeId: target.storeId, productId: target.productId });
+          navigation.navigate('ProductDetails', {
+            storeId: target.storeId,
+            productId: target.productId,
+          });
         }}
       />
       <ConfirmDialog {...cart.switchDialog} />
@@ -282,17 +307,57 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: spacing.screen },
   gap: { marginTop: spacing.lg },
-  cover: { height: 180, backgroundColor: colors.primaryTint, overflow: 'hidden' },
-  coverBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.screen, paddingTop: spacing.sm },
+  cover: {
+    height: 196,
+    backgroundColor: colors.headerTop,
+    overflow: 'hidden',
+    borderBottomLeftRadius: radius.header,
+    borderBottomRightRadius: radius.header,
+  },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  scrim: { backgroundColor: colors.coverScrim },
+  coverBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.sm,
+  },
   coverActions: { flexDirection: 'row', gap: spacing.sm },
-  filterScroll: { flexGrow: 0, marginHorizontal: -spacing.screen, marginTop: spacing.sm },
-  filters: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingVertical: spacing.xs },
-  identity: { marginTop: -40, marginBottom: spacing.lg },
-  logo: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: colors.background },
-  name: { marginTop: spacing.md },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.xs },
+  filterScroll: {
+    flexGrow: 0,
+    marginHorizontal: -spacing.screen,
+    marginTop: spacing.sm,
+  },
+  filters: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingVertical: spacing.xs,
+  },
+  identity: {
+    marginTop: -56,
+    marginBottom: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.md,
+  },
+  identityText: { flex: 1 },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: spacing.xs,
+  },
   search: { marginTop: spacing.xl },
-  list: { paddingBottom: spacing.xxxl, width: '100%', maxWidth: 900, alignSelf: 'center' },
+  list: {
+    paddingBottom: spacing.xxxl,
+    width: '100%',
+    maxWidth: 900,
+    alignSelf: 'center',
+  },
   listWithBar: { paddingBottom: 120 },
   columns: { paddingHorizontal: spacing.screen - spacing.xs },
   cell: { flex: 1 / 2, padding: spacing.xs },

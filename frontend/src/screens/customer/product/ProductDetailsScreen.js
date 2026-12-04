@@ -1,29 +1,17 @@
-// Product details (reference right phone "Details"): hero image card with discount label,
-// thumbnail strip, name + price pill, stats panel (stock / pack size / brand / store),
-// description, "More from this store", and a bottom action bar (Add to Cart / stepper).
+// Product details (identity v3): brand header, neutral image well with an orange discount tag,
+// thumbnail strip, name + price pill, stats card (stock / pack size / brand / store), seller card,
+// description, "More from this store" rail of Home product cards, bottom action bar (Add / stepper).
 // Price, stock and limits are store-specific and come from the backend (500 m rule applies).
 // params: { storeId, productId }
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
-import {
-  AppText,
-  Button,
-  CartButton,
-  ConfirmDialog,
-  EmptyState,
-  ErrorState,
-  FavouriteButton,
-  IconButton,
-  ImageWithFallback,
-  InlineAlert,
-  SectionHeader,
-  Skeleton,
-} from '../../../components/common';
+import { AppText, Button, CartButton, ConfirmDialog, EmptyState, ErrorState, FavouriteButton, Header, ImageWithFallback, InlineAlert, SectionHeader, Skeleton } from '../../../components/common';
+import { ScreenLayoutContext, useSafeInsets } from '../../../components/common/layoutContext';
 import PricePill from '../../../components/product/PricePill';
+import ProductCard from '../../../components/product/ProductCard';
 import QuantityStepper from '../../../components/product/QuantityStepper';
 import StockBadge from '../../../components/product/StockBadge';
 import OpenStatusBadge from '../../../components/store/OpenStatusBadge';
@@ -31,7 +19,7 @@ import useCartActions from '../../../hooks/useCartActions';
 import useFavourites from '../../../hooks/useFavourites';
 import { flattenPages, useStore, useStoreProduct, useStoreProducts } from '../../../hooks/useCatalog';
 import { discountPercent, formatCurrency, formatDistance } from '../../../utils/format';
-import { colors, pastelFor, radius, shadows, spacing } from '../../../theme';
+import { colors, radius, shadows, spacing } from '../../../theme';
 
 export { discountPercent }; // kept for existing imports/tests
 
@@ -57,22 +45,6 @@ function Stat({ label, value, onPress }) {
   );
 }
 
-function MoreTile({ item, onPress }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${item.name}, ${formatCurrency(item.price)}`} style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-      <View style={[styles.tileImg, { backgroundColor: pastelFor(item.productId) }]}>
-        <ImageWithFallback uri={item.imageUrl} style={styles.tileImgInner} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
-      </View>
-      <AppText variant="label" numberOfLines={2} style={styles.tileName}>
-        {item.name}
-      </AppText>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {formatCurrency(item.price)}
-      </AppText>
-    </Pressable>
-  );
-}
-
 function Loading() {
   return (
     <View style={styles.pad}>
@@ -91,27 +63,41 @@ export default function ProductDetailsScreen({ navigation, route }) {
   const product = useStoreProduct(storeId, productId);
   const store = useStore(storeId);
   const p = product.data;
-  const more = useStoreProducts(p ? storeId : null, { categoryId: p?.categoryId }); // waits for the product
-  const moreList = flattenPages(more.data).filter((x) => x.productId !== productId).slice(0, 10);
+  const more = useStoreProducts(p ? storeId : null, {
+    categoryId: p?.categoryId,
+  }); // waits for the product
+  const moreList = flattenPages(more.data)
+    .filter((x) => x.productId !== productId)
+    .slice(0, 10);
   const cart = useCartActions();
   const favourites = useFavourites();
   const [imageIndex, setImageIndex] = useState(0);
+  const insets = useSafeInsets();
+  // The brand header bleeds up under the status bar (root SafeAreaView already pads the top).
+  const layout = { padX: 0, topInset: insets.top };
 
   const back = () => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('CustomerTabs'));
   const s = store.data;
   const closed = s ? !s.isOpen : false;
 
   const top = (
-    <View style={styles.top}>
-      <IconButton icon="chevron-back" onPress={back} accessibilityLabel={t('common.back')} />
-      <AppText variant="display" accessibilityRole="header" style={styles.title}>
-        {t('product.details')}
-      </AppText>
-      {p && favourites.enabled ? (
-        <FavouriteButton active={favourites.isFavourite('products', p.id)} onToggle={() => favourites.toggle('products', p)} name={p.name} testID="product-favourite" />
-      ) : null}
-      <CartButton onPress={() => navigation.navigate('Cart')} />
-    </View>
+    <ScreenLayoutContext.Provider value={layout}>
+      <Header
+        back
+        onBack={back}
+        large={false}
+        title={t('product.details')}
+        style={styles.header}
+        right={
+          <>
+            {p && favourites.enabled ? (
+              <FavouriteButton active={favourites.isFavourite('products', p.id)} onToggle={() => favourites.toggle('products', p)} name={p.name} testID="product-favourite" />
+            ) : null}
+            <CartButton onPress={() => navigation.navigate('Cart')} />
+          </>
+        }
+      />
+    </ScreenLayoutContext.Provider>
   );
 
   if (!storeId || !productId || product.error || (!product.isLoading && !p)) {
@@ -119,7 +105,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
     const known = !product.error || ['STORE_OUT_OF_RANGE', 'STORE_NOT_FOUND', 'NOT_FOUND'].includes(code);
     return (
       <SafeAreaView style={styles.root}>
-        <View style={styles.pad}>{top}</View>
+        {top}
         {known ? (
           <EmptyState
             icon={code === 'STORE_OUT_OF_RANGE' ? 'location-outline' : 'basket-outline'}
@@ -138,7 +124,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
   if (product.isLoading) {
     return (
       <SafeAreaView style={styles.root}>
-        <View style={styles.pad}>{top}</View>
+        {top}
         <Loading />
       </SafeAreaView>
     );
@@ -157,16 +143,17 @@ export default function ProductDetailsScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-      <StatusBar style="dark" />
-      <View style={styles.pad}>{top}</View>
+      {top}
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.content}>
-          <View style={[styles.heroCard, { backgroundColor: pastelFor(p.productId) }]}>
+          <View style={styles.heroCard}>
             <ImageWithFallback uri={hero} style={[styles.heroImg, out && styles.dim]} fallbackIcon="basket-outline" iconSize={80} iconColor={colors.primaryDark} accessibilityLabel={p.name} />
             {off > 0 ? (
-              <AppText variant="h3" color={colors.primary} style={styles.off}>
-                {t('product.percentOff', { percent: off })}
-              </AppText>
+              <View style={styles.off}>
+                <AppText variant="label" weight="extrabold" color={colors.textPrimary}>
+                  {t('product.offTag', { percent: off })}
+                </AppText>
+              </View>
             ) : null}
           </View>
 
@@ -177,9 +164,12 @@ export default function ProductDetailsScreen({ navigation, route }) {
                   key={`${uri}-${i}`}
                   onPress={() => setImageIndex(i)}
                   accessibilityRole="button"
-                  accessibilityLabel={t('product.imageN', { n: i + 1, total: images.length })}
+                  accessibilityLabel={t('product.imageN', {
+                    n: i + 1,
+                    total: images.length,
+                  })}
                   accessibilityState={{ selected: i === imageIndex }}
-                  style={[styles.thumb, { backgroundColor: pastelFor(`${p.productId}${i}`) }, i === imageIndex && styles.thumbActive]}
+                  style={[styles.thumb, i === imageIndex && styles.thumbActive]}
                 >
                   <ImageWithFallback uri={uri} style={styles.thumbImg} fallbackIcon="image-outline" iconSize={16} />
                 </Pressable>
@@ -217,7 +207,12 @@ export default function ProductDetailsScreen({ navigation, route }) {
             <Stat label={t('product.store')} value={storeName} onPress={openStore} />
           </View>
 
-          <Pressable onPress={openStore} accessibilityRole="button" accessibilityLabel={t('product.soldBy', { store: storeName })} style={({ pressed }) => [styles.storeRow, pressed && styles.pressed]}>
+          <Pressable
+            onPress={openStore}
+            accessibilityRole="button"
+            accessibilityLabel={t('product.soldBy', { store: storeName })}
+            style={({ pressed }) => [styles.storeRow, pressed && styles.pressed]}
+          >
             <View style={styles.flex}>
               <AppText variant="caption" color={colors.textSecondary}>
                 {t('product.soldByLabel')}
@@ -264,7 +259,31 @@ export default function ProductDetailsScreen({ navigation, route }) {
               keyExtractor={(x) => x.id}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.moreList}
-              renderItem={({ item }) => <MoreTile item={item} onPress={() => navigation.push('ProductDetails', { storeId: item.storeId, productId: item.productId })} />}
+              renderItem={({ item }) => (
+                <ProductCard
+                  compact
+                  id={item.productId}
+                  name={item.name}
+                  unitLabel={item.unitLabel}
+                  imageUrl={item.imageUrl}
+                  price={item.price}
+                  mrp={item.mrp}
+                  outOfStock={item.stockStatus === 'out_of_stock'}
+                  addDisabled={closed}
+                  maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+                  quantityInCart={cart.quantityOf(item)}
+                  busy={cart.isBusy(item)}
+                  onPress={() =>
+                    navigation.push('ProductDetails', {
+                      storeId: item.storeId,
+                      productId: item.productId,
+                    })
+                  }
+                  onAdd={() => cart.add(item)}
+                  onIncrement={() => cart.increment(item)}
+                  onDecrement={() => cart.decrement(item)}
+                />
+              )}
             />
           </View>
         ) : null}
@@ -275,14 +294,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
           {qty > 0 ? (
             <>
               <QuantityStepper value={qty} max={max} busy={busy} onIncrement={() => cart.increment(p)} onDecrement={() => cart.decrement(p)} />
-              <Button
-                title={t('cart.viewCart')}
-                icon="cart-outline"
-                fullWidth={false}
-                onPress={() => navigation.navigate('Cart')}
-                style={styles.flex}
-                testID="details-view-cart"
-              />
+              <Button title={t('cart.viewCart')} icon="cart-outline" fullWidth={false} onPress={() => navigation.navigate('Cart')} style={styles.flex} testID="details-view-cart" />
             </>
           ) : (
             <>
@@ -314,39 +326,103 @@ export default function ProductDetailsScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: 120 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-  title: { flex: 1, marginLeft: spacing.xs },
+  header: { marginBottom: spacing.lg },
   flex: { flex: 1 },
   pressed: { opacity: 0.8 },
   dim: { opacity: 0.45 },
   gapXs: { marginTop: 2 },
   gapSm: { marginTop: spacing.sm },
   gapLg: { marginTop: spacing.lg },
-  heroCard: { height: 280, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  heroCard: {
+    height: 280,
+    borderRadius: radius.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: colors.surface,
+    ...shadows.card,
+  },
   heroImg: { width: '72%', height: '82%' },
-  off: { position: 'absolute', top: spacing.lg, right: spacing.lg },
+  off: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: colors.accent,
+    borderBottomRightRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
   thumbs: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  thumb: { width: 48, height: 48, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
+  thumb: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: colors.surface,
+  },
   thumbActive: { borderColor: colors.primary },
   thumbImg: { width: '80%', height: '80%' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg },
-  badges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, marginTop: spacing.md },
-  stats: { flexDirection: 'row', backgroundColor: colors.surfaceMuted, borderRadius: radius.lg, paddingVertical: spacing.md, paddingHorizontal: spacing.sm, marginTop: spacing.lg },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+  },
+  badges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+    marginTop: spacing.md,
+  },
+  stats: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    ...shadows.card,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.lg,
+  },
   statWrap: { flex: 1 },
   stat: { paddingHorizontal: spacing.xs, alignItems: 'center' },
   statValue: { marginTop: 2, textAlign: 'center' },
-  storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.lg, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border },
+  storeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    ...shadows.card,
+  },
   storeMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
   desc: { marginTop: spacing.xs, lineHeight: 22 },
   more: { marginTop: spacing.xl },
-  moreList: { paddingHorizontal: spacing.screen, gap: spacing.md },
-  tile: { width: 120 },
-  tileImg: { width: 120, height: 110, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
-  tileImgInner: { width: '75%', height: '75%' },
-  tileName: { marginTop: spacing.sm, minHeight: 34 },
-  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.screen, backgroundColor: colors.background },
+  moreList: {
+    paddingHorizontal: spacing.screen,
+    gap: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  barWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.screen,
+    backgroundColor: colors.background,
+  },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -356,8 +432,8 @@ const styles = StyleSheet.create({
     paddingRight: spacing.xs,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    ...shadows.soft,
+    backgroundColor: colors.surface,
+    ...shadows.raised,
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',

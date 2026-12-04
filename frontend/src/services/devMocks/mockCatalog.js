@@ -248,7 +248,16 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
       .filter((i, idx, arr) => arr.findIndex((x) => x.productId === i.productId) === idx)
       .slice(0, 10)
       .map(storeProduct);
-    return ok({ banners: stores.length ? banners() : [], categories: categories(), nearbyStores: stores.slice(0, 10), popularProducts: popular, radiusMetres: RADIUS_M });
+    // Top deals of the last 5 days (contract). The mock has no price history, so it ranks the
+    // current discounts at open in-range stores; a real backend applies the 5-day window.
+    const off = (sp) => (sp.mrp > sp.price ? (sp.mrp - sp.price) / sp.mrp : 0);
+    const topDeals = liveInventory().filter((i) => ids.has(i.storeId) && i.availableQuantity > 0)
+      .map(storeProduct)
+      .filter((sp) => off(sp) > 0)
+      .sort((a, b) => off(b) - off(a))
+      .filter((sp, idx, arr) => arr.findIndex((x) => x.productId === sp.productId) === idx)
+      .slice(0, 5);
+    return ok({ banners: stores.length ? banners() : [], categories: categories(), nearbyStores: stores.slice(0, 10), popularProducts: popular, topDeals, radiusMetres: RADIUS_M });
   }
 
   if (method === 'GET' && path === '/stores/nearby') {

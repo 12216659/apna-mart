@@ -79,9 +79,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
 
   return (
     <Screen padded={false}>
-      <View style={styles.pad}>
-        <Header title={t('orders.orderNumber', { number: o.orderNumber })} back onBack={back} large={false} />
-      </View>
+      <Header title={t('orders.orderNumber', { number: o.orderNumber })} back onBack={back} large={false} />
       <ScrollView contentContainerStyle={styles.scroll} refreshControl={<RefreshControl refreshing={order.isRefetching} onRefresh={order.refetch} tintColor={colors.primary} />}>
         <View style={styles.content}>
           <Card style={styles.hero}>
@@ -89,7 +87,11 @@ export default function OrderDetailsScreen({ navigation, route }) {
               <View style={styles.flex}>
                 <AppText variant="h2">{t(`order.status.${o.status}`, { defaultValue: o.status })}</AppText>
                 <AppText variant="bodySm" color={colors.textSecondary} style={styles.gapXs}>
-                  {t(statusHintKey(o), { store: o.store.name, partner: o.delivery?.partnerName ?? '', defaultValue: '' })}
+                  {t(statusHintKey(o), {
+                    store: o.store.name,
+                    partner: o.delivery?.partnerName ?? '',
+                    defaultValue: '',
+                  })}
                 </AppText>
               </View>
               <StatusBadge status={o.status} />
@@ -105,8 +107,25 @@ export default function OrderDetailsScreen({ navigation, route }) {
             ) : null}
           </Card>
 
-          {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('orders.rejectedBy', { store: o.store.name, reason: o.rejectReason })} style={styles.gapMd} /> : null}
-          {o.status === 'cancelled' && o.cancelReason ? <InlineAlert tone="info" message={t('track.cancel.youCancelled', { reason: o.cancelReason })} style={styles.gapMd} /> : null}
+          {o.status === 'rejected' && o.rejectReason ? (
+            <InlineAlert
+              tone="danger"
+              message={t('orders.rejectedBy', {
+                store: o.store.name,
+                reason: o.rejectReason,
+              })}
+              style={styles.gapMd}
+            />
+          ) : null}
+          {o.status === 'cancelled' && o.cancelReason ? (
+            <InlineAlert
+              tone="info"
+              message={t('track.cancel.youCancelled', {
+                reason: o.cancelReason,
+              })}
+              style={styles.gapMd}
+            />
+          ) : null}
 
           <View style={styles.gapMd}>
             <DeliveryCodeCard orderId={o.id} status={o.status} />
@@ -122,7 +141,13 @@ export default function OrderDetailsScreen({ navigation, route }) {
             <View style={styles.row}>
               <Ionicons name={isPickup ? 'storefront-outline' : 'location-outline'} size={18} color={colors.primary} />
               <View style={styles.flex}>
-                <AppText variant="bodyMedium">{isPickup ? o.store.name : t(`address.types.${o.address?.type}`, { defaultValue: '' })}</AppText>
+                <AppText variant="bodyMedium">
+                  {isPickup
+                    ? o.store.name
+                    : t(`address.types.${o.address?.type}`, {
+                        defaultValue: '',
+                      })}
+                </AppText>
                 <AppText variant="bodySm" color={colors.textSecondary}>
                   {isPickup ? o.pickup?.storeAddress : o.address ? formatAddress(o.address) : ''}
                 </AppText>
@@ -159,10 +184,17 @@ export default function OrderDetailsScreen({ navigation, route }) {
           <Card>
             <PriceBreakdown lines={o.priceLines} total={o.total} />
             <View style={[styles.row, styles.gapMd]}>
-              <Chip label={`${o.payment?.label} · ${o.payment?.status === 'paid' ? t('track.paid') : t('track.toPay')}`} icon="cash-outline" tone={o.payment?.status === 'paid' ? 'primary' : 'accent'} />
+              <Chip
+                label={`${o.payment?.label} · ${o.payment?.status === 'paid' ? t('track.paid') : t('track.toPay')}`}
+                icon="cash-outline"
+                tone={o.payment?.status === 'paid' ? 'primary' : 'accent'}
+              />
             </View>
             <AppText variant="caption" color={colors.textMuted} style={styles.gapSm}>
-              {t('track.placedAt', { time: formatDateTime(o.placedAt, lang), store: o.store.name })}
+              {t('track.placedAt', {
+                time: formatDateTime(o.placedAt, lang),
+                store: o.store.name,
+              })}
             </AppText>
           </Card>
 
@@ -194,7 +226,12 @@ export default function OrderDetailsScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: spacing.xxxl },
   hero: { marginTop: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -204,5 +241,10 @@ const styles = StyleSheet.create({
   gapSm: { marginTop: spacing.sm },
   gapMd: { marginTop: spacing.md },
   gapLg: { marginTop: spacing.lg },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.lg },
+  reasons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginVertical: spacing.lg,
+  },
 });

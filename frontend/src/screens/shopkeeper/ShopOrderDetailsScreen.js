@@ -79,9 +79,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
 
   return (
     <Screen padded={false}>
-      <View style={styles.pad}>
-        <Header title={t('orders.orderNumber', { number: o.orderNumber })} back />
-      </View>
+      <Header title={t('orders.orderNumber', { number: o.orderNumber })} back />
       <ScrollView contentContainerStyle={[styles.scroll, hasActions && styles.scrollWithBar]}>
         <View style={styles.content}>
           <Card elevated>
@@ -102,7 +100,15 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
 
           {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapMd} /> : null}
           {o.status === 'ready' ? <InlineAlert tone="info" message={t('shop.order.waitingPartner')} style={styles.gapMd} /> : null}
-          {o.delivery?.partnerName ? <InlineAlert tone="info" message={t('shop.order.partner', { name: o.delivery.partnerName })} style={styles.gapMd} /> : null}
+          {o.delivery?.partnerName ? (
+            <InlineAlert
+              tone="info"
+              message={t('shop.order.partner', {
+                name: o.delivery.partnerName,
+              })}
+              style={styles.gapMd}
+            />
+          ) : null}
           {o.status === 'ready_for_pickup' ? <InlineAlert tone="info" message={t('shop.order.waitingCustomer')} style={styles.gapMd} /> : null}
 
           {!isPickup && o.address ? (
@@ -161,7 +167,15 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
         <SafeAreaView edges={['bottom']} style={styles.barWrap}>
           <View style={[styles.bar, shadows.raised]}>
             {canReject ? (
-              <Button title={t('shop.order.reject')} variant="secondary" fullWidth={false} onPress={() => setRejectOpen(true)} disabled={orderAction.isPending} style={styles.flex} testID="order-reject" />
+              <Button
+                title={t('shop.order.reject')}
+                variant="secondary"
+                fullWidth={false}
+                onPress={() => setRejectOpen(true)}
+                disabled={orderAction.isPending}
+                style={styles.flex}
+                testID="order-reject"
+              />
             ) : null}
             {primary ? (
               <Button
@@ -209,16 +223,48 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: spacing.xxxl },
   scrollWithBar: { paddingBottom: 130 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexWrap: 'wrap',
+  },
   flex: { flex: 1 },
   flex2: { flex: 2 },
   gapSm: { marginTop: spacing.sm },
   gapMd: { marginTop: spacing.md },
   gapLg: { marginTop: spacing.lg },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.lg },
-  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.screen, backgroundColor: colors.background },
-  bar: { flexDirection: 'row', gap: spacing.md, padding: spacing.sm, marginBottom: spacing.md, borderRadius: radius.xl, backgroundColor: colors.surface, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  reasons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginVertical: spacing.lg,
+  },
+  barWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.screen,
+    backgroundColor: colors.background,
+  },
+  bar: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    padding: spacing.sm,
+    marginBottom: spacing.md,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
 });

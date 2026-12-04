@@ -5,20 +5,22 @@ import AppText from '../common/AppText';
 import ImageWithFallback from '../common/ImageWithFallback';
 import QuantityStepper from './QuantityStepper';
 import { discountPercent, formatCurrency } from '../../utils/format';
-import { colors, pastelFor, radius, spacing } from '../../theme';
+import { colors, radius, spacing } from '../../theme';
 
 /**
- * Product grid card (identity v2, quick-commerce layout): pastel image with an "x% OFF" tag,
- * an outlined ADD button (or stepper) overlapping the image's bottom-right corner, then pack
- * size, name and price. Price, stock and quantity in cart all come from the backend.
+ * Product card (identity v3, quick-commerce rail/grid card): a soft neutral photo well with an
+ * orange "x% OFF" tag and the pack size, an outlined green ADD button (or stepper) overlapping
+ * the well's bottom-right corner, then price + struck MRP, the name and (optionally) the store.
+ * Price, MRP, stock and quantity in cart all come from the backend; the % is display-only.
  */
 export default function ProductCard({
-  id,
+  id: _id,
   name,
   unitLabel,
   imageUrl,
   price,
   mrp,
+  storeName,
   outOfStock = false,
   addDisabled = false,
   maxQuantity,
@@ -28,38 +30,41 @@ export default function ProductCard({
   onAdd,
   onIncrement,
   onDecrement,
-  compact = false, // narrower cards in horizontal rails
+  compact = false, // fixed-width card for horizontal rails
+  width, // optional rail width override (e.g. three-up rails)
 }) {
   const { t } = useTranslation();
   const off = discountPercent(price, mrp);
   const disabled = outOfStock || addDisabled;
+  const sizing = compact ? [styles.compact, width ? { width } : null] : styles.fill;
   return (
-    <View style={[styles.card, compact ? styles.compact : styles.fill]}>
-      {/* Image and action are siblings (nested buttons are invalid on web). ADD overlaps the image edge. */}
+    <View style={[styles.card, sizing]}>
+      {/* Image and action are siblings (nested buttons are invalid on web). ADD overlaps the well's edge. */}
       <View style={styles.imgWrap}>
-        <Pressable
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`${name}, ${unitLabel || ''}, ${formatCurrency(price)}`}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${unitLabel || ''}, ${formatCurrency(price)}`} style={({ pressed }) => pressed && styles.pressed}>
           {/* aspectRatio lives on an inner View: on web it collapses when set on the Pressable itself. */}
-          <View style={[styles.imgBox, { backgroundColor: pastelFor(id) }]}>
-          <ImageWithFallback uri={imageUrl} style={[styles.img, outOfStock && styles.dim]} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
-          {off > 0 && !outOfStock ? (
-            <View style={styles.offTag}>
-              <AppText variant="micro" weight="extrabold" color={colors.textOnPrimary}>
-                {t('product.offTag', { percent: off })}
-              </AppText>
-            </View>
-          ) : null}
-          {outOfStock ? (
-            <View style={styles.oos}>
-              <AppText variant="micro" color={colors.textOnPrimary}>
-                {t('product.outOfStock')}
-              </AppText>
-            </View>
-          ) : null}
+          <View style={styles.imgBox}>
+            <ImageWithFallback uri={imageUrl} style={[styles.img, outOfStock && styles.dim]} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
+            {off > 0 && !outOfStock ? (
+              <View style={styles.offTag}>
+                <AppText variant="micro" weight="extrabold" color={colors.textPrimary}>
+                  {t('product.offTag', { percent: off })}
+                </AppText>
+              </View>
+            ) : null}
+            {outOfStock ? (
+              <View style={styles.oos}>
+                <AppText variant="micro" color={colors.textOnPrimary}>
+                  {t('product.outOfStock')}
+                </AppText>
+              </View>
+            ) : unitLabel ? (
+              <View style={styles.unit}>
+                <AppText variant="micro" weight="semibold" color={colors.textSecondary} numberOfLines={1}>
+                  {unitLabel}
+                </AppText>
+              </View>
+            ) : null}
           </View>
         </Pressable>
         <View style={styles.action}>
@@ -84,14 +89,6 @@ export default function ProductCard({
       </View>
       {/* Text repeats the image's action for a bigger tap area; hidden from screen readers (already announced). */}
       <Pressable onPress={onPress} accessible={false} importantForAccessibility="no-hide-descendants" style={styles.body}>
-        {unitLabel ? (
-          <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
-            {unitLabel}
-          </AppText>
-        ) : null}
-        <AppText variant="bodyMedium" numberOfLines={2} style={styles.name}>
-          {name}
-        </AppText>
         <View style={styles.prices}>
           <AppText variant="price">{formatCurrency(price)}</AppText>
           {mrp != null && Number(mrp) > Number(price) ? (
@@ -100,33 +97,78 @@ export default function ProductCard({
             </AppText>
           ) : null}
         </View>
+        <AppText variant="bodySm" weight="semibold" numberOfLines={2} style={styles.name}>
+          {name}
+        </AppText>
+        {storeName ? (
+          <AppText variant="micro" weight="semibold" color={colors.primary} numberOfLines={1} style={styles.store}>
+            {storeName}
+          </AppText>
+        ) : null}
       </Pressable>
     </View>
   );
 }
 
-const IMG_INSET = spacing.sm;
-
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: IMG_INSET },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: 6,
+  },
   fill: { flex: 1 }, // grid cells
   // Rails: fixed width and no flex (react-native-web collapses `flex: 0` + width to the padding).
-  compact: { width: 148 },
+  compact: { width: 132 },
   pressed: { opacity: 0.85 },
-  imgBox: { width: '100%', borderRadius: radius.md, aspectRatio: 1.05, alignItems: 'center', justifyContent: 'center' },
-  img: { width: '78%', height: '78%' },
+  imgBox: {
+    width: '100%',
+    borderRadius: radius.md,
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.imageWell,
+    overflow: 'hidden',
+  },
+  img: { width: '80%', height: '80%' },
   dim: { opacity: 0.4 },
-  offTag: { position: 'absolute', top: 0, left: 0, backgroundColor: colors.primary, borderTopLeftRadius: radius.md, borderBottomRightRadius: radius.md, paddingHorizontal: 6, paddingVertical: 3 },
-  oos: { position: 'absolute', bottom: spacing.sm, left: spacing.sm, backgroundColor: colors.dark, borderRadius: radius.xs, paddingHorizontal: 6, paddingVertical: 2 },
-  body: { marginTop: spacing.lg + 2 },
-  name: { minHeight: 40, marginTop: 2 },
-  prices: { flexDirection: 'row', alignItems: 'baseline', marginTop: spacing.xs, flexWrap: 'wrap' },
+  offTag: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    backgroundColor: colors.accent,
+    borderBottomRightRadius: radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+  },
+  unit: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    maxWidth: '55%',
+    backgroundColor: colors.glass,
+    borderRadius: radius.xs,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  oos: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    backgroundColor: colors.dark,
+    borderRadius: radius.xs,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  body: { marginTop: spacing.sm + 2, paddingHorizontal: 2 },
+  prices: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' },
   mrp: { textDecorationLine: 'line-through', marginLeft: spacing.xs },
+  name: { minHeight: 36, marginTop: 2, color: colors.textPrimary },
+  store: { marginTop: 2 },
   imgWrap: { position: 'relative' },
-  action: { position: 'absolute', right: 6, bottom: -14 },
+  action: { position: 'absolute', right: 4, bottom: -12 },
   add: {
-    minWidth: 68,
-    height: 32,
+    minWidth: 60,
+    height: 30,
     paddingHorizontal: spacing.md,
     borderRadius: radius.sm,
     borderWidth: 1.5,
@@ -136,5 +178,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   addPressed: { backgroundColor: colors.primaryTint },
-  addDisabled: { borderColor: colors.border, backgroundColor: colors.surfaceMuted },
+  addDisabled: {
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
 });

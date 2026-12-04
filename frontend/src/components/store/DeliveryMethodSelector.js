@@ -3,7 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from '../common/AppText';
-import { colors, radius, spacing } from '../../theme';
+import { colors, radius, shadows, spacing } from '../../theme';
 
 /**
  * Home Delivery vs Store Pickup. `options` come from the backend:
@@ -58,8 +58,19 @@ export default function DeliveryMethodSelector({ options = [], value, onChange }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
-  option: { flex: 1, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.lg, padding: spacing.md, backgroundColor: colors.surface },
-  selected: { borderColor: colors.primary, backgroundColor: colors.primaryTint },
+  option: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+    ...shadows.card,
+  },
+  selected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryTint,
+  },
   disabled: { opacity: 0.45 },
   head: { flexDirection: 'row', alignItems: 'center' },
   title: { flex: 1, marginLeft: spacing.sm },

@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
+import { useOnBrand } from './layoutContext';
 import { colors, radius, spacing } from '../../theme';
 
 const TONES = {
@@ -14,13 +15,19 @@ const TONES = {
 };
 
 /** Small tag (static) or filter chip (`onPress` + `selected`). `onDark` = for green headers. */
-export default function Chip({ label, tone = 'neutral', icon, selected, onPress, onDark = false, style, testID }) {
+export default function Chip({ label, tone = 'neutral', icon, selected, onPress, onDark: onDarkProp, style, testID }) {
+  const onBrand = useOnBrand();
+  const onDark = onDarkProp ?? onBrand; // filter chips inside the brand header
   const t = onDark
     ? selected
       ? { bg: colors.surface, fg: colors.primaryDark }
       : { bg: colors.onPrimarySubtle, fg: colors.textOnPrimary }
     : selected
-      ? { bg: colors.primaryTint, fg: colors.primaryDark, border: colors.primary }
+      ? {
+          bg: colors.primaryTint,
+          fg: colors.primaryDark,
+          border: colors.primary,
+        }
       : onPress
         ? { bg: colors.surface, fg: colors.textPrimary, border: colors.border } // filter chip at rest
         : TONES[tone] || TONES.neutral;
@@ -34,14 +41,7 @@ export default function Chip({ label, tone = 'neutral', icon, selected, onPress,
   );
   if (!onPress) return body;
   return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: Boolean(selected) }}
-      hitSlop={6}
-    >
+    <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: Boolean(selected) }} hitSlop={6}>
       {body}
     </Pressable>
   );
@@ -56,6 +56,12 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: radius.sm,
   },
-  interactive: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill, minHeight: 34, borderWidth: 1 },
+  interactive: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    minHeight: 34,
+    borderWidth: 1,
+  },
   icon: { marginRight: 4 },
 });

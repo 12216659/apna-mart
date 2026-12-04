@@ -23,10 +23,27 @@ export default function OrderTimeline({ steps = [], cancelled = false }) {
         return (
           <View key={step.key} style={styles.row} accessibilityLabel={t(`order.status.${step.key}`)}>
             <View style={styles.rail}>
-              <View style={[styles.dot, { borderColor: color, backgroundColor: step.done ? color : colors.surface }]}>
+              <View
+                style={[
+                  styles.dot,
+                  {
+                    borderColor: color,
+                    backgroundColor: step.done ? color : colors.surface,
+                  },
+                ]}
+              >
                 {icon ? <Ionicons name={icon} size={12} color={colors.textOnPrimary} /> : step.current ? <View style={[styles.inner, { backgroundColor: color }]} /> : null}
               </View>
-              {!last ? <View style={[styles.line, { backgroundColor: step.done ? colors.primary : colors.border }]} /> : null}
+              {!last ? (
+                <View
+                  style={[
+                    styles.line,
+                    {
+                      backgroundColor: step.done ? colors.primary : colors.border,
+                    },
+                  ]}
+                />
+              ) : null}
             </View>
             <View style={styles.text}>
               <AppText variant={step.current ? 'h3' : 'body'} color={step.done || step.current ? colors.textPrimary : colors.textSecondary}>
@@ -48,7 +65,14 @@ export default function OrderTimeline({ steps = [], cancelled = false }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', minHeight: 56 },
   rail: { width: 28, alignItems: 'center' },
-  dot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  dot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   inner: { width: 8, height: 8, borderRadius: 4 },
   line: { width: 2, flex: 1, marginVertical: 2 },
   text: { flex: 1, marginLeft: spacing.md, paddingBottom: spacing.md },

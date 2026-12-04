@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, AsyncContent, Chip, ConfirmDialog, IconButton, Screen, SearchBar, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
+import { AppText, AsyncContent, Chip, ConfirmDialog, Header, Screen, SearchBar, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
 import ProductRow from '../../../components/product/ProductRow';
 import StoreCard from '../../../components/store/StoreCard';
 import useDebounce from '../../../hooks/useDebounce';
 import useCartActions from '../../../hooks/useCartActions';
 import { flattenPages, usePopularSearches, useRecentSearches, useSearch } from '../../../hooks/useCatalog';
 import { SEARCH_DEBOUNCE_MS } from '../../../config/constants';
-import { colors, spacing } from '../../../theme';
+import { colors, radius, shadows, spacing } from '../../../theme';
 
 const SORTS = [
   ['relevance', 'search.sortRelevance'],
@@ -52,7 +52,12 @@ export default function SearchScreen({ navigation }) {
   const q = useDebounce(text, SEARCH_DEBOUNCE_MS);
   const recent = useRecentSearches();
   const popular = usePopularSearches();
-  const results = useSearch({ q, type, inStock: type === 'products' ? inStock : undefined, sort: type === 'products' ? sort : 'distance' });
+  const results = useSearch({
+    q,
+    type,
+    inStock: type === 'products' ? inStock : undefined,
+    sort: type === 'products' ? sort : 'distance',
+  });
   const cart = useCartActions();
   const list = flattenPages(results.data);
   const searching = q.trim().length >= 2;
@@ -66,12 +71,7 @@ export default function SearchScreen({ navigation }) {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <View style={styles.top}>
-        <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
-        <View style={styles.flex}>
-          <SearchBar value={text} onChangeText={setText} onSubmit={remember} placeholder={t('search.placeholder')} autoFocus testID="search-input" />
-        </View>
-      </View>
+      <Header back center={<SearchBar value={text} onChangeText={setText} onSubmit={remember} placeholder={t('search.placeholder')} autoFocus elevated testID="search-input" />} />
 
       {!searching ? (
         <ScrollView keyboardShouldPersistTaps="handled">
@@ -112,7 +112,11 @@ export default function SearchScreen({ navigation }) {
                 <SkeletonStoreRow />
               </View>
             }
-            empty={{ icon: 'search-outline', title: t('search.noResults', { q: q.trim() }), body: t('search.noResultsBody') }}
+            empty={{
+              icon: 'search-outline',
+              title: t('search.noResults', { q: q.trim() }),
+              body: t('search.noResultsBody'),
+            }}
           >
             <FlatList
               data={list}
@@ -128,13 +132,29 @@ export default function SearchScreen({ navigation }) {
               ListFooterComponent={results.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.more} /> : null}
               renderItem={({ item }) =>
                 type === 'stores' ? (
-                  <StoreCard {...item} onPress={() => (remember(), navigation.navigate('StoreDetails', { storeId: item.id }))} />
+                  <View style={styles.resultCard}>
+                    <StoreCard
+                      {...item}
+                      onPress={() => (
+                        remember(),
+                        navigation.navigate('StoreDetails', {
+                          storeId: item.id,
+                        })
+                      )}
+                    />
+                  </View>
                 ) : (
                   <ProductRow
                     product={item}
                     quantityInCart={cart.quantityOf(item)}
                     busy={cart.isBusy(item)}
-                    onPress={() => (remember(), navigation.navigate('ProductDetails', { storeId: item.storeId, productId: item.productId }))}
+                    onPress={() => (
+                      remember(),
+                      navigation.navigate('ProductDetails', {
+                        storeId: item.storeId,
+                        productId: item.productId,
+                      })
+                    )}
                     onAdd={() => (remember(), cart.add(item))}
                     onIncrement={() => cart.increment(item)}
                     onDecrement={() => cart.decrement(item)}
@@ -151,14 +171,28 @@ export default function SearchScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
   flex: { flex: 1 },
+  resultCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    ...shadows.card,
+  },
   hint: { marginTop: spacing.sm },
   section: { marginTop: spacing.xl },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   filterScroll: { flexGrow: 0, marginHorizontal: -spacing.screen },
-  filters: { gap: spacing.sm, paddingHorizontal: spacing.screen, paddingBottom: spacing.sm },
+  filters: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.screen,
+    paddingBottom: spacing.sm,
+  },
   list: { paddingBottom: spacing.xxxl },
   more: { marginVertical: spacing.lg },
 });

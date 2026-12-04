@@ -4,15 +4,18 @@ import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
 import { useCart } from '../../context/CartContext';
+import { useOnBrand } from './layoutContext';
 import { colors, radius } from '../../theme';
 
 /**
- * Header cart button (identity v2): bag icon in a rounded square with a marigold count badge.
- * `onDark` = translucent white on the teal header; default = outlined on white headers.
+ * Header cart button (identity v3): bag icon in a rounded square with a marigold count badge.
+ * `onDark` = translucent white on the green header (automatic inside <Header>); default = outlined on white headers.
  * The count comes from CartContext (synced everywhere).
  */
-export default function CartButton({ onPress, onDark = false, testID }) {
+export default function CartButton({ onPress, onDark: onDarkProp, testID }) {
   const { t } = useTranslation();
+  const onBrand = useOnBrand();
+  const onDark = onDarkProp ?? onBrand; // frosted automatically inside the brand header
   const { itemCount } = useCart();
   return (
     <Pressable
@@ -36,8 +39,18 @@ export default function CartButton({ onPress, onDark = false, testID }) {
 }
 
 const styles = StyleSheet.create({
-  box: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  onLight: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  box: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  onLight: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   onDark: { backgroundColor: colors.onPrimarySubtle },
   pressed: { opacity: 0.75 },
   badge: {

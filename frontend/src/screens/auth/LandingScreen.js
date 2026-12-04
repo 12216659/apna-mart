@@ -43,7 +43,7 @@ export default function LandingScreen({ navigation }) {
               <LanguageMenu onDark />
             </View>
           </SafeAreaView>
-          <AppText variant="body" color={colors.textOnPrimary} style={styles.tagline}>
+          <AppText variant="body" weight="semibold" color={colors.onPrimaryMuted} style={styles.tagline}>
             {t('app.tagline')}
           </AppText>
           <View style={styles.illustration}>
@@ -67,7 +67,6 @@ export default function LandingScreen({ navigation }) {
           <SectionHeader title={t('landing.partnerTitle')} />
           <PartnerRow icon="storefront-outline" label={t('landing.sellCta')} onPress={() => navigation.navigate('ShopkeeperRegister')} />
           <PartnerRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
-
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -78,20 +77,43 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, paddingBottom: spacing.xxxl },
   hero: {
-    backgroundColor: colors.primary,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    backgroundColor: colors.headerTop,
+    borderBottomLeftRadius: radius.header,
+    borderBottomRightRadius: radius.header,
     paddingHorizontal: spacing.screen,
     paddingBottom: spacing.xl,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', paddingTop: spacing.md },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: spacing.md,
+  },
   brand: { marginLeft: spacing.sm, flex: 1, letterSpacing: 1 },
-  tagline: { marginTop: spacing.sm, opacity: 0.92 },
+  tagline: { marginTop: spacing.sm },
   illustration: { alignItems: 'center', marginTop: spacing.md },
-  content: { paddingHorizontal: spacing.screen, paddingTop: spacing.xxl, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.xxl,
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
   body: { marginTop: spacing.sm },
   actions: { gap: spacing.md, marginTop: spacing.xxl },
-  partner: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, marginBottom: spacing.sm },
-  partnerIcon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center', marginRight: spacing.md },
+  partner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  partnerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: spacing.md,
+  },
   flex: { flex: 1 },
 });

@@ -10,12 +10,14 @@ import { AccountLinks, AppText, Avatar, Card, Chip, ConfirmDialog, Header, Scree
 import { useAuth } from '../../../context/AuthContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { LANGUAGES } from '../../../config/constants';
-import { colors, spacing } from '../../../theme';
+import { colors, radius, spacing } from '../../../theme';
 
 function Row({ icon, label, onPress, danger, testID }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={20} color={danger ? colors.danger : colors.textPrimary} />
+      <View style={[styles.rowIcon, danger && styles.rowIconDanger]}>
+        <Ionicons name={icon} size={18} color={danger ? colors.danger : colors.primaryDark} />
+      </View>
       <AppText variant="bodyMedium" color={danger ? colors.danger : colors.textPrimary} style={styles.rowLabel}>
         {label}
       </AppText>
@@ -38,25 +40,26 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <Screen scroll>
-      <Header title={t('profile.title')} />
-      <Card elevated style={styles.identity}>
-        <Avatar uri={user?.avatarUrl} name={user?.fullName} size={64} />
-        <View style={styles.identityText}>
-          <AppText variant="h2" numberOfLines={1}>
-            {user?.fullName}
-          </AppText>
-          {user?.username ? (
-            <AppText variant="bodySm" color={colors.textSecondary}>
-              @{user.username}
+      <Header title={t('profile.title')}>
+        <View style={styles.identity}>
+          <Avatar uri={user?.avatarUrl} name={user?.fullName} size={64} background={colors.surface} />
+          <View style={styles.identityText}>
+            <AppText variant="h2" color={colors.textOnPrimary} numberOfLines={1}>
+              {user?.fullName}
             </AppText>
-          ) : null}
-          {user?.phoneMasked || user?.phone ? (
-            <AppText variant="bodySm" color={colors.textSecondary}>
-              {user.phoneMasked || user.phone}
-            </AppText>
-          ) : null}
+            {user?.username ? (
+              <AppText variant="bodySm" color={colors.onPrimaryMuted}>
+                @{user.username}
+              </AppText>
+            ) : null}
+            {user?.phoneMasked || user?.phone ? (
+              <AppText variant="bodySm" color={colors.onPrimaryMuted}>
+                {user.phoneMasked || user.phone}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-      </Card>
+      </Header>
 
       <SectionHeader title={t('profile.account')} />
       <Card padded={false}>
@@ -85,15 +88,7 @@ export default function ProfileScreen({ navigation }) {
         {t('app.name')} · v{Constants.expoConfig?.version}
       </AppText>
 
-      <ConfirmDialog
-        visible={confirm}
-        title={t('profile.logoutConfirm')}
-        confirmLabel={t('profile.logout')}
-        destructive
-        loading={loggingOut}
-        onCancel={() => setConfirm(false)}
-        onConfirm={doLogout}
-      />
+      <ConfirmDialog visible={confirm} title={t('profile.logoutConfirm')} confirmLabel={t('profile.logout')} destructive loading={loggingOut} onCancel={() => setConfirm(false)} onConfirm={doLogout} />
     </Screen>
   );
 }
@@ -101,10 +96,29 @@ export default function ProfileScreen({ navigation }) {
 const styles = StyleSheet.create({
   identity: { flexDirection: 'row', alignItems: 'center' },
   identityText: { flex: 1, marginLeft: spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: spacing.lg },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
+  },
+  rowIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.md,
+    backgroundColor: colors.primaryTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowIconDanger: { backgroundColor: colors.dangerTint },
   pressed: { backgroundColor: colors.surfaceMuted },
   rowLabel: { flex: 1, marginLeft: spacing.md },
-  langs: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm, flexWrap: 'wrap' },
+  langs: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    flexWrap: 'wrap',
+  },
   gapTop: { marginTop: spacing.md },
   version: { marginTop: spacing.xl },
 });

@@ -2,16 +2,59 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
+import { useOnBrand } from './layoutContext';
 import { colors, radius, spacing, touchTarget } from '../../theme';
 
 const VARIANTS = {
-  primary: { bg: colors.primary, pressed: colors.primaryDark, fg: colors.textOnPrimary, border: 'transparent' },
-  secondary: { bg: colors.primaryTint, pressed: colors.primarySoft, fg: colors.primaryDark, border: 'transparent' },
-  outline: { bg: colors.surface, pressed: colors.surfaceMuted, fg: colors.primary, border: colors.primary },
-  ghost: { bg: 'transparent', pressed: colors.surfaceMuted, fg: colors.primary, border: 'transparent' },
-  danger: { bg: colors.danger, pressed: '#B91C1C', fg: colors.textOnPrimary, border: 'transparent' },
-  accent: { bg: colors.accent, pressed: '#E0901A', fg: colors.dark, border: 'transparent' },
-  dark: { bg: colors.dark, pressed: '#000', fg: colors.textOnPrimary, border: 'transparent' },
+  primary: {
+    bg: colors.primary,
+    pressed: colors.primaryDark,
+    fg: colors.textOnPrimary,
+    border: 'transparent',
+  },
+  secondary: {
+    bg: colors.primaryTint,
+    pressed: colors.primarySoft,
+    fg: colors.primaryDark,
+    border: 'transparent',
+  },
+  outline: {
+    bg: colors.surface,
+    pressed: colors.surfaceMuted,
+    fg: colors.primary,
+    border: colors.primary,
+  },
+  ghost: {
+    bg: 'transparent',
+    pressed: colors.surfaceMuted,
+    fg: colors.primary,
+    border: 'transparent',
+  },
+  danger: {
+    bg: colors.danger,
+    pressed: colors.dangerDark,
+    fg: colors.textOnPrimary,
+    border: 'transparent',
+  },
+  accent: {
+    bg: colors.accent,
+    pressed: colors.accentDark,
+    fg: colors.dark,
+    border: 'transparent',
+  },
+  dark: {
+    bg: colors.dark,
+    pressed: '#000',
+    fg: colors.textOnPrimary,
+    border: 'transparent',
+  },
+};
+
+const ON_BRAND = {
+  bg: colors.onPrimarySubtle,
+  pressed: colors.onPrimarySubtle,
+  fg: colors.textOnPrimary,
+  border: 'transparent',
 };
 
 const SIZES = {
@@ -20,21 +63,10 @@ const SIZES = {
   lg: { height: 54, px: spacing.xl, icon: 20 },
 };
 
-export default function Button({
-  title,
-  onPress,
-  variant = 'primary',
-  size = 'md',
-  icon,
-  iconRight,
-  loading = false,
-  disabled = false,
-  fullWidth = true,
-  accessibilityLabel,
-  style,
-  testID,
-}) {
-  const v = VARIANTS[variant] || VARIANTS.primary;
+export default function Button({ title, onPress, variant = 'primary', size = 'md', icon, iconRight, loading = false, disabled = false, fullWidth = true, accessibilityLabel, style, testID }) {
+  const onBrand = useOnBrand();
+  // On the green header, light variants read as frosted white (e.g. "Clear" in Cart's header).
+  const v = onBrand && ['ghost', 'secondary', 'outline'].includes(variant) ? ON_BRAND : VARIANTS[variant] || VARIANTS.primary;
   const s = SIZES[size] || SIZES.md;
   const inactive = disabled || loading;
 
@@ -76,7 +108,12 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.md, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  base: {
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   row: { flexDirection: 'row', alignItems: 'center' },
   iconLeft: { marginRight: spacing.sm },
   iconRight: { marginLeft: spacing.sm },

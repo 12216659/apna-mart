@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, ConfirmDialog, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../../components/common';
+import { AppText, Avatar, Button, Card, ConfirmDialog, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../../components/common';
 import CartItemRow from '../../../components/order/CartItemRow';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
 import DeliveryMethodSelector from '../../../components/store/DeliveryMethodSelector';
@@ -15,7 +15,7 @@ import { useCheckoutPreview } from '../../../hooks/useOrders';
 import { useCart } from '../../../context/CartContext';
 import { errorMessage } from '../../../utils/errorMessage';
 import { formatCurrency } from '../../../utils/format';
-import { colors, radius, shadows, spacing } from '../../../theme';
+import { colors, pastelFor, radius, shadows, spacing } from '../../../theme';
 
 // Address problems are solved on the Checkout screen, not here.
 const CART_BLOCKERS = ['STORE_CLOSED', 'ITEM_UNAVAILABLE', 'BELOW_MINIMUM'];
@@ -28,8 +28,18 @@ export function fulfilmentOptionsFrom(preview, t) {
   const o = preview?.fulfilmentOptions;
   if (!o) return [];
   return [
-    { method: 'delivery', available: o.delivery?.available, feeLabel: o.delivery?.feeLabel, description: o.delivery?.available ? o.delivery?.description : t('store.notOffered') },
-    { method: 'pickup', available: o.pickup?.available, feeLabel: null, description: o.pickup?.available ? o.pickup?.instructions : t('store.notOffered') },
+    {
+      method: 'delivery',
+      available: o.delivery?.available,
+      feeLabel: o.delivery?.feeLabel,
+      description: o.delivery?.available ? o.delivery?.description : t('store.notOffered'),
+    },
+    {
+      method: 'pickup',
+      available: o.pickup?.available,
+      feeLabel: null,
+      description: o.pickup?.available ? o.pickup?.instructions : t('store.notOffered'),
+    },
   ];
 }
 
@@ -91,17 +101,12 @@ export default function CartScreen({ navigation }) {
 
   return (
     <Screen padded={false}>
-      <View style={styles.pad}>
-        <Header
-          title={t('cart.title')}
-          back
-          right={<Button title={t('cart.clear')} variant="ghost" size="sm" fullWidth={false} onPress={() => setConfirmClear(true)} testID="cart-clear" />}
-        />
-      </View>
+      <Header title={t('cart.title')} back right={<Button title={t('cart.clear')} variant="ghost" size="sm" fullWidth={false} onPress={() => setConfirmClear(true)} testID="cart-clear" />} />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.content}>
           <Card elevated style={styles.store}>
             <View style={styles.storeRow}>
+              <Avatar name={c.store?.name} uri={c.store?.logoUrl} size={48} shape="square" background={pastelFor(storeId)} />
               <View style={styles.flex}>
                 <AppText variant="caption" color={colors.textSecondary}>
                   {t('cart.from')}
@@ -122,17 +127,24 @@ export default function CartScreen({ navigation }) {
           ) : null}
 
           <SectionHeader title={t('cart.items', { count: itemCount })} />
-          {c.items.map((item) => (
-            <CartItemRow
-              key={item.productId}
-              item={item}
-              issue={issues[item.productId]}
-              busy={cart.isBusy(item)}
-              onPress={() => navigation.navigate('ProductDetails', { storeId, productId: item.productId })}
-              onIncrement={() => cart.increment(asProduct(item))}
-              onDecrement={() => cart.decrement(asProduct(item))}
-            />
-          ))}
+          <Card padded={false} style={styles.items}>
+            {c.items.map((item) => (
+              <CartItemRow
+                key={item.productId}
+                item={item}
+                issue={issues[item.productId]}
+                busy={cart.isBusy(item)}
+                onPress={() =>
+                  navigation.navigate('ProductDetails', {
+                    storeId,
+                    productId: item.productId,
+                  })
+                }
+                onIncrement={() => cart.increment(asProduct(item))}
+                onDecrement={() => cart.decrement(asProduct(item))}
+              />
+            ))}
+          </Card>
 
           {blockers.map((b) => (
             <InlineAlert key={b.code} tone="warning" message={b.message} style={styles.alert} />
@@ -179,14 +191,27 @@ export default function CartScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   pad: { paddingHorizontal: spacing.screen },
-  content: { paddingHorizontal: spacing.screen, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  content: {
+    paddingHorizontal: spacing.screen,
+    width: '100%',
+    maxWidth: 720,
+    alignSelf: 'center',
+  },
   scroll: { paddingBottom: 140 },
   flex: { flex: 1 },
   store: { marginTop: spacing.xs },
   storeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  items: { paddingHorizontal: spacing.md },
   alert: { marginTop: spacing.md },
   bill: { marginBottom: spacing.lg },
-  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.screen, backgroundColor: colors.background },
+  barWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing.screen,
+    backgroundColor: colors.background,
+  },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

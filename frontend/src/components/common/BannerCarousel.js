@@ -1,20 +1,35 @@
-import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
 import ImageWithFallback from './ImageWithFallback';
+import PressableScale from './PressableScale';
 import { colors, radius, spacing } from '../../theme';
 
+// Green banners are brand/fresh; orange banners are offers (orange = promotions).
 const TONES = {
-  green: { bg: colors.primaryDark, fg: colors.textOnPrimary, icon: 'leaf' },
-  orange: { bg: colors.accent, fg: colors.textPrimary, icon: 'pricetag' },
+  green: {
+    bg: colors.primaryTint,
+    fg: colors.textPrimary,
+    sub: colors.primaryDark,
+    icon: 'leaf',
+  },
+  orange: {
+    bg: colors.accentTint,
+    fg: colors.textPrimary,
+    sub: colors.accentText,
+    icon: 'pricetag',
+  },
 };
 
 /**
- * Promo banners from the backend (reference: horizontal banner with the next one peeking).
- * Text from the backend on the left; the banner illustration (imageUrl) on the right.
+ * Featured promo cards from the backend (reference: "Featured this week" / "Enjoy up to 60% OFF"
+ * cards with the next one peeking). Backend title + subtitle and a dark "Shop now" pill on the
+ * left, the banner artwork (imageUrl) on the right; springs on press.
  */
 export default function BannerCarousel({ banners = [], onPress }) {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const cardWidth = Math.min(width - spacing.screen * 2 - 36, 520);
   if (!banners.length) return null;
@@ -30,21 +45,27 @@ export default function BannerCarousel({ banners = [], onPress }) {
       renderItem={({ item }) => {
         const tone = TONES[item.tone] || TONES.green;
         return (
-          <Pressable
+          <PressableScale
             onPress={() => onPress?.(item)}
             accessibilityRole="button"
             accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
-            style={({ pressed }) => [styles.card, { width: cardWidth, backgroundColor: tone.bg, opacity: pressed ? 0.9 : 1 }]}
+            scaleTo={0.98}
+            style={[styles.card, { width: cardWidth, backgroundColor: tone.bg }]}
           >
             <View style={styles.text}>
               <AppText variant="h2" color={tone.fg} numberOfLines={2}>
                 {item.title}
               </AppText>
               {item.subtitle ? (
-                <AppText variant="bodySm" color={tone.fg} numberOfLines={2} style={styles.sub}>
+                <AppText variant="bodySm" weight="semibold" color={tone.sub} numberOfLines={2} style={styles.sub}>
                   {item.subtitle}
                 </AppText>
               ) : null}
+              <View style={styles.cta}>
+                <AppText variant="label" color={colors.textOnPrimary}>
+                  {t('home.shopNow')}
+                </AppText>
+              </View>
             </View>
             {item.imageUrl ? (
               <ImageWithFallback uri={item.imageUrl} style={styles.art} fallbackIcon={tone.icon} iconColor={tone.fg} />
@@ -53,7 +74,7 @@ export default function BannerCarousel({ banners = [], onPress }) {
                 <Ionicons name={tone.icon} size={40} color={tone.fg} />
               </View>
             )}
-          </Pressable>
+          </PressableScale>
         );
       }}
     />
@@ -62,9 +83,31 @@ export default function BannerCarousel({ banners = [], onPress }) {
 
 const styles = StyleSheet.create({
   list: { gap: spacing.md, paddingRight: spacing.screen },
-  card: { height: 128, borderRadius: radius.lg, flexDirection: 'row', alignItems: 'center', padding: spacing.lg, overflow: 'hidden' },
+  card: {
+    height: 150,
+    borderRadius: radius.xl,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: spacing.lg,
+    overflow: 'hidden',
+  },
   text: { flex: 1 },
-  sub: { marginTop: spacing.xs, opacity: 0.9 },
-  art: { width: 120, height: 120, marginRight: -spacing.sm },
-  iconCircle: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.onPrimarySubtle, alignItems: 'center', justifyContent: 'center' },
+  sub: { marginTop: spacing.xs },
+  cta: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+    backgroundColor: colors.dark,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  art: { width: 128, height: 128, marginRight: -spacing.sm },
+  iconCircle: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

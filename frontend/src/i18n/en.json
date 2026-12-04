@@ -200,7 +200,10 @@
       "storeUnreachable": "Store can't be reached",
       "customerRequest": "Customer asked to cancel",
       "suspectedFraud": "Suspected fraudulent order",
-      "other": "Other reason"
+      "other": "Other reason",
+      "unsafe": "Unsafe or restricted item",
+      "misleading": "Misleading listing",
+      "notAllowed": "Not allowed on Apna Mart"
     },
     "store": {
       "owner": "Owner",
@@ -276,6 +279,45 @@
       "v": {
         "commission": "Enter a percentage from 0 to 30 (one decimal).",
         "payout": "Enter a whole rupee amount from 0 to 200."
+      }
+    },
+    "cat": {
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down",
+      "name": "Category name",
+      "hidden": "Hidden",
+      "products_one": "{{count}} product",
+      "products_other": "{{count}} products",
+      "rename": "Rename",
+      "visible": "{{name}} visible to customers",
+      "added": "Category added",
+      "hint": "Customers see categories in this order. Hiding one removes it from the app immediately.",
+      "shown": "{{name}} is visible to customers again",
+      "hiddenToast": "{{name}} is hidden from customers",
+      "newPlaceholder": "New category name",
+      "add": "Add",
+      "pageHint": "Manage categories and hide any product that shouldn't be sold.",
+      "tab": "Categories"
+    },
+    "prod": {
+      "blockedToast": "{{name}} is hidden from customers",
+      "restoredToast": "{{name}} is visible again",
+      "search": "Search products",
+      "empty": "No products found",
+      "addedBy": "Added by {{store}}",
+      "inStores_one": "In {{count}} store",
+      "inStores_other": "In {{count}} stores",
+      "hidden": "Hidden",
+      "shopAdded": "Shop-added",
+      "restore": "Restore",
+      "hide": "Hide",
+      "hideTitle": "Hide {{name}}?",
+      "hideBody": "Customers won't see this product in any store until you restore it.",
+      "tab": "Products",
+      "filters": {
+        "all": "All",
+        "shop": "Shop-added",
+        "blocked": "Hidden"
       }
     }
   },
@@ -581,7 +623,25 @@
     "noStoresBody": "Apna Mart only shows stores within 500 m of your location. Try another location nearby.",
     "changeLocation": "Change location",
     "notifications": "Notifications",
-    "radiusShort": "Stores within {{radius}}"
+    "radiusShort": "Stores within {{radius}}",
+    "brand": "APNA MART",
+    "tagline": "Apni Dukaan, Ab Aapke Paas",
+    "storesNearby_one": "{{count}} store within {{radius}}",
+    "storesNearby_other": "{{count}} stores within {{radius}}",
+    "allTab": "All",
+    "shopCategory": "Shop now",
+    "bestDeals": "Best deals near you",
+    "bestDealsSub": "Biggest price drops at stores around you",
+    "browseAllStores": "Browse all stores",
+    "featured": "Featured this week",
+    "shopNow": "Shop now",
+    "spotlight": "Stores in spotlight",
+    "spotlightSub": "Kirana stores within walking distance",
+    "profile": "Profile",
+    "madeWithLove": "Made with love for your neighbourhood",
+    "categoryTabs": "Category shortcuts",
+    "topDealsKicker": "TOP DEALS · LAST 5 DAYS",
+    "dealN": "Deal {{n}} of {{count}}"
   },
   "stores": {
     "title": "Stores near you",
@@ -827,6 +887,7 @@
       "empty": "No products yet",
       "visible": "Visible",
       "hiddenShort": "Hidden",
+      "blocked": "Blocked",
       "visibleNamed": "Show {{name}} to customers",
       "hidden": "{{name}} is hidden from customers",
       "shown": "{{name}} is visible to customers"

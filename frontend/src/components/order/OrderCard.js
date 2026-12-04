@@ -10,11 +10,11 @@ import { useLanguage } from '../../context/LanguageContext';
 import { colors, spacing } from '../../theme';
 
 /** My Orders card: id, store, date, item count, total, status; optional Track action. */
-export default function OrderCard({ orderNumber, storeName, placedAt, itemCount, total, status, paymentStatusLabel, onPress, onTrack, trackLabel }) {
+export default function OrderCard({ orderNumber, storeName, placedAt, itemCount, total, status, paymentStatusLabel, onPress, onTrack, trackLabel, testID }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   return (
-    <Card onPress={onPress} elevated style={styles.card} accessibilityLabel={`${storeName} ${orderNumber}`}>
+    <Card onPress={onPress} elevated style={styles.card} accessibilityLabel={`${storeName} ${orderNumber}`} testID={testID}>
       <View style={styles.row}>
         <AppText variant="h3" style={styles.flex} numberOfLines={1}>
           {storeName}
