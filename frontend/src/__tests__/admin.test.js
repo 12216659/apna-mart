@@ -132,8 +132,11 @@ describe('orders, settings and reports', () => {
     expect(cancelled).toMatchObject({ status: 'cancelled', cancelledBy: 'admin', canAdminCancel: false });
 
     const second = await placePickupOrder();
+    const { code } = await orders.getPickupOtp(second.id);
     await switchTo('shop_dev');
-    for (const a of ['accept', 'start_preparing', 'mark_ready', 'mark_collected']) await shop.orderAction(second.id, a);
+    for (const a of ['accept', 'start_preparing', 'mark_ready']) await shop.orderAction(second.id, a);
+    await shop.verifyPickupOtp(second.id, code);
+    await shop.orderAction(second.id, 'mark_collected');
     await switchTo('admin_dev');
     await expect(admin.cancelOrder(second.id, 'Customer asked to cancel')).rejects.toMatchObject({ code: 'CANNOT_CANCEL' });
 

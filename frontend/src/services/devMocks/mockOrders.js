@@ -93,13 +93,14 @@ function summary(o) {
     status: o.status,
     fulfilment: o.fulfilment,
     paymentStatusLabel: o.payment.label,
+    pickupVerified: Boolean(o.pickupVerifiedAt),
   };
 }
 
 const sameRequest = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Partner details others may see (no ids, no live location – tracking comes with F9). */
 export const deliveryView = (d) => (d ? { partnerName: d.partnerName, assignedAt: d.assignedAt, pickedUpAt: d.pickedUpAt ?? null, deliveredAt: d.deliveredAt ?? null } : null);
-const publicOrder = ({ userId: _u, delivery, ...o }) => ({ ...o, delivery: deliveryView(delivery) });
+const publicOrder = ({ userId: _u, delivery, pickupVerifiedBy: _v, ...o }) => ({ ...o, delivery: deliveryView(delivery) });
 
 export async function handleOrders(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/checkout') && !path.startsWith('/orders')) return null;
@@ -177,6 +178,8 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     db.orders.unshift(order);
     // Delivery orders get their OTP now, so the customer can see it from the start (F9 fix).
     if (order.fulfilment === 'delivery') await issueOtp(db, order);
+    // Store-pickup orders get their own, separate pickup OTP (customer → shopkeeper at the counter).
+    if (order.fulfilment === 'pickup') await issueOtp(db, order, { kind: 'pickup' });
     const owner = db.users.find((u) => u.storeId === order.store.id);
     notify(db, user.id, 'order_placed', { title: 'Order placed', body: `${order.store.name} has your order ${order.orderNumber}.`, params: { number: order.orderNumber, store: order.store.name }, data: { orderId: order.id } });
     notify(db, owner?.id, 'new_order', { title: 'New order', body: `Order ${order.orderNumber}: ${order.itemCount} items, ₹${order.total}.`, params: { number: order.orderNumber, count: order.itemCount, total: order.total }, data: { orderId: order.id } });
@@ -198,7 +201,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
   }
 
-  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/cancel)?$/.exec(path);
+  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/pickup-otp|\/pickup-otp\/regenerate|\/cancel)?$/.exec(path);
   if (!m) return null;
   const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
   if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
@@ -229,6 +232,32 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok(customerView(otpRecord(db, order.id)));
   }
 
+  // ---- Store pickup OTP: customer-only; the shopkeeper verifies it but can never read it ----
+  if (m[2] === '/pickup-otp' || m[2] === '/pickup-otp/regenerate') {
+    if (order.fulfilment !== 'pickup') return fail(409, 'NOT_PICKUP_ORDER', 'This is a delivery order. Use the delivery OTP instead.');
+    let rec = otpRecord(db, order.id, 'pickup');
+    // Pickup orders placed before pickup OTPs existed get one the first time the customer looks.
+    if (!rec && PICKUP_OTP_VISIBLE.includes(order.status)) {
+      await issueOtp(db, order, { kind: 'pickup' });
+      await save();
+      rec = otpRecord(db, order.id, 'pickup');
+    }
+    if (!rec) return fail(409, 'OTP_NOT_AVAILABLE', 'There is no pickup OTP for this order.');
+    if (method === 'GET' && m[2] === '/pickup-otp') return ok(customerView(rec)); // also after use: { verified: true, code: null }
+    if (method === 'POST' && m[2] === '/pickup-otp/regenerate') {
+      if (!PICKUP_OTP_VISIBLE.includes(order.status)) return fail(409, 'OTP_NOT_AVAILABLE', 'There is no pickup OTP for this order.');
+      const can = canRegenerate(rec);
+      if (!can.ok) {
+        const msg = can.code === 'OTP_REGEN_TOO_SOON' ? `Please wait ${can.retryAfterSeconds} s before asking for a new OTP.` : 'You can’t get another OTP for this order. Please contact support.';
+        return fail(can.code === 'OTP_NOT_AVAILABLE' ? 409 : 429, can.code, msg, { details: { retryAfterSeconds: can.retryAfterSeconds ?? null } });
+      }
+      await issueOtp(db, order, { kind: 'pickup', regenerations: rec.regenerations + 1 });
+      await save();
+      return ok(customerView(otpRecord(db, order.id, 'pickup')));
+    }
+    return null;
+  }
+
   if (method === 'POST' && m[2] === '/cancel') {
     if (order.status !== 'placed') return fail(409, 'CANNOT_CANCEL', 'The store has already started on this order, so it can’t be cancelled in the app. Please contact support.');
     const reason = String(body.reason || '').trim();
@@ -254,6 +283,8 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
 // The customer sees the OTP for the whole life of an active delivery order.
 const OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'out_for_delivery'];
 const LIVE = ['assigned', 'picked_up', 'out_for_delivery'];
+// The pickup OTP is shown until the shopkeeper verifies it (then the order is collected).
+export const PICKUP_OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready_for_pickup'];
 const LOCATION_STALE_MS = 2 * 60 * 1000;
 
 /** Live view of one order: map points, partner (name, vehicle, last fix) and status. */
@@ -268,6 +299,7 @@ function tracking(db, o) {
     orderNumber: o.orderNumber,
     status: o.status,
     fulfilment: o.fulfilment,
+    pickupVerified: Boolean(o.pickupVerifiedAt),
     statusHistory: o.statusHistory,
     store: { name: s.name, address: s.address, latitude: s.latitude, longitude: s.longitude },
     destination: o.fulfilment === 'delivery' && o.address ? { latitude: o.address.latitude, longitude: o.address.longitude, label: [o.address.house, o.address.area].filter(Boolean).join(', ') } : null,

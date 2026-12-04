@@ -89,6 +89,9 @@ export const ACTIVE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 're
 export const CODE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'out_for_delivery'];
 export const showsDeliveryCode = (status, fulfilment = 'delivery') => fulfilment === 'delivery' && CODE_STATUSES.includes(status);
 export const isActive = (status) => ACTIVE_STATUSES.includes(status);
+// Store pickup orders: the customer's pickup OTP is shown until the shopkeeper verifies it.
+export const PICKUP_CODE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready_for_pickup'];
+export const showsPickupCode = (status, fulfilment) => fulfilment === 'pickup' && PICKUP_CODE_STATUSES.includes(status);
 
 /** Order details; refreshes every 20 s while the order is still in progress. */
 export function useOrder(orderId) {
@@ -127,6 +130,31 @@ export function useDeliveryCode(orderId, status, fulfilment) {
     queryFn: ({ signal }) => orderService.getDeliveryOtp(orderId, { signal }),
     enabled: Boolean(orderId) && visible,
     refetchInterval: visible ? 15_000 : false, // attempts left changes as the partner tries
+  });
+}
+
+/** The customer's store-pickup OTP (separate from the delivery OTP); polled so "verified" shows up. */
+export function usePickupCode(orderId, status, fulfilment) {
+  const visible = showsPickupCode(status, fulfilment);
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ['pickupCode', orderId],
+    queryFn: async ({ signal }) => {
+      const view = await orderService.getPickupOtp(orderId, { signal });
+      // The shop verified it: refresh the order so its status moves on without waiting.
+      if (view?.verified) ['order', 'tracking'].forEach((k) => qc.invalidateQueries({ queryKey: [k, orderId] }));
+      return view;
+    },
+    enabled: Boolean(orderId) && visible,
+    refetchInterval: (q) => (visible && !q.state.data?.verified ? 10_000 : false),
+  });
+}
+
+export function useRegeneratePickupCode(orderId) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => orderService.regeneratePickupOtp(orderId),
+    onSuccess: (data) => qc.setQueryData(['pickupCode', orderId], data),
   });
 }
 

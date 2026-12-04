@@ -8,6 +8,7 @@ import { notify } from './mockNotify';
 import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
+import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
 
 const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -30,7 +31,8 @@ export function allowedActions(order) {
     case 'preparing':
       return ['mark_ready'];
     case 'ready_for_pickup':
-      return ['mark_collected'];
+      // Store pickup: "collected" only unlocks after the backend has verified the customer's pickup OTP.
+      return order.pickupVerifiedAt ? ['mark_collected'] : [];
     default:
       return [];
   }
@@ -100,14 +102,45 @@ function shopOrderSummary(db, o) {
     status: o.status,
     fulfilment: o.fulfilment,
     paymentStatusLabel: o.payment.label,
+    pickupVerified: Boolean(o.pickupVerifiedAt),
+  };
+}
+
+/** What the shop may know about the pickup OTP: its state only – never the code, hash or salt. */
+function pickupOtpState(db, o) {
+  if (o.fulfilment !== 'pickup') return null;
+  const rec = otpRecord(db, o.id, 'pickup');
+  const by = o.pickupVerifiedBy ? db.users.find((u) => u.id === o.pickupVerifiedBy) : null;
+  return {
+    required: true,
+    verified: Boolean(o.pickupVerifiedAt),
+    verifiedAt: o.pickupVerifiedAt || null,
+    verifiedByName: by?.fullName || null,
+    attemptsLeft: attemptsLeft(rec),
+    expired: !o.pickupVerifiedAt && isExpired(rec),
+    locked: attemptsLeft(rec) === 0,
   };
 }
 
 function shopOrder(db, o) {
   const customer = db.users.find((u) => u.id === o.userId);
-  const { userId: _u, delivery, ...rest } = o;
-  return { ...rest, delivery: deliveryView(delivery), customer: { name: customer?.fullName || 'Customer', phoneMasked: maskPhone(customer?.phone || '') }, allowedActions: allowedActions(o) };
+  const { userId: _u, delivery, pickupVerifiedBy: _v, ...rest } = o;
+  return {
+    ...rest,
+    delivery: deliveryView(delivery),
+    customer: { name: customer?.fullName || 'Customer', phoneMasked: maskPhone(customer?.phone || '') },
+    pickupOtp: pickupOtpState(db, o),
+    allowedActions: allowedActions(o),
+  };
 }
+
+const PICKUP_ERRORS = {
+  OTP_INVALID: [400, 'Incorrect pickup OTP. Please try again.'],
+  OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect pickup OTPs. Ask the customer to get a new OTP in their app.'],
+  OTP_EXPIRED: [410, 'This pickup OTP has expired. Ask the customer to get a new OTP in their app.'],
+  OTP_ALREADY_USED: [409, 'This pickup OTP has already been used.'],
+  OTP_NOT_AVAILABLE: [409, 'There is no pickup OTP for this order. Ask the customer to open the order in their app.'],
+};
 
 const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -359,15 +392,42 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     return ok(paginate(list, query));
   }
 
-  m = /^\/shopkeeper\/orders\/([^/]+)(\/actions)?$/.exec(path);
+  m = /^\/shopkeeper\/orders\/([^/]+)(\/actions|\/pickup-otp\/verify)?$/.exec(path);
   if (m) {
     const order = myOrders().find((o) => o.id === decodeURIComponent(m[1]));
     if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
     if (method === 'GET' && !m[2]) return ok(shopOrder(db, order));
-    if (method === 'POST' && m[2]) {
+
+    // Store pickup: the shopkeeper types the OTP the customer reads out; the backend checks it.
+    if (method === 'POST' && m[2] === '/pickup-otp/verify') {
+      if (order.fulfilment !== 'pickup') return fail(409, 'NOT_PICKUP_ORDER', 'This is a delivery order. The delivery partner verifies the customer’s delivery OTP.');
+      if (order.pickupVerifiedAt) return fail(409, 'OTP_ALREADY_USED', 'Pickup is already verified for this order.');
+      if (order.status !== 'ready_for_pickup') {
+        return fail(409, 'NOT_READY', 'Mark the order ready for pickup before verifying the customer’s OTP.', { details: { status: order.status } });
+      }
+      const result = await verifyOtp(db, order, body.otp, user.id, 'pickup');
+      if (!result.ok) {
+        await save(); // the wrong attempt counts
+        const [status, message] = PICKUP_ERRORS[result.code] || PICKUP_ERRORS.OTP_INVALID;
+        return fail(status, result.code, message, { details: { attemptsLeft: result.attemptsLeft ?? null } });
+      }
+      // Same step as the OTP check (one transaction in the real backend): re-check, then record.
+      if (order.pickupVerifiedAt || order.status !== 'ready_for_pickup') return fail(409, 'OTP_ALREADY_USED', 'Pickup is already verified for this order.');
+      order.pickupVerifiedAt = result.verifiedAt;
+      order.pickupVerifiedBy = user.id;
+      notify(db, order.userId, 'order_pickup_verified', { title: `Order ${order.orderNumber}`, body: `${store.name} verified your pickup OTP.`, params: { number: order.orderNumber, store: store.name }, data: { orderId: order.id } });
+      await save();
+      return ok(shopOrder(db, order));
+    }
+
+    if (method === 'POST' && m[2] === '/actions') {
       const action = body.action;
       if (!allowedActions(order).includes(action)) {
         return fail(409, 'INVALID_TRANSITION', 'This order has changed. Refresh to see what you can do now.', { details: { status: order.status, allowedActions: allowedActions(order) } });
+      }
+      // Defence in depth: never "collected" without a verified pickup OTP, whatever the client sends.
+      if (action === 'mark_collected' && (order.fulfilment !== 'pickup' || !order.pickupVerifiedAt)) {
+        return fail(409, 'PICKUP_OTP_REQUIRED', 'Verify the customer’s pickup OTP before handing over the order.');
       }
       const reason = String(body.reason || '').trim();
       if (action === 'reject' && (reason.length < 3 || reason.length > 200)) {
@@ -403,6 +463,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
           recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: order.orderNumber, balance: inv?.availableQuantity });
         });
       }
+      if (next === 'ready_for_pickup' && !otpRecord(db, order.id, 'pickup')) await issueOtp(db, order, { kind: 'pickup' }); // older orders
       if (action === 'mark_collected') {
         order.completedAt = now;
         order.payment = { ...order.payment, status: 'paid' };

@@ -114,6 +114,7 @@ export default function ShopDashboardScreen({ navigation }) {
                 itemCount={o.itemCount}
                 total={o.total}
                 status={o.status}
+                pickupVerified={o.pickupVerified}
                 paymentStatusLabel={t(`shop.fulfilment.${o.fulfilment}`)}
                 onPress={() => navigation.navigate('ShopOrderDetails', { orderId: o.id })}
               />

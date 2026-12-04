@@ -81,7 +81,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
                   {formatDateTime(o.placedAt, lang)}
                 </AppText>
               </View>
-              <StatusBadge status={o.status} />
+              <StatusBadge status={o.status} pickupVerified={Boolean(o.pickupVerifiedAt)} />
             </View>
             <View style={[styles.row, styles.gapMd]}>
               <Ionicons name="cash-outline" size={18} color={colors.primary} />

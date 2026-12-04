@@ -273,8 +273,8 @@ Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: t
 History reasons also include `initial` (opening stock), `order` (−qty when a customer order is placed) and `order_cancelled` (+qty when the shop rejects an order).
 
 ### Orders
-`GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel }`>, newest first. Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
-`GET /shopkeeper/orders/:id` → Order + `{ customer: { name, phoneMasked }, allowedActions: string[] }`.
+`GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel, pickupVerified }`>, newest first. Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
+`GET /shopkeeper/orders/:id` → Order + `{ customer: { name, phoneMasked }, pickupOtp, allowedActions: string[] }`. `pickupOtp` is `null` for delivery orders; for store-pickup orders it is the OTP's **state only** – `{ required, verified, verifiedAt, verifiedByName, attemptsLeft, expired, locked }` – never the code, hash or salt.
 `POST /shopkeeper/orders/:id/actions` `{ action, reason? }` → updated order (same shape). The app shows **only** the actions in `allowedActions`:
 
 | From status | Actions → new status |
@@ -282,7 +282,17 @@ History reasons also include `initial` (opening stock), `order` (−qty when a c
 | placed | `accept` → confirmed · `reject` (reason 3–200 chars) → rejected |
 | confirmed | `start_preparing` → preparing · `reject` → rejected |
 | preparing | `mark_ready` → `ready` (delivery, waits for a delivery partner – F8) or `ready_for_pickup` (pickup) |
-| ready_for_pickup | `mark_collected` → collected (COD marked paid, `completedAt` set) |
+| ready_for_pickup | none until the customer's pickup OTP is verified (below); then `mark_collected` → collected (COD marked paid, `completedAt` set) |
+
+`mark_collected` without a verified pickup OTP → 409 `PICKUP_OTP_REQUIRED` (even if a client skips `allowedActions`).
+
+`POST /shopkeeper/orders/:id/pickup-otp/verify` `{ otp }` → updated order (same shape, `pickupOtp.verified: true`, `allowedActions: ["mark_collected"]`; status stays `ready_for_pickup`, shown as "Pickup verified" on both panels). Only the shop that owns the order (others 404; non-shopkeepers 403), only for pickup orders in `ready_for_pickup`. On success the OTP is marked used and the order gets `pickupVerifiedAt` + `pickupVerifiedBy` (customer responses omit `pickupVerifiedBy`); the customer is notified (`order_pickup_verified`). On any failure the order is unchanged. Errors: 400 `OTP_INVALID` ("Incorrect pickup OTP. Please try again.", `details.attemptsLeft`) · 410 `OTP_EXPIRED` (no attempt used) · 429 `OTP_ATTEMPTS_EXCEEDED` · 409 `OTP_ALREADY_USED` (repeat) · 409 `NOT_READY` · 409 `NOT_PICKUP_ORDER` (delivery order – the partner verifies its delivery OTP).
+
+**Store pickup OTP (backend rules):** same generation, hashing, encryption-at-rest, expiry, attempt-limit, single-use and regeneration rules as the delivery OTP below, but a **separate record** – never shared with or derived from the delivery OTP:
+- Created when a **pickup** order is placed (`POST /orders`); delivery orders never get one (and pickup orders never get a delivery OTP).
+- Returned only by the customer's `GET /orders/:id/pickup-otp`; never by shop, partner or admin endpoints.
+- Verify and record in **one transaction** with a conditional update (`… WHERE id = :id AND status = 'ready_for_pickup' AND pickup_otp_verified_at IS NULL`), and `mark_collected` with `… AND pickup_otp_verified_at IS NOT NULL`, so two submissions can't both succeed.
+- Suggested table `pickup_otps` (or columns on `orders`): `order_id`, `pickup_otp_hash`, `pickup_otp_salt`, `pickup_otp_sealed`, `pickup_otp_expires_at`, `pickup_otp_attempts`, `pickup_otp_verified_at`, `pickup_otp_verified_by` (shopkeeper user id), `pickup_otp_regenerations`; plus `orders.pickup_verified_at`, `orders.pickup_verified_by`.
 
 Rejecting restores the stock and shows `rejectReason` to the customer. 409 `INVALID_TRANSITION` (`details.status`, `details.allowedActions`) when the order changed meanwhile.
 
@@ -353,6 +363,8 @@ Orders returned to customers and shops expose only `delivery: { partnerName, ass
 | `GET /orders/:id/tracking` | – | Tracking (below) | 404 |
 | `GET /orders/:id/delivery-otp` | – | `{ code, length, expiresAt, expired, attemptsLeft, locked, canRegenerate }`. `code` is `null` once expired, locked or used. Available for delivery orders from `placed` until delivered | 409 `OTP_NOT_AVAILABLE` (pickup order / finished) · 404 |
 | `POST /orders/:id/delivery-otp/regenerate` | – | Same shape with a new code; resets wrong attempts. Rate-limited: 60 s after the last OTP, at most 3 per order | 429 `OTP_REGEN_TOO_SOON` (`details.retryAfterSeconds`) · 429 `OTP_REGEN_LIMIT` · 409 `OTP_NOT_AVAILABLE` |
+| `GET /orders/:id/pickup-otp` | – | **STORE PICKUP OTP**, customer only: `{ code, length, expiresAt, expired, attemptsLeft, locked, canRegenerate, verified, verifiedAt }`. Shown from `placed` until the shop verifies it; after that `{ code: null, verified: true }` | 409 `NOT_PICKUP_ORDER` · 409 `OTP_NOT_AVAILABLE` · 404 |
+| `POST /orders/:id/pickup-otp/regenerate` | – | Same shape with a new code; same rate limits as the delivery OTP | 429 `OTP_REGEN_TOO_SOON` · 429 `OTP_REGEN_LIMIT` · 409 `NOT_PICKUP_ORDER` / `OTP_NOT_AVAILABLE` |
 | `POST /orders/:id/cancel` | `{ reason }` (3–200) | Order (`status: "cancelled"`, `cancelReason`) — stock is restored | 409 `CANNOT_CANCEL` (only while `placed`, i.e. before the store accepts) · 400 |
 
 ```json

@@ -99,6 +99,15 @@ export function useShopMutations() {
       },
       onError: (_e, { id }) => refresh('orders', 'dashboard').then(() => qc.invalidateQueries({ queryKey: [...key, 'order', id] })),
     }),
+    verifyPickupOtp: useMutation({
+      mutationFn: ({ id, otp }) => shop.verifyPickupOtp(id, otp),
+      onSuccess: (order) => {
+        qc.setQueryData([...key, 'order', order.id], order);
+        return refresh('orders', 'dashboard');
+      },
+      // Attempts left changed (or the order moved on): show the backend's latest state.
+      onError: (_e, { id }) => qc.invalidateQueries({ queryKey: [...key, 'order', id] }),
+    }),
     saveProduct: useMutation({
       mutationFn: ({ id, ...fields }) => (id ? shop.updateProduct(id, fields) : shop.createProduct(fields)),
       onSuccess: (p) => {

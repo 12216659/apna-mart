@@ -67,6 +67,7 @@ export default function MyOrdersScreen({ navigation }) {
               itemCount={item.itemCount}
               total={item.total}
               status={item.status}
+              pickupVerified={item.pickupVerified}
               paymentStatusLabel={item.paymentStatusLabel}
               onPress={() => navigation.navigate('OrderDetails', { orderId: item.id })}
               onTrack={isActive(item.status) ? () => navigation.navigate('OrderTracking', { orderId: item.id }) : undefined}

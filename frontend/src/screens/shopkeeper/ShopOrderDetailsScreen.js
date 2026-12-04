@@ -1,5 +1,7 @@
 // Shop order details (F7): customer, delivery/pickup, note, items, bill, COD amount and ONLY the
 // actions the backend lists in `allowedActions`. Reject needs a reason (sent to the customer).
+// Store pickup: "collected" only unlocks after the shop verifies the customer's pickup OTP with the
+// backend (VERIFY CUSTOMER PICKUP OTP). The shop never sees the code itself.
 // params: { orderId }
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -8,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, BottomSheet, Button, Card, Chip, EmptyState, ErrorState, Header, Input, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
+import OtpInput from '../../components/common/OtpInput';
 import CartItemRow from '../../components/order/CartItemRow';
 import PriceBreakdown from '../../components/order/PriceBreakdown';
 import StatusBadge, { statusLabel } from '../../components/order/StatusBadge';
@@ -26,6 +29,8 @@ export function primaryAction(allowed = []) {
   return ORDER.find((a) => allowed.includes(a)) ?? null;
 }
 
+export const PICKUP_OTP_LENGTH = 4;
+
 // Delivery orders the partner has collected (the shop's "Collected"); only the partner's OTP check delivers them.
 const COLLECTED = ['picked_up', 'out_for_delivery'];
 
@@ -35,7 +40,10 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
   const { lang } = useLanguage();
   const toast = useToast();
   const order = useShopOrder(orderId);
-  const { orderAction } = useShopMutations();
+  const { orderAction, verifyPickupOtp } = useShopMutations();
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [pickupCode, setPickupCode] = useState('');
+  const [pickupError, setPickupError] = useState('');
   const [rejectOpen, setRejectOpen] = useState(false);
   const [reasonKey, setReasonKey] = useState(null);
   const [otherReason, setOtherReason] = useState('');
@@ -53,6 +61,31 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
         setActionError(t('shop.order.changed'));
         setRejectOpen(false);
       } else setActionError(errorMessage(e, t));
+    }
+  };
+
+  const openVerify = () => {
+    setPickupCode('');
+    setPickupError('');
+    setVerifyOpen(true);
+  };
+
+  const doVerify = async () => {
+    setPickupError('');
+    try {
+      await verifyPickupOtp.mutateAsync({ id: orderId, otp: pickupCode });
+      setVerifyOpen(false);
+      toast.show(t('shop.pickupOtp.verifiedToast'), 'success');
+    } catch (e) {
+      setPickupCode('');
+      // Any failure (wrong / expired code, no network) leaves the order exactly as it was.
+      if (e?.code === 'OTP_INVALID') setPickupError(t('shop.pickupOtp.wrong', { count: e.details?.attemptsLeft ?? 0 }));
+      else if (e?.code === 'OTP_ATTEMPTS_EXCEEDED') setPickupError(t('shop.pickupOtp.locked'));
+      else if (e?.code === 'OTP_EXPIRED') setPickupError(t('shop.pickupOtp.expired'));
+      else if (['OTP_ALREADY_USED', 'NOT_READY', 'NOT_PICKUP_ORDER', 'NOT_FOUND'].includes(e?.code)) {
+        setVerifyOpen(false);
+        setActionError(t('shop.order.changed'));
+      } else setPickupError(errorMessage(e, t));
     }
   };
 
@@ -75,10 +108,13 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
   }
 
   const isPickup = o.fulfilment === 'pickup';
+  const pk = isPickup ? o.pickupOtp : null;
+  // Ready for pickup and not yet verified: the only way forward is the customer's OTP.
+  const needsPickupOtp = Boolean(pk && !pk.verified && o.status === 'ready_for_pickup');
   const primary = primaryAction(o.allowedActions);
   const canReject = o.allowedActions.includes('reject');
   const rejectReason = reasonKey === 'other' ? otherReason.trim() : reasonKey ? t(`shop.order.reasons.${reasonKey}`) : '';
-  const hasActions = Boolean(primary || canReject);
+  const hasActions = Boolean(primary || canReject || needsPickupOtp);
 
   return (
     <Screen padded={false}>
@@ -93,7 +129,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
                   {[o.customer.phoneMasked, formatDateTime(o.placedAt, lang)].filter(Boolean).join(' · ')}
                 </AppText>
               </View>
-              <StatusBadge status={o.status} audience="shop" />
+              <StatusBadge status={o.status} audience="shop" pickupVerified={Boolean(pk?.verified)} />
             </View>
             <View style={[styles.row, styles.gapMd]}>
               <Chip label={t(`shop.fulfilment.${o.fulfilment}`)} icon={isPickup ? 'storefront-outline' : 'bicycle-outline'} tone="primary" />
@@ -117,7 +153,35 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
               testID="shop-order-partner"
             />
           ) : null}
-          {o.status === 'ready_for_pickup' ? <InlineAlert tone="info" message={t('shop.order.waitingCustomer')} style={styles.gapMd} /> : null}
+
+          {pk && (o.status === 'ready_for_pickup' || o.status === 'collected') ? (
+            <>
+              <SectionHeader title={t('shop.pickupOtp.section')} />
+              <Card testID="shop-pickup-otp">
+                <View style={styles.row}>
+                  <Ionicons name={pk.verified ? 'shield-checkmark' : 'keypad-outline'} size={20} color={colors.primary} />
+                  <AppText variant="h3" style={styles.flex}>
+                    {t('shop.pickupOtp.title')}
+                  </AppText>
+                  <Chip label={pk.verified ? t('shop.pickupOtp.verified') : t('shop.pickupOtp.awaiting')} tone={pk.verified ? 'primary' : 'accent'} testID="shop-pickup-otp-state" />
+                </View>
+                <AppText variant="bodySm" color={colors.textSecondary} style={styles.gapSm}>
+                  {pk.verified
+                    ? t('shop.pickupOtp.verifiedBy', { name: pk.verifiedByName || t('shop.pickupOtp.you'), time: formatDateTime(pk.verifiedAt, lang) })
+                    : pk.locked
+                      ? t('shop.pickupOtp.locked')
+                      : pk.expired
+                        ? t('shop.pickupOtp.expired')
+                        : t('shop.pickupOtp.ask')}
+                </AppText>
+                {o.status === 'ready_for_pickup' && pk.verified ? (
+                  <AppText variant="bodySm" weight="semibold" color={colors.primaryDark} style={styles.gapSm}>
+                    {t('shop.pickupOtp.nowHandOver')}
+                  </AppText>
+                ) : null}
+              </Card>
+            </>
+          ) : null}
 
           {!isPickup && o.address ? (
             <>
@@ -185,6 +249,16 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
                 testID="order-reject"
               />
             ) : null}
+            {needsPickupOtp ? (
+              <Button
+                title={t('shop.pickupOtp.cta')}
+                icon="keypad-outline"
+                fullWidth={false}
+                onPress={openVerify}
+                style={styles.flex2}
+                testID="order-verify-pickup-otp"
+              />
+            ) : null}
             {primary ? (
               <Button
                 title={t(`shop.order.actions.${primary}`)}
@@ -199,6 +273,37 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
           </View>
         </SafeAreaView>
       ) : null}
+
+      <BottomSheet
+        visible={verifyOpen}
+        onClose={() => setVerifyOpen(false)}
+        title={t('shop.pickupOtp.cta')}
+        footer={
+          <Button
+            title={t('shop.pickupOtp.verify')}
+            icon="shield-checkmark-outline"
+            disabled={pickupCode.length !== PICKUP_OTP_LENGTH || verifyPickupOtp.isPending}
+            loading={verifyPickupOtp.isPending}
+            onPress={doVerify}
+            testID="pickup-otp-verify"
+          />
+        }
+      >
+        <AppText variant="bodySm" color={colors.textSecondary}>
+          {t('shop.pickupOtp.sheetBody', { name: o.customer.name, number: o.orderNumber })}
+        </AppText>
+        <View style={styles.otpWrap}>
+          <OtpInput
+            value={pickupCode}
+            onChange={(v) => (setPickupError(''), setPickupCode(v))}
+            length={PICKUP_OTP_LENGTH}
+            error={pickupError || undefined}
+            autoFocus
+            accessibilityLabel={t('shop.pickupOtp.title')}
+            testID="pickup-otp-input"
+          />
+        </View>
+      </BottomSheet>
 
       <BottomSheet
         visible={rejectOpen}
@@ -250,6 +355,7 @@ const styles = StyleSheet.create({
   gapSm: { marginTop: spacing.sm },
   gapMd: { marginTop: spacing.md },
   gapLg: { marginTop: spacing.lg },
+  otpWrap: { marginVertical: spacing.lg },
   reasons: {
     flexDirection: 'row',
     flexWrap: 'wrap',

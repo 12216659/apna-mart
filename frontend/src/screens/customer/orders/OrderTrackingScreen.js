@@ -126,7 +126,7 @@ export default function OrderTrackingScreen({ navigation, route }) {
         <View style={styles.handle} />
         <View style={[styles.status, shadows.soft]}>
           <AppText variant="h1" color={colors.textOnPrimary} accessibilityRole="header" accessibilityLiveRegion="polite">
-            {t(`track.title.${isPickup && tr.status === 'ready_for_pickup' ? 'ready_for_pickup' : tr.status}`, {
+            {t(`track.title.${isPickup && tr.status === 'ready_for_pickup' ? (tr.pickupVerified ? 'pickup_verified' : 'ready_for_pickup') : tr.status}`, {
               defaultValue: t(`order.status.${tr.status}`, {
                 defaultValue: tr.status,
               }),
@@ -137,7 +137,7 @@ export default function OrderTrackingScreen({ navigation, route }) {
           </AppText>
         </View>
 
-        {/* The delivery OTP sits right under the status: it is what the customer needs at the door. */}
+        {/* The order's OTP (delivery or store pickup) sits right under the status: it is what the customer needs next. */}
         <View style={styles.gapMd}>
           <DeliveryCodeCard orderId={tr.orderId} status={tr.status} fulfilment={tr.fulfilment} />
         </View>

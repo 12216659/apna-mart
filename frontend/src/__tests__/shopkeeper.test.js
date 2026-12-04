@@ -84,8 +84,9 @@ describe('access', () => {
 });
 
 describe('orders state machine', () => {
-  it('accept → preparing → ready for pickup → collected, then counts in earnings', async () => {
+  it('accept → preparing → ready for pickup → pickup OTP verified → collected, then counts in earnings', async () => {
     const placed = await customerOrder();
+    const { code } = await orders.getPickupOtp(placed.id); // the customer reads it out at the counter
     await auth.logout();
     await asShop();
     expect((await shop.getOrders({ status: 'new' })).items.map((o) => o.id)).toContain(placed.id);
@@ -97,7 +98,9 @@ describe('orders state machine', () => {
     await expect(shop.orderAction(placed.id, 'mark_collected')).rejects.toMatchObject({ code: 'INVALID_TRANSITION' });
     o = await shop.orderAction(placed.id, 'start_preparing');
     o = await shop.orderAction(placed.id, 'mark_ready');
-    expect(o.status).toBe('ready_for_pickup');
+    expect(o).toMatchObject({ status: 'ready_for_pickup', allowedActions: [] }); // nothing until the OTP is verified
+    o = await shop.verifyPickupOtp(placed.id, code);
+    expect(o.allowedActions).toEqual(['mark_collected']);
     o = await shop.orderAction(placed.id, 'mark_collected');
     expect(o).toMatchObject({ status: 'collected', allowedActions: [], payment: { status: 'paid' } });
 

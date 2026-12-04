@@ -11,7 +11,7 @@ import CartItemRow from '../../../components/order/CartItemRow';
 import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
 import OrderTimeline from '../../../components/order/OrderTimeline';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
-import StatusBadge from '../../../components/order/StatusBadge';
+import StatusBadge, { shownStatus } from '../../../components/order/StatusBadge';
 import { buildSteps, isActive, useCancelOrder, useOrder } from '../../../hooks/useOrders';
 import { useLanguage } from '../../../context/LanguageContext';
 import { formatAddress } from '../../../utils/address';
@@ -22,7 +22,7 @@ import { colors, radius, spacing } from '../../../theme';
 const CANCEL_REASONS = ['changedMind', 'orderedByMistake', 'tooLong'];
 
 /** One-line explanation of where the order is, by status. */
-export const statusHintKey = (o) => `track.hint.${o.fulfilment === 'pickup' && o.status === 'ready_for_pickup' ? 'ready_for_pickup' : o.status}`;
+export const statusHintKey = (o) => `track.hint.${o.fulfilment === 'pickup' && o.status === 'ready_for_pickup' ? (o.pickupVerifiedAt ? 'pickup_verified' : 'ready_for_pickup') : o.status}`;
 
 export default function OrderDetailsScreen({ navigation, route }) {
   const { orderId } = route.params || {};
@@ -85,7 +85,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
           <Card style={styles.hero}>
             <View style={styles.row}>
               <View style={styles.flex}>
-                <AppText variant="h2">{t(`order.status.${o.status}`, { defaultValue: o.status })}</AppText>
+                <AppText variant="h2">{t(`order.status.${shownStatus(o.status, Boolean(o.pickupVerifiedAt))}`, { defaultValue: o.status })}</AppText>
                 <AppText variant="bodySm" color={colors.textSecondary} style={styles.gapXs}>
                   {t(statusHintKey(o), {
                     store: o.store.name,
@@ -94,7 +94,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
                   })}
                 </AppText>
               </View>
-              <StatusBadge status={o.status} />
+              <StatusBadge status={o.status} pickupVerified={Boolean(o.pickupVerifiedAt)} />
             </View>
             {active ? (
               <Button

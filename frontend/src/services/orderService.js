@@ -35,4 +35,7 @@ export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/or
 export const getTracking = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/tracking`, { signal }));
 export const getDeliveryOtp = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/delivery-otp`, { signal }));
 export const regenerateDeliveryOtp = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/delivery-otp/regenerate`, {}));
+// Store pickup OTP (customer only): shown at the counter, verified by the shopkeeper.
+export const getPickupOtp = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/pickup-otp`, { signal }));
+export const regeneratePickupOtp = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/pickup-otp/regenerate`, {}));
 export const cancelOrder = async (id, reason) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason }));

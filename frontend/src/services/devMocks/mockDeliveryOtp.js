@@ -1,4 +1,7 @@
-// DEV-ONLY stand-in for the backend's delivery-OTP service (docs/API_CONTRACT_DRAFT.md §Delivery OTP).
+// DEV-ONLY stand-in for the backend's order-OTP service (docs/API_CONTRACT_DRAFT.md §Delivery OTP and
+// §Store pickup OTP). Two independent OTPs share these rules but never each other's records:
+// - `delivery` (default): customer → delivery partner at the door;
+// - `pickup`: customer → shopkeeper at the counter, for store-pickup orders.
 // The rules here are the ones the real backend must apply:
 // - one OTP per delivery order, created when the order is placed, from a CSPRNG (never hard-coded);
 // - verification compares a salted SHA-256 hash in constant time (the plaintext is never compared);
@@ -38,14 +41,19 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-const store = (db) => (db.deliveryOtps = db.deliveryOtps || {});
+export const OTP_KINDS = { delivery: 'deliveryOtps', pickup: 'pickupOtps' };
+const store = (db, kind = 'delivery') => {
+  const k = OTP_KINDS[kind];
+  if (!k) throw new Error(`Unknown OTP kind ${kind}`);
+  return (db[k] = db[k] || {});
+};
 
 /** Creates (or replaces) the order's OTP. Returns the plaintext only for the dev console log. */
-export async function issueOtp(db, order, { regenerations = 0 } = {}) {
+export async function issueOtp(db, order, { regenerations = 0, kind = 'delivery' } = {}) {
   const otp = randomDigits();
   const salt = toHex(Crypto.getRandomValues(new Uint8Array(16)));
   const at = Date.now();
-  store(db)[order.id] = {
+  store(db, kind)[order.id] = {
     hash: await digest(salt, otp),
     salt,
     sealed: otp,
@@ -58,12 +66,12 @@ export async function issueOtp(db, order, { regenerations = 0 } = {}) {
   };
   if (__DEV__) {
     // Dev only: lets you test the partner flow on one device. A real backend never logs OTPs.
-    console.log(`[DEV MOCK] delivery code for order ${order.orderNumber} (shown only in the customer's app): ${otp}`);
+    console.log(`[DEV MOCK] ${kind} code for order ${order.orderNumber} (shown only in the customer's app): ${otp}`);
   }
   return otp;
 }
 
-export const otpRecord = (db, orderId) => store(db)[orderId] || null;
+export const otpRecord = (db, orderId, kind = 'delivery') => store(db, kind)[orderId] || null;
 export const attemptsLeft = (rec) => (rec ? Math.max(0, OTP_MAX_ATTEMPTS - rec.attempts) : null);
 export const isExpired = (rec, at = Date.now()) => Boolean(rec) && new Date(rec.expiresAt).getTime() <= at;
 
@@ -79,6 +87,8 @@ export function customerView(rec) {
     attemptsLeft: attemptsLeft(rec),
     locked: attemptsLeft(rec) === 0,
     canRegenerate: canRegenerate(rec).ok,
+    verified: Boolean(rec.verifiedAt),
+    verifiedAt: rec.verifiedAt || null,
   };
 }
 
@@ -91,11 +101,11 @@ export function canRegenerate(rec, at = Date.now()) {
 }
 
 /**
- * Checks a code typed by the partner. Never throws; returns { ok } or { ok: false, code, attemptsLeft }.
+ * Checks a code typed by the partner (delivery) or the shopkeeper (pickup). Never throws; returns { ok } or { ok: false, code, attemptsLeft }.
  * Expired / locked / used codes are refused without spending an attempt.
  */
-export async function verifyOtp(db, order, typed, partnerId) {
-  const rec = otpRecord(db, order.id);
+export async function verifyOtp(db, order, typed, verifierId, kind = 'delivery') {
+  const rec = otpRecord(db, order.id, kind);
   if (!rec) return { ok: false, code: 'OTP_NOT_AVAILABLE' };
   if (rec.verifiedAt) return { ok: false, code: 'OTP_ALREADY_USED' };
   if (attemptsLeft(rec) <= 0) return { ok: false, code: 'OTP_ATTEMPTS_EXCEEDED', attemptsLeft: 0 };
@@ -110,7 +120,7 @@ export async function verifyOtp(db, order, typed, partnerId) {
   // Re-check after the await: two simultaneous correct submissions must not both succeed.
   if (rec.verifiedAt) return { ok: false, code: 'OTP_ALREADY_USED' };
   rec.verifiedAt = new Date().toISOString();
-  rec.verifiedBy = partnerId;
+  rec.verifiedBy = verifierId;
   rec.sealed = null; // used: nothing left to show or reuse
   return { ok: true, verifiedAt: rec.verifiedAt };
 }

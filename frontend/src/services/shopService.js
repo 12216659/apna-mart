@@ -28,4 +28,7 @@ export const getOrders = async ({ status, page = 1, pageSize = 20, signal } = {}
 export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/shopkeeper/orders/${enc(id)}`, { signal }));
 export const orderAction = async (id, action, reason) => unwrap(await api.post(`/shopkeeper/orders/${enc(id)}/actions`, { action, reason: reason || undefined }));
 
+/** Store pickup: send the OTP the customer read out; the backend verifies it (the shop never sees the code). */
+export const verifyPickupOtp = async (id, otp) => unwrap(await api.post(`/shopkeeper/orders/${enc(id)}/pickup-otp/verify`, { otp }));
+
 export const getEarnings = async ({ from, to, signal } = {}) => unwrap(await api.get('/shopkeeper/earnings', { query: { from, to }, signal }));

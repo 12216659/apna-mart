@@ -70,6 +70,7 @@ export default function ShopOrdersScreen({ navigation, route }) {
               itemCount={item.itemCount}
               total={item.total}
               status={item.status}
+              pickupVerified={item.pickupVerified}
               audience="shop"
               paymentStatusLabel={`${t(`shop.fulfilment.${item.fulfilment}`)} · ${item.paymentStatusLabel}`}
               onPress={() => navigation.navigate('ShopOrderDetails', { orderId: item.id })}

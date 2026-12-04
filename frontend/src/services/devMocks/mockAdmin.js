@@ -306,6 +306,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       notify(db, o.userId, 'order_cancelled_admin', { title: 'Order cancelled', body: reason, params: { number: o.orderNumber, reason }, data: { orderId: o.id } });
       o.canCancel = false;
       if (db.deliveryOtps) delete db.deliveryOtps[o.id];
+      if (db.pickupOtps) delete db.pickupOtps[o.id];
       o.items.forEach((it) => {
         db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
         syncCatalog(db);
