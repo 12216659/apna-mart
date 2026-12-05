@@ -17,10 +17,10 @@ export function useAdminDashboard() {
   return useQuery({ queryKey: [...key, 'dashboard'], queryFn: ({ signal }) => admin.getDashboard({ signal }), enabled, refetchInterval: 30_000 });
 }
 
-/** Paged admin list. `kind`: applications | stores | customers | partners | orders. */
+/** Paged admin list. `kind`: applications | stores | customers | partners | orders | products | rangeRequests. */
 export function useAdminList(kind, filters = {}) {
   const { key, enabled } = useKey();
-  const fetchers = { applications: admin.getApplications, stores: admin.getStores, customers: admin.getCustomers, partners: admin.getPartners, orders: admin.getOrders, products: admin.getProducts };
+  const fetchers = { applications: admin.getApplications, stores: admin.getStores, customers: admin.getCustomers, partners: admin.getPartners, orders: admin.getOrders, products: admin.getProducts, rangeRequests: admin.getRangeRequests };
   return useInfiniteQuery({
     queryKey: [...key, kind, filters],
     queryFn: ({ pageParam, signal }) => fetchers[kind]({ ...filters, page: pageParam, signal }),
@@ -31,7 +31,7 @@ export function useAdminList(kind, filters = {}) {
 
 export function useAdminItem(kind, id) {
   const { key, enabled } = useKey();
-  const fetchers = { store: admin.getStore, user: admin.getUser, order: admin.getOrder };
+  const fetchers = { store: admin.getStore, user: admin.getUser, order: admin.getOrder, application: admin.getApplication };
   return useQuery({ queryKey: [...key, kind, id], queryFn: ({ signal }) => fetchers[kind](id, { signal }), enabled: enabled && Boolean(id) });
 }
 
@@ -55,8 +55,14 @@ export function useAdminMutations() {
   const { key } = useKey();
   const refreshAll = () => qc.invalidateQueries({ queryKey: key });
   return {
-    approve: useMutation({ mutationFn: admin.approveApplication, onSettled: refreshAll }),
+    // Partner: approve(id). Store: approve({ id, username }) → { application, credentials } (credentials shown once).
+    approve: useMutation({ mutationFn: (arg) => (typeof arg === 'string' ? admin.approveApplication(arg) : admin.approveApplication(arg.id, { username: arg.username })), onSettled: refreshAll }),
+    startReview: useMutation({ mutationFn: admin.startReview, onSettled: refreshAll }),
+    requestInfo: useMutation({ mutationFn: ({ id, message }) => admin.requestMoreInfo(id, message), onSettled: refreshAll }),
+    resetAccess: useMutation({ mutationFn: admin.resetAccess, onSettled: refreshAll }),
     reject: useMutation({ mutationFn: ({ id, reason }) => admin.rejectApplication(id, reason), onSettled: refreshAll }),
+    approveRange: useMutation({ mutationFn: admin.approveRangeRequest, onSettled: refreshAll }),
+    rejectRange: useMutation({ mutationFn: ({ id, reason }) => admin.rejectRangeRequest(id, reason), onSettled: refreshAll }),
     setStoreActive: useMutation({ mutationFn: ({ id, active, reason }) => admin.setStoreActive(id, active, reason), onSettled: refreshAll }),
     setSuspended: useMutation({ mutationFn: ({ id, suspended, reason }) => admin.setSuspended(id, suspended, reason), onSettled: refreshAll }),
     cancelOrder: useMutation({ mutationFn: ({ id, reason }) => admin.cancelOrder(id, reason), onSettled: refreshAll }),

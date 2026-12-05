@@ -7,6 +7,7 @@ import OtpScreen from '../screens/auth/OtpScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
 import ShopkeeperRegisterScreen from '../screens/auth/ShopkeeperRegisterScreen';
+import ShopApplicationStatusScreen from '../screens/auth/ShopApplicationStatusScreen';
 import DeliveryRegisterScreen from '../screens/auth/DeliveryRegisterScreen';
 import LocationPickerScreen from '../screens/location/LocationPickerScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
@@ -27,6 +28,7 @@ export default function AuthNavigator({ onboarded }) {
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="ResetPassword" component={ResetPasswordScreen} />
       <Stack.Screen name="ShopkeeperRegister" component={ShopkeeperRegisterScreen} />
+      <Stack.Screen name="ShopApplicationStatus" component={ShopApplicationStatusScreen} />
       {/* Map pin for the store location during registration (mode 'pin'). */}
       <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
       <Stack.Screen name="DeliveryRegister" component={DeliveryRegisterScreen} />

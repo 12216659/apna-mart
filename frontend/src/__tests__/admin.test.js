@@ -60,7 +60,7 @@ describe('access', () => {
     await expect(admin.getDashboard()).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
     await switchTo('admin_dev');
     const d = await admin.getDashboard();
-    expect(d.pending).toEqual({ stores: 1, partners: 1 }); // seeded shop_pending + rider_pending
+    expect(d.pending).toEqual({ stores: 1, partners: 1, rangeRequests: 0 }); // seeded shop_pending + rider_pending
     expect(d.pipeline.map((p) => p.key)).toEqual(['placed', 'accepted', 'ready', 'withPartner']);
   });
 });
@@ -70,16 +70,23 @@ describe('applications', () => {
     await login('admin_dev');
     const [app] = (await admin.getApplications({ type: 'store', status: 'pending' })).items;
     expect(app).toMatchObject({ type: 'store', applicant: { username: 'shop_pending' }, store: { name: 'Corner Kirana (dev sample)' } });
-    const decided = await admin.approveApplication(app.id);
-    expect(decided.status).toBe('approved');
-    await expect(admin.approveApplication(app.id)).rejects.toMatchObject({ code: 'ALREADY_DECIDED' });
+    // Store approval needs an admin-allocated username (an older F7 applicant may keep theirs).
+    await expect(admin.approveApplication(app.id)).rejects.toMatchObject({ code: 'VALIDATION_ERROR', fieldErrors: { username: expect.any(String) } });
+    const decided = await admin.approveApplication(app.id, { username: 'shop_pending' });
+    expect(decided.application.status).toBe('approved');
+    expect(decided.credentials).toMatchObject({ username: 'shop_pending', temporaryPassword: expect.any(String) });
+    await expect(admin.approveApplication(app.id, { username: 'shop_pending' })).rejects.toMatchObject({ code: 'ALREADY_DECIDED' });
 
     await switchTo('customer_dev');
     const nearby = (await stores.getNearbyStores(DEV_AREA, {}, { pageSize: 50 })).items;
     expect(nearby.map((s) => s.name)).toContain('Corner Kirana (dev sample)');
     expect(nearby.find((s) => s.name === 'Corner Kirana (dev sample)').isOpen).toBe(false); // shop opens it
 
-    await switchTo('shop_pending');
+    await auth.logout();
+    await expect(login('shop_pending')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' }); // old password no longer works
+    const me = await auth.login({ identifier: 'shop_pending', password: decided.credentials.temporaryPassword });
+    expect(me.user.mustChangePassword).toBe(true);
+    await auth.changePassword({ currentPassword: decided.credentials.temporaryPassword, newPassword: 'MyShop2026' });
     expect((await shop.getDashboard()).store).toMatchObject({ name: 'Corner Kirana (dev sample)', isOpen: false });
   });
 
@@ -196,15 +203,19 @@ describe('AdminDashboardScreen', () => {
     return find();
   };
 
-  it('shows the approvals queue and approves from the row', async () => {
+  it('shows the approvals queue: partners approve from the row, stores open the application', async () => {
     await login('admin_dev');
-    await render(<AdminDashboardScreen navigation={{ navigate: jest.fn() }} />, { wrapper: providers });
+    const navigate = jest.fn();
+    await render(<AdminDashboardScreen navigation={{ navigate }} />, { wrapper: providers });
     expect(await settleUntil(() => screen.queryByText('Corner Kirana (dev sample)'))).toBeTruthy();
     expect(screen.getByText('Pending Rider')).toBeTruthy();
+    expect(screen.queryByTestId('approve-app_seed_store')).toBeNull(); // a store needs a username → detail page
+    fireEvent.press(screen.getByTestId('view-app_seed_store'));
+    expect(navigate).toHaveBeenCalledWith('AdminApplicationDetail', { id: 'app_seed_store' });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('approve-app_seed_store'));
+      fireEvent.press(screen.getByTestId('approve-app_seed_partner'));
     });
     await settle(1500);
-    await waitFor(async () => expect((await admin.getApplications({ type: 'store', status: 'pending' })).items).toHaveLength(0));
+    await waitFor(async () => expect((await admin.getApplications({ type: 'partner', status: 'pending' })).items).toHaveLength(0));
   });
 });

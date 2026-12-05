@@ -1,8 +1,6 @@
 // Display-only constants. Business rules (radius, fees, eligibility) are enforced by the backend;
 // these values only drive labels and request sizes.
 
-export const SERVICE_RADIUS_METRES = 500; // shown in the UI as "within 500 m"
-
 export const PAGE_SIZE = 20;
 export const SEARCH_DEBOUNCE_MS = 350;
 export const REQUEST_TIMEOUT_MS = 15000;

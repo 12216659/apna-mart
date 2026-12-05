@@ -1,28 +1,19 @@
 // DEV-ONLY fake /addresses and /locations endpoints (docs/API_CONTRACT_DRAFT.md).
-// The 500 m rule is applied here the way the real backend must apply it (haversine distance
-// to active stores); the app itself never decides serviceability.
+// Serviceability = at least one active store whose OWN service radius covers the point (the same
+// rule the catalogue uses); the app itself never decides serviceability.
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
-import { SEED_STORES } from './seedStores';
+import { NO_STORES_MESSAGE, storesServing, syncCatalog } from './mockCatalog';
 
-const RADIUS_M = 500;
+export { distanceMetres } from './mockGeo';
 const TYPES = new Set(['home', 'work', 'other']);
 
-export function distanceMetres(a, b) {
-  const R = 6371000;
-  const rad = (d) => (d * Math.PI) / 180;
-  const dLat = rad(b.latitude - a.latitude);
-  const dLng = rad(b.longitude - a.longitude);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
+/** Call after syncCatalog(db) so store radii and the admin cap are current. */
 export function serviceabilityAt(point) {
-  const storeCount = SEED_STORES.filter((s) => distanceMetres(point, s) <= RADIUS_M).length;
+  const stores = storesServing(point);
   return {
-    serviceable: storeCount > 0,
-    storeCount,
-    radiusMetres: RADIUS_M,
-    message: storeCount > 0 ? null : 'No partner stores within 500 m of this location yet.',
+    serviceable: stores.length > 0,
+    storeCount: stores.length,
+    message: stores.length ? null : NO_STORES_MESSAGE,
   };
 }
 
@@ -49,6 +40,7 @@ const present = (a) => ({ ...a, serviceability: serviceabilityAt(a) });
 export async function handleLocation(method, path, { body = {}, headers = {} }) {
   if (!path.startsWith('/addresses') && !path.startsWith('/locations')) return null;
   const db = await load();
+  syncCatalog(db);
 
   if (method === 'POST' && path === '/locations/serviceability') {
     if (!Number.isFinite(body.latitude) || !Number.isFinite(body.longitude)) return fail(400, 'VALIDATION_ERROR', 'latitude and longitude are required.');

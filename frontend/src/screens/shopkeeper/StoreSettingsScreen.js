@@ -1,6 +1,7 @@
 // Store settings (F7): name, phone, minimum order, weekly hours, home delivery (fee, text) and
-// store pickup (instructions). Address / map location are read-only: moving a store changes who
-// is within 500 m, so it goes through admin re-approval.
+// store pickup (instructions). Address / map location are read-only: moving a store changes which
+// customers it serves, so it goes through admin re-approval. The service range is changed by
+// request (ServiceRangeCard → admin approval).
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
@@ -8,6 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, ErrorState, FormField, Header, InlineAlert, Input, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
+import ServiceRangeCard from '../../components/shop/ServiceRangeCard';
 import { useShopMutations, useShopStore } from '../../hooks/useShop';
 import { storeSettingsSchema } from '../../validation/shopSchemas';
 import { sanitizePhoneInput, toE164 } from '../../utils/phone';
@@ -126,6 +128,7 @@ export default function StoreSettingsScreen({ navigation }) {
           {t('shop.settings.addressLocked')}
         </AppText>
       </Card>
+      <ServiceRangeCard store={s} />
       <FormField control={control} name="minOrderAmount" label={t('shop.settings.minOrder')} prefix="₹" keyboardType="number-pad" testID="ss-min" />
 
       <SectionHeader title={t('shop.settings.hours')} />

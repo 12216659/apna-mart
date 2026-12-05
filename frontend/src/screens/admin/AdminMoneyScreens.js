@@ -1,6 +1,6 @@
 // Admin Reports and Settings (F10). Reports: completed-order sales, commission and partner payouts
 // for a date range, by store and by day. Settings: commission rate, partner payout per delivery,
-// Cash on Delivery on/off, and the fixed 500 m rule (display only), plus language.
+// Cash on Delivery on/off, the maximum store service range (caps every store's own range), plus language.
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { rangeFor } from '../shopkeeper/EarningsScreen';
 import { LANGUAGES } from '../../config/constants';
 import { errorMessage } from '../../utils/errorMessage';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { formatCurrency, formatDate, formatRange } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
 const RANGE_KEYS = ['today', 'week', 'month'];
@@ -139,14 +139,16 @@ export function AdminSettingsScreen() {
   const [errors, setErrors] = useState({});
 
   // Seed the form once from the server (render-time adjustment, no effect).
-  if (s.data && !form) setForm({ commissionPercent: String(Math.round(s.data.commissionRate * 1000) / 10), partnerPay: String(s.data.partnerPay), codEnabled: s.data.codEnabled });
+  if (s.data && !form) {
+    setForm({ commissionPercent: String(Math.round(s.data.commissionRate * 1000) / 10), partnerPay: String(s.data.partnerPay), codEnabled: s.data.codEnabled, maxServiceRadiusMetres: s.data.maxServiceRadiusMetres });
+  }
 
   const save = async () => {
     const parsed = parseSettingsForm(form);
     setErrors(parsed.errors);
     if (Object.keys(parsed.errors).length) return;
     try {
-      await updateSettings.mutateAsync({ ...parsed.values, codEnabled: form.codEnabled });
+      await updateSettings.mutateAsync({ ...parsed.values, codEnabled: form.codEnabled, maxServiceRadiusMetres: form.maxServiceRadiusMetres });
       toast.show(t('admin.config.saved'), 'success');
     } catch (e) {
       toast.show(errorMessage(e, t), 'error');
@@ -205,10 +207,16 @@ export function AdminSettingsScreen() {
 
           <AdminSection title={t('admin.config.rules')}>
             <View style={styles.panel}>
-              <AppText variant="bodyMedium">{t('admin.config.radius', { radius: s.data.serviceRadiusMetres })}</AppText>
-              <AppText variant="caption" color={colors.textSecondary} style={styles.gapXs}>
-                {t('admin.config.radiusHint')}
+              <AppText variant="bodyMedium">{t('admin.config.maxRange')}</AppText>
+              <AppText variant="caption" color={colors.textSecondary} style={[styles.gapXs, styles.gapBottom]}>
+                {t('admin.config.maxRangeHint')}
               </AppText>
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {(s.data.serviceRangeOptions || []).map((m) => (
+                  <Chip key={m} label={formatRange(m)} selected={form.maxServiceRadiusMetres === m} onPress={() => setForm((f) => ({ ...f, maxServiceRadiusMetres: m }))} testID={`settings-maxrange-${m}`} />
+                ))}
+              </View>
+              {form.maxServiceRadiusMetres < s.data.maxServiceRadiusMetres ? <InlineAlert tone="warning" message={t('admin.config.maxRangeLower', { range: formatRange(form.maxServiceRadiusMetres) })} style={styles.gapSm} /> : null}
             </View>
           </AdminSection>
 
@@ -232,6 +240,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gapXs: { marginTop: 2 },
   gapSm: { marginTop: spacing.sm },
+  gapBottom: { marginBottom: spacing.md },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   figures: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxl, paddingVertical: spacing.md, marginTop: spacing.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
   figure: { minWidth: 120 },

@@ -8,7 +8,14 @@ const page = ({ page: p = 1, pageSize = 25, signal, ...query } = {}) => ({ query
 export const getDashboard = async ({ signal } = {}) => unwrap(await api.get('/admin/dashboard', { signal }));
 
 export const getApplications = async (opts) => unwrap(await api.get('/admin/applications', page(opts)));
-export const approveApplication = async (id) => unwrap(await api.post(`/admin/applications/${enc(id)}/approve`, {}));
+/** Store applications need `username` (admin-allocated); the response carries one-time `credentials`. */
+export const approveApplication = async (id, { username } = {}) => unwrap(await api.post(`/admin/applications/${enc(id)}/approve`, username ? { username } : {}));
+export const getApplication = async (id, { signal } = {}) => unwrap(await api.get(`/admin/applications/${enc(id)}`, { signal }));
+export const startReview = async (id) => unwrap(await api.post(`/admin/applications/${enc(id)}/review`, {}));
+export const requestMoreInfo = async (id, message) => unwrap(await api.post(`/admin/applications/${enc(id)}/request-info`, { message }));
+export const checkUsername = async (username, { exceptUserId, signal } = {}) => unwrap(await api.get('/admin/usernames/available', { query: { username, exceptUserId }, signal }));
+/** New temporary password for an approved shopkeeper (sent by SMS; returned once). */
+export const resetAccess = async (userId) => unwrap(await api.post(`/admin/users/${enc(userId)}/reset-access`, {}));
 export const rejectApplication = async (id, reason) => unwrap(await api.post(`/admin/applications/${enc(id)}/reject`, { reason }));
 
 export const getStores = async (opts) => unwrap(await api.get('/admin/stores', page(opts)));
@@ -23,6 +30,11 @@ export const setSuspended = async (id, suspended, reason) => unwrap(await api.po
 export const getOrders = async (opts) => unwrap(await api.get('/admin/orders', page(opts)));
 export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/admin/orders/${enc(id)}`, { signal }));
 export const cancelOrder = async (id, reason) => unwrap(await api.post(`/admin/orders/${enc(id)}/cancel`, { reason }));
+
+// ---- store service-range change requests ----
+export const getRangeRequests = async (opts = {}) => unwrap(await api.get('/admin/range-requests', page(opts)));
+export const approveRangeRequest = async (id) => unwrap(await api.post(`/admin/range-requests/${enc(id)}/approve`, {}));
+export const rejectRangeRequest = async (id, reason) => unwrap(await api.post(`/admin/range-requests/${enc(id)}/reject`, { reason }));
 
 export const getSettings = async ({ signal } = {}) => unwrap(await api.get('/admin/settings', { signal }));
 export const updateSettings = async (patch) => unwrap(await api.patch('/admin/settings', patch));

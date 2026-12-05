@@ -3,12 +3,14 @@
 // their own store; order actions follow a fixed state machine (backend lists `allowedActions`);
 // stock can never go negative; every stock change is recorded in history; customers see the
 // shop's edits (price, stock, active flag, store settings) through the same catalogue.
-import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
+import { fail, load, maskPhone, ok, PHONE_RE, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
 import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
+import { handleShopApplications } from './mockShopApplications';
+import { handleShopServiceRange, storeRangeFields } from './mockServiceRange';
 
 const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -64,13 +66,13 @@ function shopStore(s) {
     longitude: s.longitude,
     phone: s.phone || null,
     isOpen: s.isOpen,
+    availability: s.availability,
     hours: DAYS.map((day) => {
       const h = (s.hours || []).find((x) => x.day === day) || { day, open: '09:00', close: '21:00', closed: true };
       return { day, open: h.open, close: h.close, closed: Boolean(h.closed) };
     }),
     hoursLabel: s.hoursLabel,
     minOrderAmount: s.minOrderAmount,
-    serviceRadiusMetres: 500,
     delivery: { available: s.delivery.available, fee: s.delivery.fee ?? 0, feeLabel: s.delivery.feeLabel, description: s.delivery.description },
     pickup: { available: s.pickup.available, instructions: s.pickup.instructions || '' },
   };
@@ -80,7 +82,8 @@ function shopProduct(inv) {
   const p = PRODUCT[inv.productId];
   return {
     ...storeProduct(inv),
-    imageUrl: devImage(p.id),
+    imageUrl: p.imageUrl || devImage(p.id),
+    subcategory: p.subcategory || null,
     isActive: inv.isActive !== false && !inv.blocked,
     isBlocked: Boolean(inv.blocked), // hidden by Apna Mart moderation (F10b) – shop can't re-enable
     lowStockThreshold: inv.lowStockThreshold ?? 5,
@@ -145,55 +148,13 @@ const PICKUP_ERRORS = {
 const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-async function register(db, body) {
-  const username = String(body.username || '').toLowerCase();
-  const st = body.store || {};
-  const fieldErrors = {};
-  if (!body.fullName || String(body.fullName).trim().length < 2) fieldErrors.fullName = 'Enter your full name.';
-  if (!USERNAME_RE.test(username)) fieldErrors.username = 'Invalid username.';
-  if (!PHONE_RE.test(body.phone || '')) fieldErrors.phone = 'Enter a valid mobile number.';
-  if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(body.password || '')) fieldErrors.password = 'Password too weak.';
-  if (!st.name || String(st.name).trim().length < 2) fieldErrors.storeName = 'Enter your store name.';
-  if (!st.category) fieldErrors.storeCategory = 'Choose a store type.';
-  if (!st.address || String(st.address).trim().length < 8) fieldErrors.storeAddress = 'Enter the full store address.';
-  if (!Number.isFinite(st.latitude) || !Number.isFinite(st.longitude)) fieldErrors.storeLocation = 'Pin your store on the map.';
-  if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-  if (db.users.some((u) => u.username === username)) {
-    return fail(409, 'USERNAME_TAKEN', 'Username already taken. Please choose another username.', { fieldErrors: { username: 'Username already taken. Please choose another username.' } });
-  }
-  if (db.users.some((u) => u.phone === body.phone)) {
-    return fail(409, 'PHONE_EXISTS', 'You already have an account with this mobile number. Please login instead.', { fieldErrors: { phone: 'You already have an account with this mobile number. Please login instead.' } });
-  }
-  const user = {
-    id: randomIdFor('usr'),
-    fullName: String(body.fullName).trim(),
-    username,
-    phone: body.phone,
-    phoneVerified: false,
-    email: null,
-    avatarUrl: null,
-    role: 'shopkeeper',
-    approvalStatus: 'pending',
-    passwordHash: await hash(body.password),
-  };
-  db.users.push(user);
-  db.storeApplications = db.storeApplications || [];
-  db.storeApplications.push({
-    id: randomIdFor('app'),
-    userId: user.id,
-    status: 'pending',
-    submittedAt: new Date().toISOString(),
-    store: { name: String(st.name).trim(), category: st.category, address: String(st.address).trim(), latitude: st.latitude, longitude: st.longitude },
-  });
-  const otp = startVerification({ userId: user.id, phone: user.phone, purpose: 'signup' });
-  await save();
-  return ok(otp, 201);
-}
-
 function validateStorePatch(body) {
   const e = {};
   if ('name' in body && (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 60)) e.name = 'Store name must be 2–60 characters.';
   if ('phone' in body && body.phone && !PHONE_RE.test(body.phone)) e.phone = 'Enter a valid mobile number.';
+  // The range is never changed directly: POST /shopkeeper/store/service-range asks an admin.
+  if ('serviceRadiusMetres' in body) e.serviceRadiusMetres = 'Service range changes need Apna Mart approval. Send a range change request.';
+  if ('availability' in body && !STORE_AVAILABILITY.includes(body.availability)) e.availability = 'Choose open, closed or temporarily unavailable.';
   if ('minOrderAmount' in body && !(Number.isInteger(body.minOrderAmount) && body.minOrderAmount >= 0 && body.minOrderAmount <= 5000)) e.minOrderAmount = 'Minimum order must be ₹0–₹5000.';
   if ('hours' in body) {
     const ok7 = Array.isArray(body.hours) && body.hours.length === 7 && DAYS.every((d, i) => body.hours[i]?.day === d);
@@ -217,6 +178,9 @@ function validateProduct(body, { creating, isCustom }) {
   if (creating || (isCustom && 'unitLabel' in body)) if (!body.unitLabel || String(body.unitLabel).trim().length < 1 || String(body.unitLabel).length > 30) e.unitLabel = 'Enter the pack size, e.g. 1 kg.';
   if (creating || (isCustom && 'categoryId' in body)) if (!CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
   if ((creating || isCustom) && (body.description || '').length > 500) e.description = 'Keep it under 500 characters.';
+  if ((creating || isCustom) && (body.subcategory || '').length > 40) e.subcategory = 'Keep it under 40 characters.';
+  if ('imageUrl' in body && body.imageUrl != null && !/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(String(body.imageUrl))) e.imageUrl = 'Upload the photo first.';
+  if (!creating && !isCustom && ('imageUrl' in body || 'subcategory' in body)) e.name = 'Details of catalogue products are managed by Apna Mart.';
   if (creating || 'price' in body) if (!(Number.isFinite(body.price) && body.price > 0 && body.price <= 100000)) e.price = 'Enter a price between ₹1 and ₹1,00,000.';
   if (body.mrp != null && !(Number.isFinite(body.mrp) && body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
   if (creating && !(Number.isInteger(body.stock) && body.stock >= 0 && body.stock <= 10000)) e.stock = 'Opening stock must be 0–10,000.';
@@ -230,15 +194,19 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
   db.orders = db.orders || [];
   syncCatalog(db);
 
-  if (method === 'POST' && path === '/shopkeeper/register') return register(db, body);
+  const application = await handleShopApplications(db, method, path, body);
+  if (application) return application;
+  // F7 self-registration with username + password is gone: applicants never create credentials.
+  if (method === 'POST' && path === '/shopkeeper/register') return fail(410, 'GONE', 'Apply with POST /shopkeeper/applications.');
 
   const user = userFromAuth(headers);
   if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
   if (user.role !== 'shopkeeper') return fail(403, 'FORBIDDEN', 'Only shopkeepers can do this.');
   if (user.approvalStatus !== 'approved') return fail(403, 'NOT_APPROVED', 'Your store is waiting for approval.');
+  if (user.mustChangePassword) return fail(403, 'PASSWORD_CHANGE_REQUIRED', 'Set your own password before managing your store.');
   const store = STORE[user.storeId];
   if (!store) return fail(409, 'STORE_NOT_READY', 'Your store is approved but not set up yet. Please contact support.');
-  const mineInv = () => INVENTORY.filter((i) => i.storeId === store.id);
+  const mineInv = () => INVENTORY.filter((i) => i.storeId === store.id && !i.deleted);
   const myOrders = () => db.orders.filter((o) => o.store.id === store.id);
   const saveStore = async (patch) => {
     db.storeOverrides[store.id] = { ...(db.storeOverrides[store.id] || {}), ...patch };
@@ -255,7 +223,18 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       .filter((i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5))
       .sort((a, b) => a.availableQuantity - b.availableQuantity);
     return ok({
-      store: { id: store.id, name: store.name, isOpen: store.isOpen, category: store.category, hoursLabel: store.hoursLabel },
+      store: { id: store.id, name: store.name, isOpen: store.isOpen, availability: store.availability, category: store.category, hoursLabel: store.hoursLabel },
+      // All-time figures from the store's own records (sales = completed orders only).
+      totals: {
+        products: mineInv().length,
+        activeProducts: mineInv().filter((i) => i.isActive !== false && !i.blocked).length,
+        outOfStock: mineInv().filter((i) => i.isActive !== false && i.availableQuantity === 0).length,
+        orders: myOrders().length,
+        completedOrders: myOrders().filter((o) => GROUPS.completed.includes(o.status)).length,
+        sales: myOrders()
+          .filter((o) => GROUPS.completed.includes(o.status))
+          .reduce((n, o) => n + o.total, 0),
+      },
       today: {
         orders: counted.length,
         revenue: counted.reduce((n, o) => n + o.total, 0),
@@ -273,7 +252,10 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
   }
 
   // ---- store settings ----
-  if (method === 'GET' && path === '/shopkeeper/store') return ok(shopStore(store));
+  if (method === 'GET' && path === '/shopkeeper/store') return ok({ ...shopStore(store), ...storeRangeFields(db, store) });
+  // Service range: request a change (admin approves) or cancel the waiting request.
+  const range = await handleShopServiceRange(db, user, store, method, path, body);
+  if (range) return range;
   if (method === 'PATCH' && path === '/shopkeeper/store') {
     const fieldErrors = validateStorePatch(body);
     const delivery = body.delivery ? { ...store.delivery, ...body.delivery } : store.delivery;
@@ -283,13 +265,14 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     const patch = {};
     if ('name' in body) patch.name = String(body.name).trim();
     if ('phone' in body) patch.phone = body.phone || null;
-    if ('isOpen' in body) patch.isOpen = Boolean(body.isOpen);
+    if ('isOpen' in body) patch.availability = body.isOpen ? 'open' : 'closed'; // older clients
+    if ('availability' in body) patch.availability = body.availability;
     if ('minOrderAmount' in body) patch.minOrderAmount = body.minOrderAmount;
     if ('hours' in body) patch.hours = body.hours.map((h) => ({ day: h.day, open: h.open, close: h.close, closed: Boolean(h.closed) }));
     if (body.delivery) patch.delivery = { available: Boolean(delivery.available), fee: delivery.fee, feeLabel: feeLabel(delivery.fee), description: String(delivery.description || '').trim() };
     if (body.pickup) patch.pickup = { available: Boolean(pickup.available), fee: 0, instructions: String(pickup.instructions || '').trim() };
     await saveStore(patch);
-    return ok({ ...shopStore(STORE[store.id]), hoursLabel: hoursLabelFor(STORE[store.id].hours) });
+    return ok({ ...shopStore(STORE[store.id]), ...storeRangeFields(db, STORE[store.id]), hoursLabel: hoursLabelFor(STORE[store.id].hours) });
   }
 
   // ---- products & inventory ----
@@ -298,6 +281,10 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     if (query.status === 'active') list = list.filter((i) => i.isActive !== false);
     if (query.status === 'inactive') list = list.filter((i) => i.isActive === false);
     if (query.lowStock === 'true') list = list.filter((i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5));
+    // stock: in (> 0) | low (1…threshold) | out (0)
+    if (query.stock === 'in') list = list.filter((i) => i.availableQuantity > 0);
+    if (query.stock === 'low') list = list.filter((i) => i.availableQuantity > 0 && i.availableQuantity <= (i.lowStockThreshold ?? 5));
+    if (query.stock === 'out') list = list.filter((i) => i.availableQuantity === 0);
     if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
     if (query.q) {
       const q = String(query.q).toLowerCase();
@@ -305,6 +292,17 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     }
     const items = list.map(shopProduct).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
     return ok(paginate(items, query));
+  }
+
+  // Product photo upload. Dev mock: returns a data URL (the real backend stores the file and
+  // returns its https URL – see the contract). JPEG/PNG/WebP, ≤ 1 MB.
+  if (method === 'POST' && path === '/shopkeeper/uploads/product-image') {
+    const type = String(body.contentType || '');
+    const data = String(body.base64 || '');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return fail(400, 'VALIDATION_ERROR', 'Use a JPG, PNG or WebP photo.', { fieldErrors: { image: 'Use a JPG, PNG or WebP photo.' } });
+    if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) return fail(400, 'VALIDATION_ERROR', 'The photo could not be read.', { fieldErrors: { image: 'The photo could not be read.' } });
+    if (data.length * 0.75 > 1024 * 1024) return fail(413, 'FILE_TOO_LARGE', 'This photo is larger than 1 MB. Choose a smaller one.', { fieldErrors: { image: 'This photo is larger than 1 MB. Choose a smaller one.' } });
+    return ok({ imageUrl: `data:${type};base64,${data}` }, 201);
   }
 
   if (method === 'POST' && path === '/shopkeeper/products') {
@@ -322,6 +320,8 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       unitLabel: String(body.unitLabel).trim(),
       mrp: body.mrp ?? body.price,
       description: body.description ? String(body.description).trim() : '',
+      subcategory: body.subcategory ? String(body.subcategory).trim() : null,
+      imageUrl: body.imageUrl || null,
       isCustom: true,
     };
     db.shopProducts.push({ id, storeId: store.id, price: body.price, product });
@@ -355,7 +355,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
       if (isCustom) {
         const sp = db.shopProducts.find((x) => x.id === inv.id);
-        ['name', 'brand', 'unitLabel', 'categoryId', 'description'].forEach((k) => {
+        ['name', 'brand', 'unitLabel', 'categoryId', 'description', 'subcategory', 'imageUrl'].forEach((k) => {
           if (k in body) sp.product[k] = typeof body[k] === 'string' ? body[k].trim() : body[k];
         });
         if ('price' in body) sp.price = body.price;
@@ -382,6 +382,15 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     }
 
     if (method === 'GET' && m[2] === '/stock-history') return ok(paginate((db.stockHistory || {})[inv.id] || [], query));
+
+    // Soft delete: hidden from customers and from the shop's lists; past orders keep their lines.
+    if (method === 'DELETE' && !m[2]) {
+      db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}), deleted: true, deletedAt: new Date().toISOString() };
+      recordStock(db, inv.id, 0, 'deleted', { balance: inv.availableQuantity });
+      await save();
+      syncCatalog(db);
+      return ok({ id: inv.id, deleted: true });
+    }
     return null;
   }
 

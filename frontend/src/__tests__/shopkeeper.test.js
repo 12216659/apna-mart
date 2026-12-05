@@ -22,7 +22,7 @@ import { signedChange } from '../screens/shopkeeper/ShopInventoryScreen';
 import { rangeFor } from '../screens/shopkeeper/EarningsScreen';
 import { toSettingsForm, toStorePatch } from '../screens/shopkeeper/StoreSettingsScreen';
 import { productPayload } from '../screens/shopkeeper/ProductFormScreen';
-import { productSchema, shopRegisterSchema, storeSettingsSchema } from '../validation/shopSchemas';
+import { productSchema, shopApplicationSchema, storeSettingsSchema } from '../validation/shopSchemas';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -69,18 +69,6 @@ describe('access', () => {
     expect(d.store).toMatchObject({ id: STORE, isOpen: true });
   });
 
-  it('registration creates a pending shopkeeper and needs a store pin', async () => {
-    const base = { fullName: 'New Shop Owner', username: 'newshop1', phone: '+919876500001', password: 'Secret123' };
-    await expect(shop.registerShop({ ...base, store: { name: 'Corner Kirana', category: 'grocery', address: '12 Main Road, Ameerpet, Hyderabad' } })).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR',
-      fieldErrors: { storeLocation: expect.any(String) },
-    });
-    const otp = await shop.registerShop({ ...base, store: { name: 'Corner Kirana', category: 'grocery', address: '12 Main Road, Ameerpet, Hyderabad', latitude: 17.437, longitude: 78.448 } });
-    expect(otp.verificationId).toBeTruthy();
-    await expect(shop.registerShop({ ...base, phone: '+919876500002', store: { name: 'X Store', category: 'grocery', address: '12 Main Road, Hyderabad', latitude: 1, longitude: 1 } })).rejects.toMatchObject({
-      code: 'USERNAME_TAKEN',
-    });
-  });
 });
 
 describe('orders state machine', () => {
@@ -224,10 +212,12 @@ describe('helpers & schemas', () => {
     expect(productPayload(ok, { creating: true, isCustom: true })).toMatchObject({ name: 'Rice', stock: 3, brand: null });
   });
 
-  it('registration needs a store type and address', () => {
-    const r = shopRegisterSchema.safeParse({ fullName: 'Ravi K', username: 'ravi_k', phone: '9876543210', password: 'Secret123', confirmPassword: 'Secret123', storeName: 'R', storeCategory: '', storeAddress: 'short' });
+  it('the store application needs store details and a service range, and has no credential fields', () => {
+    const r = shopApplicationSchema.safeParse({ fullName: 'Ravi K', phone: '9876543210', email: 'bad', storeName: 'R', storeCategory: '', storeAddress: 'short', state: '', city: '', pincode: '012345', gstin: 'x', fssai: '' });
     const fields = r.error.issues.map((i) => i.path[0]);
-    expect(fields).toEqual(expect.arrayContaining(['storeName', 'storeCategory', 'storeAddress']));
+    expect(fields).toEqual(expect.arrayContaining(['email', 'storeName', 'storeCategory', 'storeAddress', 'state', 'city', 'pincode', 'serviceRadiusMetres', 'gstin']));
+    expect(Object.keys(shopApplicationSchema.shape)).not.toEqual(expect.arrayContaining(['username']));
+    expect(Object.keys(shopApplicationSchema.shape).some((k) => /password|username/i.test(k))).toBe(false);
   });
 });
 

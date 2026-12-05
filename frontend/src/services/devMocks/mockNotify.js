@@ -26,6 +26,8 @@ const PREF_FOR = {
   delivery_request: 'deliveryRequests',
   application_approved: 'account',
   application_rejected: 'account',
+  range_request_approved: 'account',
+  range_request_rejected: 'account',
 };
 
 export const DEFAULT_PREFS = { orderUpdates: true, newOrders: true, deliveryRequests: true, offers: false, account: true };

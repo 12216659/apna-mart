@@ -1,11 +1,12 @@
-// Shop dashboard (F7): open/closed switch, today's orders / revenue / completed, new orders to
-// act on, low-stock items. Everything comes from GET /shopkeeper/dashboard (refreshes every 30 s).
+// Shop dashboard (F7): store status (open / closed / temporarily unavailable), all-time overview,
+// today's orders / revenue / completed, new orders to act on, low-stock alert + items.
+// Everything comes from GET /shopkeeper/dashboard (refreshes every 30 s) – no figures are computed here.
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, ConfirmDialog, EmptyState, ErrorState, Header, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
+import { AppText, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
 import { useShopDashboard, useShopMutations } from '../../hooks/useShop';
 import { useAuth } from '../../context/AuthContext';
@@ -36,24 +37,34 @@ function Stat({ icon, label, value, tone = colors.primary, onPress, testID }) {
   );
 }
 
+export const AVAILABILITY = ['open', 'closed', 'temporarily_unavailable'];
+const availabilityOf = (store) => store?.availability ?? (store?.isOpen ? 'open' : 'closed');
+
 export default function ShopDashboardScreen({ navigation }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { user } = useAuth();
   const dash = useShopDashboard();
   const { updateStore } = useShopMutations();
-  const [confirmClose, setConfirmClose] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState(null); // 'closed' | 'temporarily_unavailable' awaiting confirmation
   const d = dash.data;
+  const availability = availabilityOf(d?.store);
 
-  const setOpen = async (isOpen) => {
-    setConfirmClose(false);
+  const setAvailability = async (next) => {
+    setConfirmStatus(null);
     try {
-      await updateStore.mutateAsync({ isOpen });
-      toast.show(isOpen ? t('shop.dash.nowOpen') : t('shop.dash.nowClosed'), 'success');
+      await updateStore.mutateAsync({ availability: next });
+      toast.show(t(`shop.dash.now.${next}`), 'success');
     } catch (e) {
       toast.show(errorMessage(e, t), 'error');
     }
   };
+  const pickAvailability = (next) => {
+    if (next === availability || updateStore.isPending) return;
+    if (next === 'open') setAvailability('open');
+    else setConfirmStatus(next);
+  };
+  const worstLow = d?.lowStock?.[0]; // backend sorts lowest stock first
 
   const openOrders = (tab) => navigation.navigate('ShopOrders', { tab });
 
@@ -73,23 +84,34 @@ export default function ShopDashboardScreen({ navigation }) {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={dash.isRefetching} onRefresh={dash.refetch} tintColor={colors.primary} />}
         >
-          <Card elevated style={[styles.openCard, !d.store.isOpen && styles.closedCard]}>
-            <View style={styles.flex}>
-              <AppText variant="h3">{d.store.isOpen ? t('shop.dash.open') : t('shop.dash.closed')}</AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {d.store.isOpen ? t('shop.dash.openHint') : t('shop.dash.closedHint')}
-              </AppText>
+          <Card elevated style={[styles.openCard, availability === 'closed' && styles.closedCard, availability === 'temporarily_unavailable' && styles.pausedCard]} testID="shop-status-card">
+            <AppText variant="h3">{t(`shop.dash.status.${availability}`)}</AppText>
+            <AppText variant="caption" color={colors.textSecondary}>
+              {t(`shop.dash.statusHint.${availability}`)}
+            </AppText>
+            <View style={styles.statusChips} accessibilityRole="radiogroup" accessibilityLabel={t('shop.dash.openSwitch')}>
+              {AVAILABILITY.map((a) => (
+                <Chip key={a} label={t(`shop.dash.status.${a}`)} selected={availability === a} disabled={updateStore.isPending} onPress={() => pickAvailability(a)} testID={`shop-status-${a}`} />
+              ))}
             </View>
-            <Switch
-              value={d.store.isOpen}
-              disabled={updateStore.isPending}
-              onValueChange={(v) => (v ? setOpen(true) : setConfirmClose(true))}
-              trackColor={{ true: colors.primary, false: colors.border }}
-              thumbColor={colors.surface}
-              accessibilityLabel={t('shop.dash.openSwitch')}
-              testID="shop-open-switch"
-            />
           </Card>
+
+          {worstLow ? (
+            <InlineAlert tone="warning" message={worstLow.availableQuantity === 0 ? t('shop.dash.alertOut', { name: worstLow.name }) : t('shop.dash.alertLow', { count: worstLow.availableQuantity, name: worstLow.name })} style={styles.alert}>
+              <Button title={t('shop.dash.refill')} size="sm" fullWidth={false} icon="add" onPress={() => navigation.navigate('ShopInventory', { adjust: worstLow.id })} style={styles.refill} testID="shop-refill" />
+            </InlineAlert>
+          ) : null}
+
+          {d.totals ? (
+            <>
+              <SectionHeader title={t('shop.dash.overview')} />
+              <View style={styles.stats}>
+                <Stat icon="cube-outline" label={t('shop.dash.totalProducts')} value={d.totals.products} onPress={() => navigation.navigate('ShopProducts')} testID="stat-total-products" />
+                <Stat icon="receipt-outline" label={t('shop.dash.totalOrders')} value={d.totals.orders} testID="stat-total-orders" />
+                <Stat icon="wallet-outline" label={t('shop.dash.totalSales')} value={formatCurrency(d.totals.sales)} testID="stat-total-sales" />
+              </View>
+            </>
+          ) : null}
 
           <SectionHeader title={t('shop.dash.today')} />
           <View style={styles.stats}>
@@ -120,7 +142,7 @@ export default function ShopDashboardScreen({ navigation }) {
               />
             ))
           ) : (
-            <EmptyState icon="checkmark-circle-outline" title={t('shop.dash.noNew')} body={d.store.isOpen ? t('shop.dash.noNewBody') : t('shop.dash.closedHint')} style={styles.empty} />
+            <EmptyState icon="checkmark-circle-outline" title={t('shop.dash.noNew')} body={availability === 'open' ? t('shop.dash.noNewBody') : t(`shop.dash.statusHint.${availability}`)} style={styles.empty} />
           )}
 
           <SectionHeader title={t('shop.dash.lowStock')} actionLabel={d.lowStockCount ? t('common.seeAll') : undefined} onAction={d.lowStockCount ? () => navigation.navigate('ShopInventory', { lowStock: true }) : undefined} />
@@ -155,13 +177,13 @@ export default function ShopDashboardScreen({ navigation }) {
         </ScrollView>
       )}
       <ConfirmDialog
-        visible={confirmClose}
-        title={t('shop.dash.closeTitle')}
+        visible={Boolean(confirmStatus)}
+        title={confirmStatus === 'temporarily_unavailable' ? t('shop.dash.pauseTitle') : t('shop.dash.closeTitle')}
         message={t('shop.dash.closeBody')}
-        confirmLabel={t('shop.dash.closeConfirm')}
+        confirmLabel={confirmStatus === 'temporarily_unavailable' ? t('shop.dash.pauseConfirm') : t('shop.dash.closeConfirm')}
         destructive
-        onCancel={() => setConfirmClose(false)}
-        onConfirm={() => setOpen(false)}
+        onCancel={() => setConfirmStatus(null)}
+        onConfirm={() => setAvailability(confirmStatus)}
       />
     </Screen>
   );
@@ -172,8 +194,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { marginTop: spacing.lg },
   gapSm: { marginTop: spacing.sm },
-  openCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderLeftWidth: 4, borderLeftColor: colors.primary },
+  openCard: { gap: spacing.xs, borderLeftWidth: 4, borderLeftColor: colors.primary },
   closedCard: { borderLeftColor: colors.danger },
+  pausedCard: { borderLeftColor: colors.accent },
+  statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  alert: { marginTop: spacing.md, marginBottom: 0 },
+  refill: { alignSelf: 'flex-start', marginTop: spacing.sm },
   stats: { flexDirection: 'row', gap: spacing.sm },
   statWrap: { flex: 1 },
   stat: { flex: 1, minHeight: 104 },

@@ -25,6 +25,8 @@ export function AuthProvider({ children }) {
   // In-memory only (never persisted, never put in route params/URLs).
   const [pendingVerification, setPendingVerificationState] = useState(null); // OTP object + purpose
   const [resetToken, setResetToken] = useState(null);
+  // Shop applicant (not signed in): { application, statusToken } after an OTP; memory only.
+  const [applicationAccess, setApplicationAccess] = useState(null);
   const restoring = useRef(false);
 
   const logout = useCallback(async () => {
@@ -114,6 +116,7 @@ export function AuthProvider({ children }) {
     const data = await authService.verifyOtp(verificationId, code);
     setPendingVerificationState(null);
     if (data?.resetToken) setResetToken(data.resetToken);
+    if (data && 'statusToken' in data) setApplicationAccess({ application: data.application, statusToken: data.statusToken });
     if (data?.user) await startSession(data.user);
     return data;
   }, [startSession]);
@@ -121,6 +124,15 @@ export function AuthProvider({ children }) {
   const setPendingVerification = useCallback((otp, purpose) => {
     setPendingVerificationState(otp ? { ...otp, purpose, receivedAt: Date.now() } : null);
   }, []);
+
+  /** Forced first-login change (temporary password) – the new tokens are stored by authService. */
+  const changePassword = useCallback(
+    async (fields) => {
+      const data = await authService.changePassword(fields);
+      return startSession(data.user);
+    },
+    [startSession]
+  );
 
   const refreshUser = useCallback(async () => {
     const me = await getMe();
@@ -166,8 +178,11 @@ export function AuthProvider({ children }) {
       setPendingVerification,
       resetToken,
       setResetToken,
+      changePassword,
+      applicationAccess,
+      setApplicationAccess,
     }),
-    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, refreshUser, pendingVerification, setPendingVerification, resetToken]
+    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, refreshUser, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

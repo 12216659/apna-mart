@@ -176,7 +176,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
               {s.name}
             </AppText>
             <View style={styles.metaRow}>
-              <OpenStatusBadge isOpen={s.isOpen} />
+              <OpenStatusBadge isOpen={s.isOpen} availability={s.availability} />
               <AppText variant="bodySm" color={colors.textSecondary}>
                 {[s.category, s.distanceMetres != null ? formatDistance(s.distanceMetres) : null]
                   .filter(Boolean)
@@ -192,7 +192,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
           </View>
         </View>
 
-        {closed ? <InlineAlert tone="warning" message={t('store.closedBanner')} style={styles.gap} /> : null}
+        {closed ? <InlineAlert tone="warning" message={s.availability === 'temporarily_unavailable' ? t('store.unavailableBanner') : t('store.closedBanner')} style={styles.gap} /> : null}
 
         <StoreInfoPanel store={s} />
 

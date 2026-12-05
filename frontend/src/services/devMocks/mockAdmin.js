@@ -6,9 +6,11 @@
 // commission and partner payout used everywhere else.
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, categoryList, platformSettings, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, platformSettings, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
 import { deliveryView } from './mockOrders';
+import { adminStoreApplication, handleAdminStoreApplications } from './mockShopApplications';
+import { handleAdminServiceRange, pendingRangeRequests } from './mockServiceRange';
 
 const GROUPS = {
   active: ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'],
@@ -23,7 +25,7 @@ const PIPELINE = [
   ['withPartner', ['assigned', 'picked_up', 'out_for_delivery']],
 ];
 const ADMIN_CANCELLABLE = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned'];
-const CATEGORY_LABEL = { grocery: 'Grocery', supermarket: 'Supermarket', general: 'General store', fruits_veg: 'Fruits & vegetables', dairy: 'Dairy', bakery: 'Bakery', meat_fish: 'Meat & fish', pharmacy: 'Pharmacy' };
+const OPEN_APPLICATION = ['pending', 'under_review'];
 
 const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -32,6 +34,7 @@ const paginate = (list, q) => {
   const pageSize = Math.min(100, Math.max(1, Number(q.pageSize) || 25));
   return { items: list.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: list.length, hasMore: page * pageSize < list.length };
 };
+const matchesApp = (q, a) => !q || [a.store?.name, a.applicant?.name, a.reference, a.store?.city].some((f) => String(f || '').toLowerCase().includes(String(q).toLowerCase()));
 const matches = (q, ...fields) => !q || fields.some((f) => String(f || '').toLowerCase().includes(String(q).toLowerCase()));
 
 /** Sample applications for the seeded pending accounts, so the queue isn't empty in dev. */
@@ -58,10 +61,8 @@ function ensureSeedApplications(db) {
 
 function applications(db) {
   const person = (id) => db.users.find((u) => u.id === id);
-  const stores = (db.storeApplications || []).map((a) => {
-    const u = person(a.userId);
-    return { id: a.id, type: 'store', status: a.status, submittedAt: a.submittedAt, decidedAt: a.decidedAt ?? null, reason: a.reason ?? null, applicant: { id: u?.id, name: u?.fullName, phoneMasked: maskPhone(u?.phone || ''), username: u?.username }, store: { ...a.store, categoryLabel: CATEGORY_LABEL[a.store.category] || a.store.category } };
-  });
+  // Applications whose mobile number was never verified are not submitted yet → not listed.
+  const stores = (db.storeApplications || []).filter((a) => a.status !== 'unverified').map((a) => adminStoreApplication(db, a));
   const partners = (db.partnerApplications || []).map((a) => {
     const u = person(a.userId);
     return { id: a.id, type: 'partner', status: a.status, submittedAt: a.submittedAt, decidedAt: a.decidedAt ?? null, reason: a.reason ?? null, applicant: { id: u?.id, name: u?.fullName, phoneMasked: maskPhone(u?.phone || ''), username: u?.username }, vehicle: a.vehicle };
@@ -95,6 +96,9 @@ function storeRow(db, s) {
     address: s.address,
     isActive: s.isActive !== false,
     isOpen: Boolean(s.isOpen),
+    availability: s.availability,
+    serviceRadiusMetres: s.serviceRadiusMetres,
+    effectiveRadiusMetres: s.radiusMetres,
     owner: owner ? { id: owner.id, name: owner.fullName, phoneMasked: maskPhone(owner.phone), suspended: Boolean(owner.suspended) } : null,
     orders: orders.length,
     gmv: orders.filter((o) => GROUPS.completed.includes(o.status)).reduce((n, o) => n + o.total, 0),
@@ -139,10 +143,10 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const today = new Date();
     const todays = db.orders.filter((o) => sameDay(o.placedAt, today) && !GROUPS.cancelled.includes(o.status));
     const completedToday = db.orders.filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && sameDay(o.completedAt, today));
-    const queue = applications(db).filter((a) => a.status === 'pending');
+    const queue = applications(db).filter((a) => OPEN_APPLICATION.includes(a.status));
     return ok({
       queue: queue.slice(0, 10),
-      pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length },
+      pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db) },
       pipeline: PIPELINE.map(([key, statuses]) => ({ key, count: db.orders.filter((o) => statuses.includes(o.status)).length })),
       today: {
         orders: todays.length,
@@ -160,18 +164,30 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
   }
 
   // ---- applications ----
+  // Store applications: detail, review, request-info, approve (+ username), reject, reset access.
+  const storeApp = await handleAdminStoreApplications(db, user, method, path, body, query);
+  if (storeApp) return storeApp;
+  const range = await handleAdminServiceRange(db, user, method, path, body, query);
+  if (range) return range;
+
   if (method === 'GET' && path === '/admin/applications') {
-    const list = applications(db).filter((a) => (!query.type || a.type === query.type) && (!query.status || a.status === query.status));
+    // status: new (pending, never opened) | open (pending + under review) | pending | under_review | approved | rejected | suspended
+    const byStatus = (a) => {
+      if (!query.status) return true;
+      if (query.status === 'new') return Boolean(a.isNew);
+      if (query.status === 'open') return OPEN_APPLICATION.includes(a.status);
+      return a.status === query.status;
+    };
+    const list = applications(db).filter((a) => (!query.type || a.type === query.type) && byStatus(a) && matchesApp(query.q, a));
     return ok(paginate(list, query));
   }
   let m = /^\/admin\/applications\/([^/]+)\/(approve|reject)$/.exec(path);
   if (method === 'POST' && m) {
     const id = decodeURIComponent(m[1]);
-    const app = [...(db.storeApplications || []), ...(db.partnerApplications || [])].find((a) => a.id === id);
+    const app = (db.partnerApplications || []).find((a) => a.id === id); // store applications: mockShopApplications
     if (!app) return fail(404, 'NOT_FOUND', 'Application not found.');
     if (app.status !== 'pending') return fail(409, 'ALREADY_DECIDED', 'This application was already decided.');
     const applicant = db.users.find((u) => u.id === app.userId);
-    const isStore = (db.storeApplications || []).includes(app);
     if (m[2] === 'reject') {
       const reason = String(body.reason || '').trim();
       if (reason.length < 3 || reason.length > 300) return fail(400, 'VALIDATION_ERROR', 'Tell the applicant why (3–300 characters).', { fieldErrors: { reason: 'Tell the applicant why (3–300 characters).' } });
@@ -183,28 +199,6 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       app.status = 'approved';
       applicant.approvalStatus = 'approved';
       applicant.approvalNote = null;
-      if (isStore) {
-        db.storeSeq = (db.storeSeq || 100) + 1;
-        const id2 = `st_${db.storeSeq}`;
-        const s = app.store;
-        db.extraStores = db.extraStores || [];
-        db.extraStores.push({
-          id: id2,
-          name: s.name,
-          category: CATEGORY_LABEL[s.category] || s.category,
-          latitude: s.latitude,
-          longitude: s.longitude,
-          isOpen: false, // the shop opens it from their dashboard once set up
-          address: s.address,
-          hours: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((day) => ({ day, open: '09:00', close: '21:00' })),
-          hoursLabel: '9:00 AM – 9:00 PM',
-          minOrderAmount: 0,
-          delivery: { available: false, fee: 0, feeLabel: 'Free delivery', description: '' },
-          pickup: { available: true, fee: 0, instructions: '' },
-        });
-        applicant.storeId = id2;
-        app.storeId = id2;
-      }
     }
     app.decidedAt = new Date().toISOString();
     notify(db, applicant.id, m[2] === 'reject' ? 'application_rejected' : 'application_approved', {
@@ -407,17 +401,19 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
   }
 
   // ---- settings & reports ----
-  if (method === 'GET' && path === '/admin/settings') return ok({ ...settings, serviceRadiusMetres: 500 });
+  if (method === 'GET' && path === '/admin/settings') return ok({ ...settings, serviceRangeOptions: SERVICE_RANGE_OPTIONS });
   if (method === 'PATCH' && path === '/admin/settings') {
     const e = {};
     if ('commissionRate' in body && !(Number.isFinite(body.commissionRate) && body.commissionRate >= 0 && body.commissionRate <= 0.3)) e.commissionRate = 'Commission must be 0–30%.';
     if ('partnerPay' in body && !(Number.isInteger(body.partnerPay) && body.partnerPay >= 0 && body.partnerPay <= 200)) e.partnerPay = 'Payout must be ₹0–₹200.';
+    if ('maxServiceRadiusMetres' in body && !SERVICE_RANGE_OPTIONS.includes(body.maxServiceRadiusMetres)) e.maxServiceRadiusMetres = 'Choose one of the service ranges.';
     if (Object.keys(e).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors: e });
-    ['commissionRate', 'partnerPay', 'codEnabled'].forEach((k) => {
+    ['commissionRate', 'partnerPay', 'codEnabled', 'maxServiceRadiusMetres'].forEach((k) => {
       if (k in body) db.settings[k] = k === 'codEnabled' ? Boolean(body[k]) : body[k];
     });
     await save();
-    return ok({ ...platformSettings(db), serviceRadiusMetres: 500 });
+    syncCatalog(db); // a lower cap shrinks every larger store's area immediately
+    return ok({ ...platformSettings(db), serviceRangeOptions: SERVICE_RANGE_OPTIONS });
   }
 
   if (method === 'GET' && path === '/admin/reports') {

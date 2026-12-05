@@ -1,7 +1,7 @@
 // Product details (identity v3): brand header, neutral image well with an orange discount tag,
 // thumbnail strip, name + price pill, stats card (stock / pack size / brand / store), seller card,
 // description, "More from this store" rail of Home product cards, bottom action bar (Add / stepper).
-// Price, stock and limits are store-specific and come from the backend (500 m rule applies).
+// Price, stock and limits are store-specific and come from the backend (the store's service range applies).
 // params: { storeId, productId }
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -222,7 +222,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
               </AppText>
               {s ? (
                 <View style={styles.storeMeta}>
-                  <OpenStatusBadge isOpen={s.isOpen} />
+                  <OpenStatusBadge isOpen={s.isOpen} availability={s.availability} />
                   {s.distanceMetres != null ? (
                     <AppText variant="caption" color={colors.textSecondary}>
                       {` · ${formatDistance(s.distanceMetres)}`}

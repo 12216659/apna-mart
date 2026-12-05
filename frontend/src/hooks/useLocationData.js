@@ -65,7 +65,7 @@ export function usePlaceSearch(query, near) {
   });
 }
 
-/** Backend's 500 m check for a point. */
+/** Backend's serviceability check for a point (any store whose range covers it). */
 export function useServiceability(coords) {
   const key = coords ? [round(coords.latitude), round(coords.longitude)] : null;
   return useQuery({

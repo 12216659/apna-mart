@@ -83,7 +83,7 @@ It contains three phone mock-ups (a grocery app concept). Each is described belo
 ### 1e. Conflicts between image and prompt (how I will resolve them)
 | Image shows | Prompt says | Resolution (prompt rule: image wins visuals, text wins function) |
 |---|---|---|
-| `$` prices, `mi` distances | Indian product, 500 m radius | ₹ via `formatCurrency` (en-IN), metres/km via `formatDistance`. |
+| `$` prices, `mi` distances | Indian product, per-store service range | ₹ via `formatCurrency` (en-IN), metres/km via `formatDistance`. |
 | Tabs: Home, Shop, Favourites, **Location**, Profile | Tabs: Home, Categories/Stores, **Orders**, Favourites, Profile | **Question Q2** – I recommend the prompt's tabs with the image's tab styling. |
 | "Delivery by 10:00am", "In-store price" | No fake delivery times | Shown **only** when backend returns those fields; otherwise hidden. |
 | Recipe stats (time, servings, calories) on Details | Product details: stock, brand, unit, store | Same stats-panel *style*, filled with stock status, unit/pack size, brand, store. |
@@ -131,7 +131,7 @@ Pastels are assigned deterministically from the category/product id (not random 
 
 **common/**: `Screen` (safe-area + background + offline banner slot), `Header` (title / back / right actions / cart badge), `Button` (primary, secondary, outline, ghost, danger; sizes; loading; disabled), `IconButton` (circular white w/ shadow, pill), `Input` (label, error, left/right icon, password toggle), `OtpInput`, `SearchBar` (with filter slot), `Card`, `Chip`/`Tag`, `Badge` (count, "New", status), `Modal`/`ConfirmDialog`, `BottomSheet`, `Toast`, `Loader`, `Skeleton` (+ presets), `EmptyState`, `ErrorState` (retry), `OfflineBanner`, `Divider`, `SectionHeader` ("Show all"), `Avatar`, `TabBar` (custom bottom tabs matching image), `SegmentedTabs` (order tabs), `ListItem`, `ImageWithFallback`.
 
-**store/**: `StoreCard` (row variant from image + large card variant), `StoreHeader`, `StoreInfoPanel`, `DeliveryMethodSelector`, `OpenStatusBadge`, `RadiusNotice` ("Showing stores within 500 m").
+**store/**: `StoreCard` (row variant from image + large card variant), `StoreHeader`, `StoreInfoPanel`, `DeliveryMethodSelector`, `OpenStatusBadge`, `RadiusNotice` ("Each store delivers within its own range…").
 
 **product/**: `ProductCard` (grid tile w/ pastel bg + dark cart button), `CategoryTile` (4-col tile), `CollectionCard` (masonry card), `ProductSheet`, `QuantityStepper`, `PricePill`, `StockBadge`, `ImageGallery`.
 

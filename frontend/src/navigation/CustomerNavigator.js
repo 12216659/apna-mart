@@ -61,7 +61,7 @@ function CustomerTabs() {
 // (Language is chosen inline on Profile; notifications/help/legal come from accountScreens.)
 const STACK_ROUTES = [['EditProfile', 'Edit profile', 'F2']];
 
-/** Customers choose a shopping location (500 m rule) before anything else. */
+/** Customers choose a shopping location (stores are shown by service range) before anything else. */
 export default function CustomerNavigator() {
   const { selected, ready } = useLocation();
   if (!ready) return null;

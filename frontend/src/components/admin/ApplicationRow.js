@@ -9,11 +9,15 @@ import { useLanguage } from '../../context/LanguageContext';
 import { formatDateTime } from '../../utils/format';
 import { colors, spacing } from '../../theme';
 
+const STATUS_TONE = { pending: 'accent', under_review: 'info', approved: 'primary', rejected: 'danger', suspended: 'danger' };
+const OPEN = ['pending', 'under_review'];
+
 /**
- * One store or delivery-partner application with the decision right in the row (F10).
- * Pending rows carry the marigold "waiting" mark; decided rows show the outcome instead.
+ * One store or delivery-partner application (F10). Partner rows keep approve / reject in the row.
+ * Store rows open the full application (`onOpen`): approving a store needs an admin-chosen username.
+ * Open rows carry the marigold "waiting" mark; decided rows show the outcome instead.
  */
-export default function ApplicationRow({ app, onApprove, onReject, busy }) {
+export default function ApplicationRow({ app, onApprove, onReject, onOpen, busy }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const { isTablet } = useResponsive();
@@ -22,15 +26,20 @@ export default function ApplicationRow({ app, onApprove, onReject, busy }) {
   const detail = isStore
     ? t('admin.app.storeLine', { owner: app.applicant.name, category: app.store.categoryLabel, address: app.store.address })
     : t('admin.app.partnerLine', { vehicle: t(`rider.vehicles.${app.vehicle?.type}`, { defaultValue: app.vehicle?.type ?? '' }), number: app.vehicle?.number || t('admin.app.noNumber'), phone: app.applicant.phoneMasked });
-  const pending = app.status === 'pending';
+  const pending = OPEN.includes(app.status);
 
-  const actions = pending ? (
+  const actions = isStore ? (
+    <View style={[styles.actions, !isTablet && styles.actionsStacked]}>
+      <Chip label={t(`admin.app.status.${app.status}`)} tone={STATUS_TONE[app.status] || 'neutral'} />
+      <Button title={t('admin.app.view')} variant={pending ? 'primary' : 'outline'} size="sm" fullWidth={false} onPress={onOpen} testID={`view-${app.id}`} />
+    </View>
+  ) : pending ? (
     <View style={[styles.actions, !isTablet && styles.actionsStacked]}>
       <Button title={t('admin.app.reject')} variant="outline" size="sm" fullWidth={false} onPress={onReject} disabled={busy} testID={`reject-${app.id}`} />
       <Button title={t('admin.app.approve')} size="sm" fullWidth={false} onPress={onApprove} loading={busy} testID={`approve-${app.id}`} />
     </View>
   ) : (
-    <Chip label={t(`admin.app.status.${app.status}`)} tone={app.status === 'approved' ? 'primary' : 'danger'} />
+    <Chip label={t(`admin.app.status.${app.status}`)} tone={STATUS_TONE[app.status] || 'neutral'} />
   );
 
   return (
@@ -42,6 +51,8 @@ export default function ApplicationRow({ app, onApprove, onReject, busy }) {
             {title}
           </AppText>
           <Chip label={isStore ? t('admin.app.kind.store') : t('admin.app.kind.partner')} tone="neutral" />
+          {app.isNew ? <Chip label={t('admin.app.new')} tone="highlight" /> : null}
+          {app.awaitingApplicant ? <Chip label={t('admin.app.awaitingApplicant')} tone="info" /> : null}
         </View>
         <AppText variant="caption" color={colors.textSecondary} style={styles.gapXs}>
           {detail}

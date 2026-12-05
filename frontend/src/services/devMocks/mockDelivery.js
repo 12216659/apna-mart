@@ -5,7 +5,7 @@
 // is never sent to the partner (5 attempts); cash collected and earnings recorded on delivery.
 import { fail, hash, load, maskPhone, ok, PHONE_RE, randomIdFor, save, startVerification, USERNAME_RE, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { distanceMetres } from './mockLocation';
+import { distanceMetres } from './mockGeo';
 import { STORE, platformSettings, syncCatalog } from './mockCatalog';
 import { attemptsLeft, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
 

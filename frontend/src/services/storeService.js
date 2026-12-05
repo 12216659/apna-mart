@@ -1,4 +1,4 @@
-// /stores – docs/API_CONTRACT_DRAFT.md (F4). The backend applies the 500 m rule using lat/lng.
+// /stores – docs/API_CONTRACT_DRAFT.md (F4). The backend applies each store's service range using lat/lng.
 import api from './apiClient';
 
 const unwrap = (res) => res?.data ?? res;

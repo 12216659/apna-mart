@@ -4,10 +4,9 @@
 // `inRange` for the selected point, so the app can show "not available here" instead of
 // silently hiding them.
 import { fail, load, ok, save, userFromAuth } from './mockAuth';
-import { distanceMetres } from './mockLocation';
+import { distanceMetres, serves } from './mockGeo';
 import { INVENTORY, STORE, storeProduct, storeSummary, syncCatalog } from './mockCatalog';
 
-const RADIUS_M = 500;
 const LIMIT = 100;
 
 const point = (q) => {
@@ -22,7 +21,7 @@ function present(fav, at) {
     .map((f) => {
       const s = STORE[f.id];
       const summary = at ? storeSummary(s, at) : { ...storeSummary(s, s), distanceMetres: null };
-      return { ...summary, inRange: at ? distanceMetres(at, s) <= RADIUS_M : null, favouritedAt: f.at };
+      return { ...summary, inRange: at ? s.isActive !== false && serves(s, at) : null, favouritedAt: f.at };
     });
   const products = fav.products
     .map((f) => [f, INVENTORY.find((i) => i.id === f.id)])
@@ -33,7 +32,7 @@ function present(fav, at) {
         ...storeProduct(inv),
         storeIsOpen: s.isOpen,
         distanceMetres: at ? Math.round(distanceMetres(at, s)) : null,
-        inRange: at ? distanceMetres(at, s) <= RADIUS_M : null,
+        inRange: at ? s.isActive !== false && serves(s, at) : null,
         favouritedAt: f.at,
       };
     });

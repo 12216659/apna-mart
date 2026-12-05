@@ -34,6 +34,8 @@ export default function OtpScreen({ navigation }) {
     try {
       const data = await verifyOtp(pv.verificationId, value);
       if (pv.purpose === 'reset' && data?.resetToken) navigation.replace('ResetPassword');
+      // Shop applications: no session – show the application (just submitted, or looked up).
+      if (pv.purpose === 'application' || pv.purpose === 'application_status') navigation.replace('ShopApplicationStatus', { justSubmitted: pv.purpose === 'application' });
       // signup/login: session started → RootNavigator switches navigator.
     } catch (e) {
       setCode('');
@@ -140,7 +142,7 @@ export default function OtpScreen({ navigation }) {
         )}
       </View>
 
-      {pv.purpose === 'signup' ? (
+      {pv.purpose === 'signup' || pv.purpose === 'application' || pv.purpose === 'application_status' ? (
         <Pressable onPress={() => navigation.goBack()} hitSlop={10} accessibilityRole="button" style={styles.change}>
           <AppText variant="bodyMedium" color={colors.textSecondary}>
             {t('otp.changeNumber')}

@@ -70,7 +70,13 @@ export default function AdminDashboardScreen({ navigation }) {
               <View style={styles.list}>
                 {d.queue.map((app, i) => (
                   <View key={app.id} style={i > 0 && styles.divider}>
-                    <ApplicationRow app={app} busy={approve.isPending && approve.variables === app.id} onApprove={() => doApprove(app)} onReject={() => setRejecting(app)} />
+                    <ApplicationRow
+                      app={app}
+                      busy={approve.isPending && approve.variables === app.id}
+                      onApprove={() => doApprove(app)}
+                      onReject={() => setRejecting(app)}
+                      onOpen={() => navigation.navigate('AdminApplicationDetail', { id: app.id })}
+                    />
                   </View>
                 ))}
               </View>

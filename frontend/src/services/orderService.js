@@ -15,15 +15,21 @@ export function newIdempotencyKey() {
   return `ik_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export const getCheckoutPreview = async ({ fulfilment, addressId } = {}, { signal } = {}) =>
-  unwrap(await api.post('/checkout/preview', { fulfilment, addressId }, { signal }));
+// `location` = the customer's selected shopping point; the backend re-checks that the cart's store
+// still serves it (store ranges can change after items were added).
+const point = (location) => (location && Number.isFinite(location.latitude) ? { latitude: location.latitude, longitude: location.longitude } : {});
+
+export const getCheckoutPreview = async ({ fulfilment, addressId, location } = {}, { signal } = {}) =>
+  unwrap(await api.post('/checkout/preview', { fulfilment, addressId, ...point(location) }, { signal }));
 
 export const getPaymentMethods = async ({ signal } = {}) => unwrap(await api.get('/checkout/payment-methods', { signal }));
 
 /** POST /orders. `idempotencyKey` is required; resending the same key + body returns the same order. */
-export async function placeOrder({ fulfilment, addressId, paymentMethod, instructions, expectedTotal }, idempotencyKey) {
+export async function placeOrder({ fulfilment, addressId, paymentMethod, instructions, expectedTotal, location }, idempotencyKey) {
   if (!idempotencyKey) throw new Error('placeOrder needs an idempotency key');
-  return unwrap(await api.post('/orders', { fulfilment, addressId: addressId || undefined, paymentMethod, instructions: instructions || undefined, expectedTotal }, { idempotencyKey }));
+  return unwrap(
+    await api.post('/orders', { fulfilment, addressId: addressId || undefined, paymentMethod, instructions: instructions || undefined, expectedTotal, ...point(location) }, { idempotencyKey })
+  );
 }
 
 export const getOrders = async ({ status, page = 1, pageSize = 20, signal } = {}) =>

@@ -1,5 +1,5 @@
 // Favourites tab (F5): saved products (store-specific) and saved stores, from GET /favourites.
-// Items more than 500 m from the selected location stay listed but can't be ordered; the
+// Items whose store doesn't serve the selected location stay listed but can't be ordered; the
 // backend marks them `inRange: false`. Hearts remove items instantly (optimistic).
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';

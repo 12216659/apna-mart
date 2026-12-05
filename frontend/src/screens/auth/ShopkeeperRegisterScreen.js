@@ -1,9 +1,11 @@
-// Shopkeeper registration (F7): owner account + store details + store pin on the map →
-// OTP → Pending approval (an admin reviews the store; the 500 m rule uses the pinned point).
+// Store application: owner details + store details + store pin + service range → OTP on the
+// owner's number → application submitted (status PENDING). The applicant never picks a username or
+// password: an Apna Mart admin allocates the username and the backend sends a temporary password.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
@@ -11,16 +13,29 @@ import { AppText, AuthLayout, Button, Chip, FormField, InlineAlert } from '../..
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from '../../context/LocationContext';
 import * as shopService from '../../services/shopService';
-import { SHOP_CATEGORIES, shopRegisterSchema } from '../../validation/shopSchemas';
+import { SHOP_CATEGORIES, shopApplicationSchema } from '../../validation/shopSchemas';
 import { sanitizePhoneInput, toE164 } from '../../utils/phone';
 import { applyServerErrors } from '../../utils/serverErrors';
 import { errorMessage } from '../../utils/errorMessage';
+import { formatRange } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
 const SERVER_FIELD_CODES = {
-  USERNAME_TAKEN: { field: 'username', messageKey: 'auth.usernameTaken' },
-  PHONE_EXISTS: { field: 'phone', messageKey: 'auth.phoneExists' },
+  PHONE_EXISTS: { field: 'phone', messageKey: 'shop.reg.phoneExists' },
+  APPLICATION_EXISTS: { field: 'phone', messageKey: 'shop.reg.alreadyApplied' },
 };
+// Server field names → form field names.
+const FIELD_ALIASES = { serviceRadius: 'serviceRadiusMetres' };
+
+function FieldError({ message }) {
+  const { t } = useTranslation();
+  if (!message) return null;
+  return (
+    <AppText variant="caption" color={colors.danger} style={styles.error}>
+      {t(message, { defaultValue: message })}
+    </AppText>
+  );
+}
 
 export default function ShopkeeperRegisterScreen({ navigation }) {
   const { t } = useTranslation();
@@ -29,13 +44,15 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
   const [formError, setFormError] = useState('');
   const [pinError, setPinError] = useState(false);
   const pin = draftPick && Number.isFinite(draftPick.latitude) ? draftPick : null;
+  const ranges = useQuery({ queryKey: ['shop', 'serviceRangeOptions'], queryFn: ({ signal }) => shopService.getServiceRangeOptions({ signal }), staleTime: 5 * 60_000 });
 
   const { control, handleSubmit, setError, setValue, formState } = useForm({
-    resolver: zodResolver(shopRegisterSchema),
-    defaultValues: { fullName: '', username: '', phone: '', password: '', confirmPassword: '', storeName: '', storeCategory: '', storeAddress: '' },
+    resolver: zodResolver(shopApplicationSchema),
+    defaultValues: { fullName: '', phone: '', email: '', storeName: '', storeCategory: '', storeAddress: '', state: '', city: '', pincode: '', serviceRadiusMetres: undefined, gstin: '', fssai: '' },
     mode: 'onTouched',
   });
   const category = useWatch({ control, name: 'storeCategory' });
+  const radiusM = useWatch({ control, name: 'serviceRadiusMetres' });
 
   const openPin = () => {
     setPinError(false);
@@ -49,44 +66,55 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
       return;
     }
     try {
-      const otp = await shopService.registerShop({
+      const otp = await shopService.submitApplication({
         fullName: v.fullName,
-        username: v.username,
         phone: toE164(v.phone),
-        password: v.password,
-        store: { name: v.storeName, category: v.storeCategory, address: v.storeAddress, latitude: pin.latitude, longitude: pin.longitude },
+        email: v.email,
+        store: {
+          name: v.storeName,
+          category: v.storeCategory,
+          address: v.storeAddress,
+          state: v.state,
+          city: v.city,
+          pincode: v.pincode,
+          latitude: pin.latitude,
+          longitude: pin.longitude,
+          serviceRadiusMetres: v.serviceRadiusMetres,
+        },
+        business: { gstin: v.gstin || undefined, fssai: v.fssai || undefined },
       });
       setDraftPick(null);
-      setPendingVerification(otp, 'signup');
+      setPendingVerification(otp, 'application');
       navigation.navigate('OtpVerify');
     } catch (e) {
       if (e?.fieldErrors?.storeLocation) setPinError(true);
+      if (e?.fieldErrors) Object.entries(FIELD_ALIASES).forEach(([from, to]) => e.fieldErrors[from] && setError(to, { message: e.fieldErrors[from] }));
       if (!applyServerErrors(e, setError, t, SERVER_FIELD_CODES)) setFormError(errorMessage(e, t));
     }
   });
 
+  const options = ranges.data?.options ?? [];
+
   return (
-    <AuthLayout title={t('shop.reg.title')} subtitle={t('shop.reg.subtitle')}>
+    <AuthLayout title={t('shop.reg.title')} subtitle={t('shop.reg.subtitleApply')}>
       <InlineAlert message={formError} />
 
       <AppText variant="h3" style={styles.section}>
         {t('shop.reg.aboutYou')}
       </AppText>
       <FormField control={control} name="fullName" label={t('auth.fullNameLabel')} placeholder={t('auth.fullNamePlaceholder')} leftIcon="person-outline" testID="shopreg-name" />
+      <FormField control={control} name="phone" label={t('auth.phoneLabel')} placeholder={t('auth.phonePlaceholder')} prefix="+91" keyboardType="phone-pad" transform={sanitizePhoneInput} testID="shopreg-phone" />
       <FormField
         control={control}
-        name="username"
-        label={t('auth.usernameLabel')}
-        placeholder={t('auth.usernamePlaceholder')}
-        leftIcon="at-outline"
+        name="email"
+        label={t('shop.reg.emailOptional')}
+        placeholder={t('shop.reg.emailPlaceholder')}
+        leftIcon="mail-outline"
+        keyboardType="email-address"
         autoCapitalize="none"
         autoCorrect={false}
-        transform={(x) => x.toLowerCase().replace(/\s/g, '')}
-        testID="shopreg-username"
+        testID="shopreg-email"
       />
-      <FormField control={control} name="phone" label={t('auth.phoneLabel')} placeholder={t('auth.phonePlaceholder')} prefix="+91" keyboardType="phone-pad" transform={sanitizePhoneInput} testID="shopreg-phone" />
-      <FormField control={control} name="password" label={t('auth.passwordLabel')} hint={t('auth.passwordHint')} leftIcon="lock-closed-outline" secure testID="shopreg-password" />
-      <FormField control={control} name="confirmPassword" label={t('auth.confirmPasswordLabel')} leftIcon="lock-closed-outline" secure testID="shopreg-confirm" />
 
       <AppText variant="h3" style={styles.section}>
         {t('shop.reg.yourStore')}
@@ -101,13 +129,18 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
           <Chip key={c} label={t(`shop.categories.${c}`)} selected={category === c} onPress={() => setValue('storeCategory', c, { shouldValidate: true })} testID={`shopreg-cat-${c}`} />
         ))}
       </View>
-      {formState.errors.storeCategory ? (
-        <AppText variant="caption" color={colors.danger} style={styles.error}>
-          {t(formState.errors.storeCategory.message)}
-        </AppText>
-      ) : null}
+      <FieldError message={formState.errors.storeCategory?.message} />
 
-      <FormField control={control} name="storeAddress" label={t('shop.reg.storeAddress')} placeholder={t('shop.reg.storeAddressPlaceholder')} multiline testID="shopreg-address" />
+      <FormField control={control} name="storeAddress" label={t('shop.reg.storeAddress')} placeholder={t('shop.reg.storeAddressPlaceholderShort')} multiline testID="shopreg-address" />
+      <View style={styles.row}>
+        <View style={styles.flex}>
+          <FormField control={control} name="city" label={t('shop.reg.city')} placeholder={t('shop.reg.cityPlaceholder')} testID="shopreg-city" />
+        </View>
+        <View style={styles.flex}>
+          <FormField control={control} name="pincode" label={t('shop.reg.pincode')} placeholder="500001" keyboardType="number-pad" maxLength={6} transform={(x) => x.replace(/\D/g, '')} testID="shopreg-pincode" />
+        </View>
+      </View>
+      <FormField control={control} name="state" label={t('shop.reg.state')} placeholder={t('shop.reg.statePlaceholder')} testID="shopreg-state" />
 
       <AppText variant="label" style={styles.label}>
         {t('shop.reg.storeLocation')}
@@ -117,21 +150,54 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
         <View style={styles.flex}>
           <AppText variant="bodyMedium">{pin ? pin.place?.name || t('shop.reg.pinned') : t('shop.reg.pinOnMap')}</AppText>
           <AppText variant="caption" color={colors.textSecondary} numberOfLines={2}>
-            {pin ? pin.place?.label || `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}` : t('shop.reg.pinHint')}
+            {pin ? pin.place?.label || `${pin.latitude.toFixed(5)}, ${pin.longitude.toFixed(5)}` : t('shop.reg.pinHintRange')}
           </AppText>
         </View>
         <AppText variant="label" color={colors.primary}>
           {pin ? t('shop.reg.change') : t('shop.reg.pin')}
         </AppText>
       </Pressable>
-      {pinError ? (
-        <AppText variant="caption" color={colors.danger} style={styles.error}>
-          {t('shop.v.storeLocation')}
+      {pinError ? <FieldError message="shop.v.storeLocation" /> : null}
+
+      <AppText variant="label" style={styles.labelTight}>
+        {t('shop.reg.serviceRange')}
+      </AppText>
+      <AppText variant="caption" color={colors.textSecondary} style={styles.label}>
+        {t('shop.reg.serviceRangeHint')}
+      </AppText>
+      {ranges.error ? <InlineAlert message={errorMessage(ranges.error, t)} /> : null}
+      <View style={styles.chips} accessibilityRole="radiogroup">
+        {options.map((o) => (
+          <Chip
+            key={o.metres}
+            label={formatRange(o.metres)}
+            selected={radiusM === o.metres}
+            disabled={!o.allowed}
+            onPress={() => o.allowed && setValue('serviceRadiusMetres', o.metres, { shouldValidate: true })}
+            testID={`shopreg-range-${o.metres}`}
+          />
+        ))}
+      </View>
+      {ranges.data && options.some((o) => !o.allowed) ? (
+        <AppText variant="caption" color={colors.textMuted} style={styles.label}>
+          {t('shop.reg.serviceRangeCap', { max: formatRange(ranges.data.maxMetres) })}
         </AppText>
       ) : null}
+      <FieldError message={formState.errors.serviceRadiusMetres?.message} />
 
-      <InlineAlert tone="info" message={t('shop.reg.reviewNote')} style={styles.note} />
-      <Button title={t('common.continue')} onPress={onSubmit} loading={formState.isSubmitting} testID="shopreg-submit" />
+      <AppText variant="h3" style={styles.section}>
+        {t('shop.reg.business')}
+      </AppText>
+      <FormField control={control} name="gstin" label={t('shop.reg.gstinOptional')} placeholder="22AAAAA0000A1Z5" autoCapitalize="characters" maxLength={15} testID="shopreg-gstin" />
+      <FormField control={control} name="fssai" label={t('shop.reg.fssaiOptional')} placeholder={t('shop.reg.fssaiPlaceholder')} keyboardType="number-pad" maxLength={14} transform={(x) => x.replace(/\D/g, '')} testID="shopreg-fssai" />
+
+      <InlineAlert tone="info" message={t('shop.reg.reviewNoteApply')} style={styles.note} />
+      <Button title={t('shop.reg.submitApplication')} onPress={onSubmit} loading={formState.isSubmitting} testID="shopreg-submit" />
+      <Pressable onPress={() => navigation.navigate('ShopApplicationStatus')} hitSlop={10} accessibilityRole="link" style={styles.statusLink} testID="shopreg-check-status">
+        <AppText variant="bodyMedium" color={colors.primary} align="center">
+          {t('shop.app.checkStatusLink')}
+        </AppText>
+      </Pressable>
     </AuthLayout>
   );
 }
@@ -139,10 +205,13 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
 const styles = StyleSheet.create({
   section: { marginTop: spacing.md, marginBottom: spacing.md },
   label: { marginBottom: spacing.sm },
+  labelTight: { marginBottom: 2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
   error: { marginTop: -spacing.md, marginBottom: spacing.lg },
+  row: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
   pin: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: spacing.lg },
   pinError: { borderColor: colors.danger },
   note: { marginBottom: spacing.lg },
+  statusLink: { alignSelf: 'center', marginTop: spacing.lg },
 });

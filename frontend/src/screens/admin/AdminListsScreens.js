@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { Chip, SearchBar, useToast } from '../../components/common';
+import { AppText, Button, Chip, SearchBar, useToast } from '../../components/common';
 import { AdminList, AdminPage, AdminRow, AdminTabs, ReasonSheet } from '../../components/admin/AdminKit';
 import ApplicationRow from '../../components/admin/ApplicationRow';
 import StatusBadge from '../../components/order/StatusBadge';
@@ -14,8 +14,8 @@ import { useAdminDashboard, useAdminList, useAdminMutations } from '../../hooks/
 import { useLanguage } from '../../context/LanguageContext';
 import { SEARCH_DEBOUNCE_MS } from '../../config/constants';
 import { errorMessage } from '../../utils/errorMessage';
-import { formatCurrency, formatDateTime } from '../../utils/format';
-import { spacing } from '../../theme';
+import { formatCurrency, formatDateTime, formatRange } from '../../utils/format';
+import { colors, spacing } from '../../theme';
 
 function useSearch() {
   const [text, setText] = useState('');
@@ -23,8 +23,12 @@ function useSearch() {
   return { text, setText, q: q || undefined };
 }
 
-/** Pending/decided applications of one type, with approve / reject in each row. */
-function Applications({ type, status }) {
+// Store application filters (the backend derives `new` = pending and never opened, `suspended` =
+// approved owner account suspended since).
+const STORE_APP_FILTERS = ['open', 'new', 'pending', 'under_review', 'approved', 'rejected', 'suspended'];
+
+/** Applications of one type. Store rows open the application; partner rows decide in the row. */
+function Applications({ type, status, onOpen }) {
   const { t } = useTranslation();
   const toast = useToast();
   const list = useAdminList('applications', { type, status });
@@ -36,7 +40,7 @@ function Applications({ type, status }) {
       <AdminList
         query={list}
         items={items}
-        empty={{ icon: 'checkmark-done-outline', title: t(status === 'pending' ? 'admin.app.noneWaiting' : 'admin.app.noneDecided') }}
+        empty={{ icon: 'checkmark-done-outline', title: t(status === 'pending' || status === 'open' || status === 'new' ? 'admin.app.noneWaiting' : 'admin.app.noneDecided') }}
         renderRow={(app) => (
           <ApplicationRow
             app={app}
@@ -50,6 +54,7 @@ function Applications({ type, status }) {
               }
             }}
             onReject={() => setRejecting(app)}
+            onOpen={() => onOpen?.(app)}
           />
         )}
       />
@@ -75,12 +80,102 @@ function Applications({ type, status }) {
   );
 }
 
+/** Service-range change requests from shopkeepers: approve applies the new range at once. */
+function RangeRequests() {
+  const { t } = useTranslation();
+  const { lang } = useLanguage();
+  const toast = useToast();
+  const [status, setStatus] = useState('pending');
+  const list = useAdminList('rangeRequests', { status });
+  const { approveRange, rejectRange } = useAdminMutations();
+  const [rejecting, setRejecting] = useState(null);
+  const items = flattenPages(list.data);
+  return (
+    <>
+      <View style={styles.filters}>
+        {['pending', 'approved', 'rejected', 'all'].map((f) => (
+          <Chip key={f} label={t(`admin.range.filter.${f}`)} selected={status === f} onPress={() => setStatus(f)} testID={`range-filter-${f}`} />
+        ))}
+      </View>
+      <AdminList
+        query={list}
+        items={items}
+        empty={{ icon: 'resize-outline', title: t('admin.range.none') }}
+        renderRow={(r) => (
+          <AdminRow
+            title={r.store.name}
+            waiting={r.status === 'pending'}
+            subtitle={[
+              t('admin.range.change', { from: formatRange(r.fromMetres), to: formatRange(r.requestedMetres) }),
+              r.reason ? `“${r.reason}”` : null,
+              r.owner?.name,
+              formatDateTime(r.requestedAt, lang),
+              r.decisionReason ? t('admin.range.rejectedWith', { reason: r.decisionReason }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            pill={r.status !== 'pending' ? <Chip label={t(`admin.range.filter.${r.status}`, { defaultValue: r.status })} tone={r.status === 'approved' ? 'primary' : 'neutral'} /> : null}
+            right={
+              r.status === 'pending' ? (
+                <View style={styles.rowActions}>
+                  <Button title={t('admin.app.reject')} size="sm" variant="ghost" fullWidth={false} onPress={() => setRejecting(r)} testID={`range-reject-${r.id}`} />
+                  <Button
+                    title={t('admin.range.approve')}
+                    size="sm"
+                    fullWidth={false}
+                    loading={approveRange.isPending && approveRange.variables === r.id}
+                    onPress={async () => {
+                      try {
+                        await approveRange.mutateAsync(r.id);
+                        toast.show(t('admin.range.approved', { name: r.store.name, range: formatRange(r.requestedMetres) }), 'success');
+                      } catch (e) {
+                        toast.show(errorMessage(e, t), 'error');
+                      }
+                    }}
+                    testID={`range-approve-${r.id}`}
+                  />
+                </View>
+              ) : null
+            }
+            testID={`range-${r.id}`}
+          />
+        )}
+      />
+      {status === 'pending' && items.length ? (
+        <AppText variant="caption" color={colors.textSecondary} style={styles.note}>
+          {t('admin.range.note')}
+        </AppText>
+      ) : null}
+      <ReasonSheet
+        visible={Boolean(rejecting)}
+        title={t('admin.range.rejectTitle')}
+        body={t('admin.range.rejectBody')}
+        confirmLabel={t('admin.app.reject')}
+        busy={rejectRange.isPending}
+        onConfirm={async (reason) => {
+          try {
+            await rejectRange.mutateAsync({ id: rejecting.id, reason });
+            toast.show(t('admin.range.rejected'), 'info');
+            setRejecting(null);
+          } catch (e) {
+            toast.show(errorMessage(e, t), 'error');
+          }
+        }}
+        onClose={() => setRejecting(null)}
+        testID="range-reject-reason"
+      />
+    </>
+  );
+}
+
 export function AdminStoresScreen({ navigation }) {
   const { t } = useTranslation();
   const dash = useAdminDashboard();
   const pending = dash.data?.pending?.stores ?? 0;
+  const rangePending = dash.data?.pending?.rangeRequests ?? 0;
   const [tab, setTab] = useState(null);
-  const current = tab ?? (pending ? 'applications' : 'active');
+  const current = tab ?? (pending ? 'applications' : rangePending ? 'range' : 'active');
+  const [appFilter, setAppFilter] = useState('open');
   const s = useSearch();
   const list = useAdminList('stores', { status: current === 'inactive' ? 'inactive' : 'active', q: s.q });
   const items = flattenPages(list.data);
@@ -91,13 +186,22 @@ export function AdminStoresScreen({ navigation }) {
         onChange={setTab}
         tabs={[
           { key: 'applications', label: t('admin.tabs.applications'), badge: pending || null },
+          { key: 'range', label: t('admin.tabs.rangeRequests'), badge: rangePending || null },
           { key: 'active', label: t('admin.tabs.active') },
           { key: 'inactive', label: t('admin.tabs.inactive') },
-          { key: 'decided', label: t('admin.tabs.decided') },
         ]}
       />
-      {current === 'applications' || current === 'decided' ? (
-        <Applications type="store" status={current === 'applications' ? 'pending' : undefined} />
+      {current === 'range' ? (
+        <RangeRequests />
+      ) : current === 'applications' ? (
+        <>
+          <View style={styles.filters}>
+            {STORE_APP_FILTERS.map((f) => (
+              <Chip key={f} label={t(`admin.app.filter.${f}`)} selected={appFilter === f} onPress={() => setAppFilter(f)} testID={`app-filter-${f}`} />
+            ))}
+          </View>
+          <Applications type="store" status={appFilter} onOpen={(app) => navigation.navigate('AdminApplicationDetail', { id: app.id })} />
+        </>
       ) : (
         <>
           <View style={styles.search}>
@@ -112,7 +216,7 @@ export function AdminStoresScreen({ navigation }) {
                 title={st.name}
                 subtitle={[st.owner?.name, st.category, st.address].filter(Boolean).join(', ')}
                 pill={<Chip label={st.isOpen ? t('store.open') : t('store.closed')} tone={st.isOpen ? 'primary' : 'neutral'} />}
-                meta={t('admin.ordersCount', { count: st.orders })}
+                meta={[st.effectiveRadiusMetres ? formatRange(st.effectiveRadiusMetres) : null, t('admin.ordersCount', { count: st.orders })].filter(Boolean).join(' · ')}
                 onPress={() => navigation.navigate('AdminStoreDetail', { id: st.id })}
                 testID={`store-${st.id}`}
               />
@@ -246,4 +350,9 @@ export function AdminOrdersScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({ search: { marginBottom: spacing.md, maxWidth: 520 } });
+const styles = StyleSheet.create({
+  search: { marginBottom: spacing.md, maxWidth: 520 },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
+  rowActions: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' },
+  note: { marginTop: spacing.md },
+});

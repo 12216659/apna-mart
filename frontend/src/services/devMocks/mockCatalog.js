@@ -1,13 +1,13 @@
 // DEV-ONLY fake catalogue / store / search / cart endpoints (docs/API_CONTRACT_DRAFT.md, F4).
-// Applies the rules the real backend must apply: 500 m radius from the request's lat/lng,
-// store-specific price + stock, one cart = one store, server-side totals.
+// Applies the rules the real backend must apply: each store serves its own radius (capped by the
+// admin's maxServiceRadiusMetres) from the request's lat/lng, store-specific price + stock,
+// one cart = one store, server-side totals.
 import { fail, load, ok, save, userFromAuth } from './mockAuth';
-import { distanceMetres } from './mockLocation';
+import { DEFAULT_SERVICE_RADIUS_M, distanceMetres, effectiveRadius, serves } from './mockGeo';
 import { SEED_STORES } from './seedStores';
 import { POPULAR_SEARCHES, SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
 import { devImage } from './devImages';
 
-const RADIUS_M = 500;
 export const INVENTORY = buildInventory();
 INVENTORY.forEach((i) => (i.baseQuantity = i.availableQuantity));
 const SEED_INVENTORY_IDS = new Set(INVENTORY.map((i) => i.id));
@@ -17,8 +17,11 @@ export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
 const BASE_STORE = JSON.parse(JSON.stringify(STORE)); // seed values; shop edits are layered on top
 
 /** Platform settings an admin can change (F10). Values here are dev defaults. */
+/** Service ranges a store may choose (metres). The admin caps them with maxServiceRadiusMetres. */
+export const SERVICE_RANGE_OPTIONS = [100, 200, 300, 400, 500, 750, 1000, 2000, 3000, 5000];
+
 export function platformSettings(db) {
-  db.settings = { commissionRate: 0.05, partnerPay: 25, codEnabled: true, ...(db.settings || {}) };
+  db.settings = { commissionRate: 0.05, partnerPay: 25, codEnabled: true, maxServiceRadiusMetres: 1000, ...(db.settings || {}) };
   return db.settings;
 }
 
@@ -65,7 +68,8 @@ export function syncCatalog(db) {
     if (i.basePrice === undefined) i.basePrice = i.price;
     i.price = o.price ?? i.basePrice;
     i.mrp = o.mrp; // undefined → product MRP
-    i.isActive = o.isActive !== false;
+    i.deleted = Boolean(o.deleted); // removed by the shop (soft delete: past orders keep their lines)
+    i.isActive = o.isActive !== false && !i.deleted;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
     i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
     i.blocked = Boolean(db.productBlocks[i.productId]); // moderated by Apna Mart (F10b)
@@ -79,11 +83,33 @@ export function syncCatalog(db) {
       BASE_STORE[st.id] = JSON.parse(JSON.stringify(st));
     }
   });
+  const cap = platformSettings(db).maxServiceRadiusMetres;
   Object.keys(STORE).forEach((id) => {
     const o = db.storeOverrides[id];
     Object.assign(STORE[id], JSON.parse(JSON.stringify(BASE_STORE[id])), o || {});
     STORE[id].hoursLabel = hoursLabelFor(STORE[id].hours);
+    // open | closed | temporarily_unavailable. `isOpen` (older field) = availability === 'open'.
+    const s = STORE[id];
+    s.availability = o?.availability ?? (s.isOpen ? 'open' : 'closed');
+    s.isOpen = s.availability === 'open';
+    // Service range: the store's own (approved) radius, capped by the platform maximum.
+    // (Recomputed every sync: Object.assign above never removes a value a previous override left.)
+    s.serviceRadiusMetres = o?.serviceRadiusMetres ?? BASE_STORE[id].serviceRadiusMetres ?? DEFAULT_SERVICE_RADIUS_M;
+    s.radiusMetres = effectiveRadius(s, cap);
   });
+}
+
+export const OUT_OF_RANGE_MESSAGE = "This store doesn't deliver to your selected location.";
+export const NO_STORES_MESSAGE = 'No stores currently serve your selected location. Please try another delivery address.';
+/** Active stores whose own service radius covers `at`. */
+export const storesServing = (at) => SEED_STORES.filter((s) => s.isActive !== false && serves(s, at));
+
+export const STORE_AVAILABILITY = ['open', 'closed', 'temporarily_unavailable'];
+
+/** Why a store can't take orders right now (null when it can). Same STORE_CLOSED code either way. */
+export function closedMessage(s) {
+  if (s.isOpen) return null;
+  return s.availability === 'temporarily_unavailable' ? 'This store is temporarily unavailable. Please try again later.' : 'This store is closed right now.';
 }
 export const syncStock = syncCatalog;
 
@@ -114,7 +140,10 @@ export function storeSummary(s, at) {
     logoUrl: devImage(`${s.id}_logo`),
     category: s.category,
     distanceMetres: Math.round(distanceMetres(at, s)),
+    serviceRadiusMetres: s.radiusMetres,
+    inServiceArea: serves(s, at),
     isOpen: s.isOpen,
+    availability: s.availability,
     rating: null,
     ratingCount: null,
     deliveryAvailable: s.delivery.available,
@@ -133,7 +162,6 @@ function storeDetails(s, at) {
     hours: s.hours,
     hoursLabel: s.hoursLabel,
     minOrderAmount: s.minOrderAmount,
-    serviceRadiusMetres: RADIUS_M,
     delivery: s.delivery,
     pickup: s.pickup,
     categories: categoryList().filter((c) => catIds.includes(c.id)).map(({ id, name }) => ({ id, name })),
@@ -151,8 +179,8 @@ export function storeProduct(inv) {
     brand: p.brand,
     unitLabel: p.unitLabel,
     description: p.description,
-    imageUrl: devImage(p.id),
-    images: devImage(p.id) ? [devImage(p.id)] : [],
+    imageUrl: p.imageUrl || devImage(p.id),
+    images: p.imageUrl || devImage(p.id) ? [p.imageUrl || devImage(p.id)] : [],
     categoryId: p.categoryId,
     price: inv.price,
     mrp: inv.mrp ?? p.mrp,
@@ -162,8 +190,8 @@ export function storeProduct(inv) {
   };
 }
 
-// Only active stores (admin can deactivate one) within 500 m serve customers.
-const inRange = (at) => SEED_STORES.filter((s) => s.isActive !== false && distanceMetres(at, s) <= RADIUS_M);
+// Only active stores (admin can deactivate one) whose service radius covers the point serve customers.
+const inRange = storesServing;
 /** Store lookup for customer endpoints: deactivated stores behave as not found. */
 const liveStore = (id) => (STORE[id] && STORE[id].isActive !== false ? STORE[id] : null);
 const truthy = (v) => v === true || v === 'true' || v === '1';
@@ -257,7 +285,15 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
       .sort((a, b) => off(b) - off(a))
       .filter((sp, idx, arr) => arr.findIndex((x) => x.productId === sp.productId) === idx)
       .slice(0, 5);
-    return ok({ banners: stores.length ? banners() : [], categories: categories(), nearbyStores: stores.slice(0, 10), popularProducts: popular, topDeals, radiusMetres: RADIUS_M });
+    return ok({
+      banners: stores.length ? banners() : [],
+      categories: categories(),
+      nearbyStores: stores.slice(0, 10),
+      popularProducts: popular,
+      topDeals,
+      serviceable: stores.length > 0,
+      message: stores.length ? null : NO_STORES_MESSAGE,
+    });
   }
 
   if (method === 'GET' && path === '/stores/nearby') {
@@ -270,7 +306,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const s = liveStore(decodeURIComponent(one[1]));
     if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
-    if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
+    if (!serves(s, at)) return fail(403, 'STORE_OUT_OF_RANGE', OUT_OF_RANGE_MESSAGE, { details: { distanceMetres: Math.round(distanceMetres(at, s)), serviceRadiusMetres: s.radiusMetres } });
     const inv = liveInventory().find((i) => i.storeId === s.id && i.productId === decodeURIComponent(one[2]));
     return inv ? ok(storeProduct(inv)) : fail(404, 'NOT_FOUND', 'Product not available in this store.');
   }
@@ -280,7 +316,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const s = liveStore(decodeURIComponent(m[1]));
     if (!s) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
     if (!at) return fail(400, 'VALIDATION_ERROR', 'lat and lng are required.');
-    if (distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
+    if (!serves(s, at)) return fail(403, 'STORE_OUT_OF_RANGE', OUT_OF_RANGE_MESSAGE, { details: { distanceMetres: Math.round(distanceMetres(at, s)), serviceRadiusMetres: s.radiusMetres } });
     if (!m[2]) return ok(storeDetails(s, at));
     let list = liveInventory().filter((i) => i.storeId === s.id);
     if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
@@ -345,8 +381,8 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const s = liveStore(body.storeId);
     const inv = s && liveInventory().find((i) => i.storeId === s.id && i.productId === body.productId);
     if (!inv) return fail(404, 'NOT_FOUND', 'Product not available in this store.');
-    if (at && distanceMetres(at, s) > RADIUS_M) return fail(403, 'STORE_OUT_OF_RANGE', 'This store is more than 500 m from your location.');
-    if (!s.isOpen) return fail(409, 'STORE_CLOSED', 'This store is closed right now.');
+    if (at && !serves(s, at)) return fail(403, 'STORE_OUT_OF_RANGE', OUT_OF_RANGE_MESSAGE, { details: { distanceMetres: Math.round(distanceMetres(at, s)), serviceRadiusMetres: s.radiusMetres } });
+    if (!s.isOpen) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
     if (raw && raw.items.length && raw.storeId !== s.id && !body.replaceCart) {
       return fail(409, 'CART_STORE_CONFLICT', 'Your cart has items from another store.', { details: { currentStore: { id: raw.storeId, name: STORE[raw.storeId].name } } });
     }

@@ -1,5 +1,5 @@
 // Checkout (F6): delivery/pickup, delivery address (eligibility per address from the backend,
-// 500 m from THIS store), instructions, payment (COD), server bill, and Place Order.
+// inside THIS store's service range), instructions, payment (COD), server bill, and Place Order.
 // Place Order is idempotent: one Idempotency-Key per attempt, reused on every retry, button
 // disabled while in flight – so a timeout + retry can never create a second order.
 import { useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ import { colors, radius, shadows, spacing } from '../../../theme';
 
 const MAX_INSTRUCTIONS = 200;
 const RETRYABLE = ['NETWORK_ERROR', 'TIMEOUT', 'SERVER_ERROR'];
-const REFRESH_CODES = ['PRICE_CHANGED', 'STORE_CLOSED', 'ITEM_UNAVAILABLE', 'BELOW_MINIMUM', 'ADDRESS_OUT_OF_RANGE', 'ADDRESS_REQUIRED', 'OUT_OF_STOCK', 'QUANTITY_UNAVAILABLE'];
+const REFRESH_CODES = ['PRICE_CHANGED', 'STORE_CLOSED', 'STORE_OUT_OF_RANGE', 'STORE_UNAVAILABLE', 'ITEM_UNAVAILABLE', 'BELOW_MINIMUM', 'ADDRESS_OUT_OF_RANGE', 'ADDRESS_REQUIRED', 'OUT_OF_STOCK', 'QUANTITY_UNAVAILABLE'];
 
 /** Preferred delivery address: the one being shopped from, else default, else first eligible. */
 export function pickAddressId(addresses = [], preferredId) {

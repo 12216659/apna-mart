@@ -48,6 +48,11 @@ export async function resetPassword({ resetToken, newPassword }) {
   return unwrap(await api.post('/auth/password/reset', { resetToken, newPassword }, noAuth));
 }
 
+/** Signed-in password change (forced after a temporary password). Rotates the session tokens. */
+export async function changePassword({ currentPassword, newPassword }) {
+  return persistSession(unwrap(await api.post('/auth/password/change', { currentPassword, newPassword })));
+}
+
 /** Best-effort server logout; local tokens are always cleared. */
 export async function logout() {
   const { refreshToken } = await storage.getTokens();

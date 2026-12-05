@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Chip, EmptyState, ErrorState, InlineAlert, Skeleton, useToast } from '../../components/common';
 import { AdminPage, AdminRow, AdminSection, ReasonSheet, tabular } from '../../components/admin/AdminKit';
+import CredentialsCard from '../../components/admin/CredentialsCard';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import CartItemRow from '../../components/order/CartItemRow';
 import OrderTimeline from '../../components/order/OrderTimeline';
 import PriceBreakdown from '../../components/order/PriceBreakdown';
@@ -15,10 +17,10 @@ import { buildSteps } from '../../hooks/useOrders';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatAddress } from '../../utils/address';
 import { errorMessage } from '../../utils/errorMessage';
-import { formatCurrency, formatDateTime } from '../../utils/format';
+import { formatCurrency, formatDateTime, formatRange } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
-function Facts({ rows }) {
+export function Facts({ rows }) {
   return (
     <View style={styles.facts}>
       {rows.filter(Boolean).map(([label, value]) => (
@@ -35,7 +37,7 @@ function Facts({ rows }) {
   );
 }
 
-function Loading({ title, back }) {
+export function Loading({ title, back }) {
   return (
     <AdminPage title={title} actions={back}>
       <Skeleton height={180} borderRadius={radius.md} />
@@ -43,7 +45,7 @@ function Loading({ title, back }) {
   );
 }
 
-function BackButton({ navigation }) {
+export function BackButton({ navigation }) {
   const { t } = useTranslation();
   return <Button title={t('common.back')} icon="chevron-back" variant="ghost" size="sm" fullWidth={false} onPress={() => navigation.goBack()} />;
 }
@@ -130,6 +132,14 @@ export function AdminStoreDetailScreen({ navigation, route }) {
             [t('admin.store.category'), s.category],
             [t('admin.store.status'), `${s.isActive ? t('admin.tabs.active') : t('admin.tabs.inactive')}, ${s.isOpen ? t('store.open') : t('store.closed')}`],
             [t('store.hours'), s.hoursLabel],
+            [
+              t('shop.reg.serviceRange'),
+              s.serviceRadiusMetres
+                ? s.effectiveRadiusMetres < s.serviceRadiusMetres
+                  ? t('admin.store.rangeCapped', { range: formatRange(s.effectiveRadiusMetres), own: formatRange(s.serviceRadiusMetres) })
+                  : formatRange(s.serviceRadiusMetres)
+                : '—',
+            ],
             [t('admin.store.products'), String(s.products)],
             [t('admin.store.sales'), `${formatCurrency(s.gmv)} (${t('admin.ordersCount', { count: s.orders })})`],
             [t('admin.store.location'), `${s.latitude.toFixed(5)}, ${s.longitude.toFixed(5)}`],
@@ -161,8 +171,10 @@ export function AdminUserDetailScreen({ navigation, route }) {
   const { t } = useTranslation();
   const toast = useToast();
   const q = useAdminItem('user', route.params?.id);
-  const { setSuspended } = useAdminMutations();
+  const { setSuspended, resetAccess } = useAdminMutations();
   const [suspending, setSuspending] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [credentials, setCredentials] = useState(null); // one-time display after a reset
   const u = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.person')} back={back} />;
@@ -183,6 +195,18 @@ export function AdminUserDetailScreen({ navigation, route }) {
     }
   };
 
+  const canReset = u.role === 'shopkeeper' && u.approvalStatus === 'approved' && !u.suspended;
+  const doReset = async () => {
+    try {
+      const res = await resetAccess.mutateAsync(u.id);
+      setConfirmReset(false);
+      setCredentials(res.credentials);
+    } catch (e) {
+      setConfirmReset(false);
+      toast.show(errorMessage(e, t), 'error');
+    }
+  };
+
   return (
     <AdminPage
       title={u.name}
@@ -190,6 +214,7 @@ export function AdminUserDetailScreen({ navigation, route }) {
       actions={
         <>
           {back}
+          {canReset ? <Button title={t('admin.user.resetAccess')} variant="outline" size="sm" fullWidth={false} onPress={() => setConfirmReset(true)} testID="user-reset-access" /> : null}
           {u.role !== 'admin' ? (
             u.suspended ? (
               <Button title={t('admin.user.reinstate')} size="sm" fullWidth={false} loading={setSuspended.isPending} onPress={() => set(false)} testID="user-reinstate" />
@@ -200,6 +225,16 @@ export function AdminUserDetailScreen({ navigation, route }) {
         </>
       }
     >
+      <CredentialsCard credentials={credentials} onDone={() => setCredentials(null)} />
+      <ConfirmDialog
+        visible={confirmReset}
+        title={t('admin.user.resetTitle', { name: u.name })}
+        message={t('admin.user.resetBody')}
+        confirmLabel={t('admin.user.resetAccess')}
+        loading={resetAccess.isPending}
+        onConfirm={doReset}
+        onCancel={() => setConfirmReset(false)}
+      />
       {u.suspended ? (
         <InlineAlert
           tone="danger"

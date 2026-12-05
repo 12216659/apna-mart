@@ -67,6 +67,7 @@ export default function LandingScreen({ navigation }) {
           <SectionHeader title={t('landing.partnerTitle')} />
           <PartnerRow icon="storefront-outline" label={t('landing.sellCta')} onPress={() => navigation.navigate('ShopkeeperRegister')} />
           <PartnerRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
+          <PartnerRow icon="document-text-outline" label={t('landing.applicationStatusCta')} onPress={() => navigation.navigate('ShopApplicationStatus')} />
         </View>
       </ScrollView>
     </SafeAreaView>

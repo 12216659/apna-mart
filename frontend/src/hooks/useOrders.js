@@ -4,6 +4,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useLocation } from '../context/LocationContext';
 import * as orderService from '../services/orderService';
 import { PAGE_SIZE } from '../config/constants';
 
@@ -14,9 +15,11 @@ import { PAGE_SIZE } from '../config/constants';
 export function useCheckoutPreview({ fulfilment, addressId } = {}, { enabled = true } = {}) {
   const { user } = useAuth();
   const { cart, itemCount, subtotal } = useCart();
+  const { selected } = useLocation();
+  const loc = selected ? `${selected.latitude},${selected.longitude}` : null;
   return useQuery({
-    queryKey: ['checkoutPreview', user?.id, cart.id ?? null, itemCount, subtotal, cart.fulfilment, fulfilment ?? null, addressId ?? null],
-    queryFn: ({ signal }) => orderService.getCheckoutPreview({ fulfilment, addressId }, { signal }),
+    queryKey: ['checkoutPreview', user?.id, cart.id ?? null, itemCount, subtotal, cart.fulfilment, fulfilment ?? null, addressId ?? null, loc],
+    queryFn: ({ signal }) => orderService.getCheckoutPreview({ fulfilment, addressId, location: selected }, { signal }),
     enabled: Boolean(user) && itemCount > 0 && enabled,
     staleTime: 0,
     placeholderData: (prev) => prev, // keep the last summary visible while a new one loads
@@ -35,6 +38,7 @@ export const attemptFingerprint = (req) =>
 export function usePlaceOrder() {
   const qc = useQueryClient();
   const { refresh } = useCart();
+  const { selected } = useLocation();
   const attempt = useRef(null); // { fingerprint, key }
   const [placing, setPlacing] = useState(false);
   const inFlight = useRef(false);
@@ -53,7 +57,8 @@ export function usePlaceOrder() {
       inFlight.current = true;
       setPlacing(true);
       try {
-        const order = await orderService.placeOrder(req, keyFor(req));
+        // The shopping location is re-checked by the backend but is not part of the attempt's identity.
+        const order = await orderService.placeOrder({ ...req, location: selected }, keyFor(req));
         attempt.current = null; // done – the next checkout is a new attempt
         qc.setQueryData(['order', order.id], order);
         qc.invalidateQueries({ queryKey: ['orders'] });
@@ -67,7 +72,7 @@ export function usePlaceOrder() {
         setPlacing(false);
       }
     },
-    [keyFor, qc, refresh]
+    [keyFor, qc, refresh, selected]
   );
 
   return { place, placing, currentKey: () => attempt.current?.key ?? null };

@@ -13,7 +13,7 @@ jest.mock('expo-constants', () => ({
   default: { expoConfig: { extra: { appEnv: 'development', enableDevMocks: true } } },
 }));
 
-const FAR = { latitude: 12.9716, longitude: 77.5946 }; // Bengaluru – no stores within 500 m
+const FAR = { latitude: 12.9716, longitude: 77.5946 }; // Bengaluru – no store serves it
 const NEAR_STORE4_ONLY = { latitude: 17.4431, longitude: 78.4402 };
 
 // Picks an in-stock product of a store from the API (no hard-coded stock assumptions).
@@ -27,13 +27,14 @@ beforeEach(async () => {
   await auth.login({ identifier: 'customer_dev', password: DEV_PASSWORD });
 });
 
-describe('500 m rule on catalogue endpoints', () => {
-  it('home lists only stores within 500 m, nearest open first, with no invented ratings/ETAs', async () => {
+describe('store service range on catalogue endpoints', () => {
+  it('home lists only stores whose range covers the point, nearest open first, with no invented ratings/ETAs', async () => {
     const home = await catalog.getHome(DEV_AREA);
-    expect(home.radiusMetres).toBe(500);
+    expect(home).toMatchObject({ serviceable: true, message: null });
     expect(home.nearbyStores.length).toBeGreaterThan(0);
     home.nearbyStores.forEach((s) => {
-      expect(s.distanceMetres).toBeLessThanOrEqual(500);
+      expect(s.distanceMetres).toBeLessThanOrEqual(s.serviceRadiusMetres);
+      expect(s.inServiceArea).toBe(true);
       expect(s.rating).toBeNull();
       expect(s.deliveryEstimate).toBeNull();
     });
@@ -45,9 +46,10 @@ describe('500 m rule on catalogue endpoints', () => {
     expect(home.nearbyStores).toEqual([]);
     expect(home.banners).toEqual([]);
     expect((await stores.getNearbyStores(FAR)).items).toEqual([]);
+    expect(home).toMatchObject({ serviceable: false, message: 'No stores currently serve your selected location. Please try another delivery address.' });
   });
 
-  it('refuses a store that is outside 500 m of the selected point', async () => {
+  it('refuses a store whose service range does not cover the selected point', async () => {
     await expect(stores.getStore('st_dev1', NEAR_STORE4_ONLY)).rejects.toMatchObject({ code: 'STORE_OUT_OF_RANGE', status: 403 });
     await expect(stores.getStoreProducts('st_dev1', FAR)).rejects.toMatchObject({ code: 'STORE_OUT_OF_RANGE' });
   });

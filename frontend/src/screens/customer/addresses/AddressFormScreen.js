@@ -1,5 +1,5 @@
 // Add / edit an address. Coordinates come from the map picker (draft pick) or the saved address;
-// empty fields are pre-filled from reverse geocoding. The backend's 500 m result is shown.
+// empty fields are pre-filled from reverse geocoding. The backend's serviceability result is shown.
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';

@@ -197,7 +197,7 @@ export default function ComponentGalleryScreen() {
       <SkeletonStoreRow />
       <SkeletonTileGrid count={4} />
       <Card style={styles.gapTop}>
-        <EmptyState icon="storefront-outline" title="No stores within 500 m" body="Try another location." actionLabel="Change location" onAction={() => {}} />
+        <EmptyState icon="storefront-outline" title="No stores here yet" body="Try another location." actionLabel="Change location" onAction={() => {}} />
       </Card>
       <Card style={styles.gapTop}>
         <ErrorState error={{ code: ERROR_CODES.NETWORK }} onRetry={() => {}} />

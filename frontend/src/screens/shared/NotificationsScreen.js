@@ -31,6 +31,8 @@ const ICONS = {
   delivery_request: 'navigate-outline',
   application_approved: 'shield-checkmark-outline',
   application_rejected: 'alert-circle-outline',
+  range_request_approved: 'resize-outline',
+  range_request_rejected: 'alert-circle-outline',
 };
 
 export function NotificationRow({ item, onPress, lang }) {

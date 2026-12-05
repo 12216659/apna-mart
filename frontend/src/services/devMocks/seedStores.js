@@ -1,5 +1,5 @@
 // DEV-ONLY sample stores for the mock backend (Ameerpet / SR Nagar, Hyderabad).
-// They exist so the 500 m rule and the store screens have something to find while the real
+// They exist so the service-range rule and the store screens have something to find while the real
 // backend is being built. Search "Ameerpet" in the location picker to land near them.
 // No ratings or delivery-time estimates are given: the UI must hide those when absent.
 export const DEV_AREA = { label: 'Ameerpet, Hyderabad', latitude: 17.4375, longitude: 78.4483 };

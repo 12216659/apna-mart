@@ -42,9 +42,9 @@
     "banner": "No internet connection"
   },
   "location": {
-    "radiusNotice": "Showing stores within {{radius}} of your location",
+    "radiusNotice": "Each store delivers within its own range. We show the stores that serve your location.",
     "setupTitle": "Find stores near you",
-    "setupBody": "Apna Mart shows stores within 500 m of your location. Allow location access to find them quickly.",
+    "setupBody": "Apna Mart shows the stores that deliver to your location. Allow location access to find them quickly.",
     "useCurrent": "Use my current location",
     "searchManually": "Search location manually",
     "savedTitle": "Or pick a saved address",
@@ -62,9 +62,9 @@
     "findingAddress": "Finding address…",
     "unnamedPlace": "Pinned location",
     "addressUnavailable": "Address name not available for this spot",
-    "serviceable_one": "1 store within 500 m",
-    "serviceable_other": "{{count}} stores within 500 m",
-    "notServiceable": "No stores within 500 m of this location yet",
+    "serviceable_one": "1 store serves this location",
+    "serviceable_other": "{{count}} stores serve this location",
+    "notServiceable": "No stores serve this location yet",
     "checking": "Checking stores nearby…",
     "serviceabilityError": "Couldn't check nearby stores.",
     "confirm": "Confirm location",
@@ -127,7 +127,8 @@
       "decided": "All applications",
       "completed": "Completed",
       "cancelled": "Cancelled",
-      "all": "All"
+      "all": "All",
+      "rangeRequests": "Range requests"
     },
     "empty": {
       "stores": "No stores here",
@@ -169,7 +170,9 @@
       "status": {
         "pending": "Pending",
         "approved": "Approved",
-        "rejected": "Rejected"
+        "rejected": "Rejected",
+        "under_review": "Under review",
+        "suspended": "Suspended"
       },
       "storeLine": "{{owner}}, {{category}}, {{address}}",
       "partnerLine": "{{vehicle}} {{number}}, {{phone}}",
@@ -185,7 +188,50 @@
       "approvedPartner": "{{name}} is approved and can go online.",
       "rejected": "Application rejected",
       "noneWaiting": "No applications waiting",
-      "noneDecided": "No applications yet"
+      "noneDecided": "No applications yet",
+      "view": "View application",
+      "new": "New",
+      "awaitingApplicant": "Waiting for applicant",
+      "filter": {
+        "open": "Open",
+        "new": "New",
+        "pending": "Pending",
+        "under_review": "Under review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "suspended": "Suspended"
+      },
+      "title": "Store application",
+      "notFound": "Application not found",
+      "subtitle": "{{ref}} · submitted {{time}}",
+      "startReview": "Start review",
+      "reviewStarted": "Marked as under review",
+      "requestInfo": "Request more information",
+      "requestInfoTitle": "Request more information",
+      "requestInfoBody": "The applicant gets an SMS and replies from the app. The application stays under review.",
+      "requestInfoPlaceholder": "e.g. Please share a photo of your shop front and your FSSAI licence number.",
+      "sendRequest": "Send request",
+      "infoRequestedToast": "Request sent to the applicant",
+      "approveTitle": "Approve {{name}}",
+      "approveBody": "Choose the shopkeeper's username. Apna Mart creates the account and store, and sends the username with a temporary password by SMS. They must set their own password at first login.",
+      "approveAndSend": "Approve and send login",
+      "username": "Username",
+      "usernameRule": "3–20 lowercase letters, numbers or _, starting with a letter.",
+      "usernameChecking": "Checking…",
+      "usernameFree": "Available",
+      "applicant": "Applicant",
+      "store": "Store",
+      "business": "Business details",
+      "fssai": "FSSAI licence",
+      "documents": "Documents",
+      "noDocuments": "None uploaded",
+      "history": "Information requests",
+      "askedAt": "Asked {{time}}",
+      "replied": "Reply: {{text}} ({{time}})",
+      "noReplyYet": "No reply yet",
+      "openMap": "Open store location on map",
+      "openStore": "Open store",
+      "tempPasswordPending": "temporary password not changed yet"
     },
     "reasons": {
       "outsideArea": "Outside our service area",
@@ -219,7 +265,8 @@
       "deactivateBody": "Customers won't see this store or be able to order until you activate it again. Orders already placed are not affected.",
       "activated": "{{name}} is active again",
       "deactivated": "{{name}} is hidden from customers",
-      "inactiveNote": "Hidden from customers. Reason: {{reason}}"
+      "inactiveNote": "Hidden from customers. Reason: {{reason}}",
+      "rangeCapped": "{{range}} (approved {{own}}, limited by the maximum)"
     },
     "user": {
       "role": "Role",
@@ -232,7 +279,10 @@
       "suspendBody": "They are signed out on every device and can't log in until you reinstate them.",
       "suspendedToast": "{{name}} is suspended",
       "reinstatedToast": "{{name}} can use Apna Mart again",
-      "suspendedNote": "Suspended. Reason: {{reason}}"
+      "suspendedNote": "Suspended. Reason: {{reason}}",
+      "resetAccess": "Reset access",
+      "resetTitle": "Reset access for {{name}}?",
+      "resetBody": "Their current password stops working and they are signed out everywhere. A new temporary password is sent to their mobile by SMS."
     },
     "order": {
       "people": "People",
@@ -271,15 +321,16 @@
       "codOn": "Customers can pay in cash on delivery or pickup.",
       "codOff": "Turned off – customers can't place orders.",
       "codWarning": "Cash on Delivery is the only payment method today. Turning it off stops all new orders.",
-      "rules": "Service rule",
-      "radius": "Stores serve customers within {{radius}} m",
-      "radiusHint": "This rule is fixed for every store and checked by the server on every order.",
+      "rules": "Store service range",
       "save": "Save settings",
       "saved": "Settings saved",
       "v": {
         "commission": "Enter a percentage from 0 to 30 (one decimal).",
         "payout": "Enter a whole rupee amount from 0 to 200."
-      }
+      },
+      "maxRange": "Maximum service range",
+      "maxRangeHint": "Stores choose their own range up to this limit. Stores with a larger approved range are limited to it straight away; the server checks the range on every order.",
+      "maxRangeLower": "Stores serving more than {{range}} will be limited to {{range}} as soon as you save."
     },
     "cat": {
       "moveUp": "Move {{name}} up",
@@ -319,6 +370,32 @@
         "shop": "Shop-added",
         "blocked": "Hidden"
       }
+    },
+    "cred": {
+      "title": "Login details issued",
+      "body": "Sent by SMS to {{phone}}. This password is shown only once: if the SMS doesn't arrive, give it to the shopkeeper in person. They must change it at first login.",
+      "username": "Username",
+      "password": "Temporary password",
+      "expires": "Valid until {{time}}",
+      "done": "Done, hide password"
+    },
+    "range": {
+      "filter": {
+        "pending": "Waiting",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled",
+        "all": "All"
+      },
+      "none": "No range requests here",
+      "change": "{{from}} → {{to}}",
+      "rejectedWith": "Rejected: {{reason}}",
+      "approve": "Approve",
+      "approved": "{{name}} now serves {{range}}",
+      "rejected": "Request rejected",
+      "note": "Approving changes which customers see the store straight away. It can never go above the maximum range in Settings.",
+      "rejectTitle": "Reject this range change?",
+      "rejectBody": "The shopkeeper sees your reason. Their current range stays."
     }
   },
   "store": {
@@ -339,13 +416,16 @@
     "noProducts": "No products here yet",
     "noProductsSearch": "No products match “{{q}}”",
     "closedBanner": "This store is closed right now. You can browse, but ordering opens when the store opens.",
-    "outOfRange": "This store is more than 500 m from your location, so it can't take your order.",
+    "outOfRange": "This store doesn't deliver to your selected location.",
     "notFound": "This store isn't available.",
     "fulfilment": "How do you want your order?",
     "pickupInstructions": "Pickup instructions",
     "notOffered": "Not offered by this store",
     "loadMore": "Loading more…",
-    "noProductsFiltered": "No products match these filters"
+    "noProductsFiltered": "No products match these filters",
+    "unavailable": "Temporarily unavailable",
+    "unavailableBanner": "This store is temporarily not taking orders. You can browse, but ordering resumes when the store is back.",
+    "unavailableShort": "Paused"
   },
   "product": {
     "addToCart": "Add to Cart",
@@ -510,7 +590,9 @@
     "areaRequired": "Enter area / locality.",
     "cityRequired": "Enter city.",
     "stateRequired": "Enter state.",
-    "postalCodeInvalid": "Enter a valid 6-digit PIN code."
+    "postalCodeInvalid": "Enter a valid 6-digit PIN code.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordSameAsOld": "Choose a password different from the temporary one."
   },
   "otp": {
     "title": "Verify your number",
@@ -548,7 +630,7 @@
     "next": "Next",
     "getStarted": "Get Started",
     "s1Title": "Your Local Stores, Just Around the Corner.",
-    "s1Body": "Discover grocery and general stores within 500 m of you.",
+    "s1Body": "Discover grocery and general stores that deliver to you.",
     "s2Title": "Everything You Need, From Nearby Shops.",
     "s2Body": "Fresh produce and daily essentials at each store's own prices.",
     "s3Title": "Fast, Convenient Delivery to Your Doorstep.",
@@ -557,11 +639,12 @@
   },
   "landing": {
     "heading": "Your Neighbourhood Shopping, Made Easy.",
-    "body": "Order from trusted shops within 500 m of you – home delivery or store pickup.",
+    "body": "Order from trusted shops near you – home delivery or store pickup.",
     "getStarted": "Get Started",
     "partnerTitle": "Grow with Apna Mart",
     "sellCta": "Sell on Apna Mart",
-    "deliverCta": "Deliver with Apna Mart"
+    "deliverCta": "Deliver with Apna Mart",
+    "applicationStatusCta": "Check my store application"
   },
   "pending": {
     "title": "Waiting for approval",
@@ -635,15 +718,15 @@
     "shopByCategory": "Shop by category",
     "nearbyStores": "Stores near you",
     "popularProducts": "Popular near you",
-    "noStoresTitle": "No stores within 500 m yet",
-    "noStoresBody": "Apna Mart only shows stores within 500 m of your location. Try another location nearby.",
+    "noStoresTitle": "No stores here yet",
+    "noStoresBody": "No stores currently serve your selected location. Please try another delivery address.",
     "changeLocation": "Change location",
     "notifications": "Notifications",
-    "radiusShort": "Stores within {{radius}}",
+    "radiusShort": "Stores that serve your location",
     "brand": "APNA MART",
     "tagline": "Apni Dukaan, Ab Aapke Paas",
-    "storesNearby_one": "{{count}} store within {{radius}}",
-    "storesNearby_other": "{{count}} stores within {{radius}}",
+    "storesNearby_one": "{{count}} store serves this location",
+    "storesNearby_other": "{{count}} stores serve this location",
     "allTab": "All",
     "shopCategory": "Shop now",
     "bestDeals": "Best deals near you",
@@ -685,7 +768,7 @@
     "sortPriceLow": "Price: low to high",
     "sortPriceHigh": "Price: high to low",
     "sortDistance": "Nearest",
-    "noResults": "Nothing found for “{{q}}” within 500 m",
+    "noResults": "Nothing found for “{{q}}” at stores that serve your location",
     "noResultsBody": "Try another word, or check the spelling.",
     "minChars": "Type at least 2 letters",
     "atStore": "at {{store}}"
@@ -712,10 +795,10 @@
     "itemsEdit_other": "{{count}} items · Edit cart",
     "deliverTo": "Deliver to",
     "manageAddresses": "Manage",
-    "noAddresses": "Add a delivery address within 500 m of this store.",
-    "noEligibleAddress": "None of your saved addresses is within 500 m of {{store}}. Add one nearby, or choose Store Pickup.",
+    "noAddresses": "Add a delivery address inside this store's service area.",
+    "noEligibleAddress": "None of your saved addresses is inside {{store}}'s service area. Add one nearby, or choose Store Pickup.",
     "addAddress": "Add new address",
-    "addressTooFar": "More than 500 m from {{store}}",
+    "addressTooFar": "Outside {{store}}'s service area",
     "fromStore": "{{distance}} from the store",
     "pickupFrom": "Pick up from",
     "instructions": "Instructions (optional)",
@@ -782,12 +865,34 @@
       "storeAddressPlaceholder": "Shop number, street, area, city, PIN",
       "storeLocation": "Store location",
       "pinOnMap": "Pin your store on the map",
-      "pinHint": "Customers within 500 m of this point can order from you.",
+      "pinHint": "Customers within your service range of this point can order from you.",
       "pinned": "Pinned location",
       "pin": "Pin",
       "change": "Change",
       "usePin": "Use this location",
-      "reviewNote": "After you verify your mobile number, our team reviews your store. You can start selling once it is approved."
+      "reviewNote": "After you verify your mobile number, our team reviews your store. You can start selling once it is approved.",
+      "subtitleApply": "Apply to sell. No username or password needed now: Apna Mart reviews your store and sends your login details after approval.",
+      "emailOptional": "Email (optional)",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "storeAddressPlaceholderShort": "Shop number, street, area",
+      "city": "City",
+      "cityPlaceholder": "e.g. Hyderabad",
+      "pincode": "PIN code",
+      "state": "State",
+      "statePlaceholder": "e.g. Telangana",
+      "pinHintRange": "Customers within your service range of this point can order from you.",
+      "serviceRange": "Store service range",
+      "serviceRangeHint": "How far from your store can you serve customers?",
+      "serviceRangeCap": "Apna Mart currently allows up to {{max}}. You can ask for a larger range later.",
+      "business": "Business details",
+      "gstinOptional": "GSTIN (optional)",
+      "fssaiOptional": "FSSAI licence number (optional)",
+      "fssaiPlaceholder": "14 digits",
+      "reviewNoteApply": "We'll verify your mobile number with a code. Our team then reviews your store; after approval you get your username and a temporary password by SMS.",
+      "submitApplication": "Submit application",
+      "phoneExists": "This number already has an Apna Mart account. Please log in instead.",
+      "alreadyApplied": "You have already applied with this number. Check your application status instead."
     },
     "v": {
       "storeName": "Store name must be 2–60 characters.",
@@ -813,13 +918,20 @@
       "pickupInstructions": "Keep it under 200 characters.",
       "time": "Use 24-hour time, e.g. 08:30.",
       "hoursOrder": "Each open day needs an opening time before its closing time.",
-      "needOneMethod": "Offer at least one of home delivery or store pickup."
+      "needOneMethod": "Offer at least one of home delivery or store pickup.",
+      "state": "Enter the state.",
+      "city": "Enter the city.",
+      "pincode": "Enter a valid 6-digit PIN code.",
+      "serviceRadius": "Choose a service range.",
+      "gstin": "Enter a valid 15-character GSTIN.",
+      "fssai": "Enter the 14-digit FSSAI licence number.",
+      "subcategory": "Keep the subcategory under 40 characters"
     },
     "dash": {
       "hello": "Hello, {{name}}",
       "open": "Store is open",
       "closed": "Store is closed",
-      "openHint": "Customers within 500 m can order now.",
+      "openHint": "Customers in your service range can order now.",
       "closedHint": "Customers can browse but can't order until you open.",
       "openSwitch": "Store open for orders",
       "nowOpen": "Your store is open for orders",
@@ -837,7 +949,32 @@
       "newToAccept": "New orders to accept",
       "noNew": "No new orders",
       "noNewBody": "New orders will show up here.",
-      "stockOk": "All products are well stocked."
+      "stockOk": "All products are well stocked.",
+      "status": {
+        "open": "Open",
+        "closed": "Closed",
+        "temporarily_unavailable": "Temporarily unavailable"
+      },
+      "statusHint": {
+        "open": "Customers in your service range can order now.",
+        "closed": "Customers can browse but can't order until you open.",
+        "temporarily_unavailable": "Paused: customers see \"Temporarily unavailable\" and cannot order."
+      },
+      "now": {
+        "open": "Your store is open for orders",
+        "closed": "Your store is closed for orders",
+        "temporarily_unavailable": "Your store is paused for orders"
+      },
+      "pauseTitle": "Pause orders for now?",
+      "pauseConfirm": "Pause orders",
+      "alertOut": "{{name}} is out of stock.",
+      "alertLow_one": "Only {{count}} left of {{name}}.",
+      "alertLow_other": "Only {{count}} left of {{name}}.",
+      "refill": "Refill",
+      "overview": "Store overview",
+      "totalProducts": "Products",
+      "totalOrders": "Orders",
+      "totalSales": "Sales"
     },
     "orders": {
       "title": "Orders",
@@ -900,7 +1037,10 @@
       "filters": {
         "all": "All",
         "active": "Visible",
-        "inactive": "Hidden"
+        "inactive": "Hidden",
+        "in": "In stock",
+        "low": "Low stock",
+        "out": "Out of stock"
       },
       "empty": "No products yet",
       "visible": "Visible",
@@ -908,7 +1048,11 @@
       "blocked": "Blocked",
       "visibleNamed": "Show {{name}} to customers",
       "hidden": "{{name}} is hidden from customers",
-      "shown": "{{name}} is visible to customers"
+      "shown": "{{name}} is visible to customers",
+      "allCategories": "All categories",
+      "noneForFilter": "No products match these filters",
+      "update": "Update",
+      "addStock": "Add stock"
     },
     "form": {
       "addTitle": "Add product",
@@ -923,8 +1067,8 @@
       "price": "Your price",
       "mrp": "MRP",
       "openingStock": "Opening stock",
-      "lowStockAt": "Low-stock alert at",
-      "lowStockHint": "Warn me when stock reaches this number.",
+      "lowStockAt": "Minimum stock",
+      "lowStockHint": "You get a low-stock alert when stock reaches this number.",
       "visible": "Visible to customers",
       "visibleOn": "Customers can see and order it.",
       "visibleOff": "Hidden – customers can't see it.",
@@ -932,7 +1076,26 @@
       "adjustStock": "Adjust stock",
       "create": "Add product",
       "created": "Product added",
-      "saved": "Product saved"
+      "saved": "Product saved",
+      "photo": "Product photo",
+      "photoHint": "Square photo, JPG/PNG/WebP, up to 1 MB.",
+      "choosePhoto": "Choose photo",
+      "changePhoto": "Change photo",
+      "takePhoto": "Take photo",
+      "photoPermission": "Allow photo access in Settings to add a product photo.",
+      "photoUnreadable": "We couldn't read that photo. Please try another one.",
+      "subcategory": "Subcategory (optional)",
+      "subcategoryPlaceholder": "e.g. Toor dal",
+      "markOutOfStock": "Mark out of stock",
+      "markOutTitle": "Mark out of stock?",
+      "markOutBody_one": "Stock goes from {{count}} to 0 and is recorded in stock history. Customers will see it as out of stock.",
+      "markOutBody_other": "Stock goes from {{count}} to 0 and is recorded in stock history. Customers will see it as out of stock.",
+      "markedOut": "{{name}} marked out of stock",
+      "markedOutNote": "Marked out of stock",
+      "delete": "Delete product",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "It is removed from your store and customers can no longer see it. Past orders aren't affected. This can't be undone.",
+      "deleted": "{{name}} deleted"
     },
     "inv": {
       "title": "Inventory",
@@ -952,7 +1115,8 @@
         "sold_offline": "Sold in store",
         "initial": "Opening stock",
         "order": "Online order",
-        "order_cancelled": "Order rejected – restocked"
+        "order_cancelled": "Order rejected – restocked",
+        "deleted": "Deleted"
       },
       "add": "Add",
       "remove": "Remove",
@@ -990,7 +1154,7 @@
       "saved": "Store settings saved",
       "profile": "Store profile",
       "phone": "Store phone",
-      "addressLocked": "To change the address or map location, contact Apna Mart support – moving a store changes who is within 500 m.",
+      "addressLocked": "To change the address or map location, contact Apna Mart support – moving a store changes which customers it serves.",
       "minOrder": "Minimum order value",
       "hours": "Opening hours",
       "days": {
@@ -1009,7 +1173,7 @@
       "closesAt": "Closes at",
       "timeHint": "Use 24-hour time, e.g. 07:00 – 22:00.",
       "fulfilment": "Delivery & pickup",
-      "deliveryHint": "You or Apna Mart partners deliver within 500 m.",
+      "deliveryHint": "You or Apna Mart partners deliver inside your service range.",
       "deliveryFee": "Delivery fee",
       "deliveryFeeHint": "0 = free delivery",
       "deliveryDescription": "Delivery note for customers",
@@ -1039,6 +1203,60 @@
       "locked": "Too many incorrect OTPs. Ask the customer to tap “Get a new OTP” in their app.",
       "expired": "This pickup OTP has expired. Ask the customer to tap “Get a new OTP” in their app.",
       "verifiedToast": "Pickup OTP verified"
+    },
+    "app": {
+      "checkStatusLink": "Already applied? Check application status",
+      "statusTitle": "Store application",
+      "lookupSubtitle": "Enter the mobile number you applied with. We'll send a code to confirm it's you.",
+      "sendCode": "Send code",
+      "verifyAgain": "Please verify your number again to see your application.",
+      "replyTooShort": "Write a little more (at least 3 characters).",
+      "replySent": "Reply sent to the Apna Mart team",
+      "noneFound": "No application found",
+      "noneFoundBody": "We couldn't find a store application for this number.",
+      "submitted": "Your shopkeeper application has been submitted successfully. Your account will be reviewed by the APNA MART admin team. Login credentials will be provided after approval.",
+      "yourApplication": "Application status",
+      "status": {
+        "pending": "Pending",
+        "under_review": "Under review",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "suspended": "Suspended"
+      },
+      "explain": {
+        "pending": "Received. Our team will start reviewing your store soon.",
+        "under_review": "Our team is reviewing your store details.",
+        "approved": "Your store is approved. Your login details were sent by SMS.",
+        "rejected": "Your application was not approved.",
+        "suspended": "Your shopkeeper account is suspended. Please contact Apna Mart support."
+      },
+      "reference": "Reference",
+      "submittedOn": "Submitted",
+      "mobile": "Mobile number",
+      "rejectedReason": "Reason: {{reason}}",
+      "infoRequested": "Apna Mart needs more information",
+      "yourReply": "Your reply",
+      "sendReply": "Send reply",
+      "loginReady": "You can log in now",
+      "loginReadyBody": "We sent your username and a temporary password to {{phone}} by SMS. You'll choose your own password when you first log in.",
+      "username": "Username"
+    },
+    "range": {
+      "title": "Service range",
+      "current": "Customers within {{range}} of your store can order.",
+      "capped": "Your approved range is {{own}}, but Apna Mart currently allows up to {{max}}.",
+      "pending": "Waiting for Apna Mart to approve {{range}} (asked on {{date}}).",
+      "cancel": "Cancel request",
+      "cancelled": "Range request cancelled",
+      "rejected": "Your request for {{range}} was not approved: {{reason}}",
+      "change": "Request a different range",
+      "newRange": "New service range",
+      "maxNote": "Apna Mart allows up to {{max}}. Your current range stays until the change is approved.",
+      "reason": "Why do you need this change? (optional)",
+      "reasonPlaceholder": "e.g. We now have a delivery bike",
+      "send": "Send request",
+      "pick": "Choose the new range.",
+      "sent": "Request sent to Apna Mart"
     }
   },
   "rider": {
@@ -1385,6 +1603,14 @@
     "order_pickup_verified": {
       "title": "Pickup verified",
       "body": "{{store}} verified your pickup OTP for order {{number}}."
+    },
+    "range_request_approved": {
+      "title": "Service range updated",
+      "body": "Your store now serves customers within {{range}}."
+    },
+    "range_request_rejected": {
+      "title": "Range change not approved",
+      "body": "{{reason}}"
     }
   },
   "help": {
@@ -1394,7 +1620,7 @@
     "customer": {
       "radius": {
         "q": "Why do I only see some stores?",
-        "a": "Apna Mart shows stores within 500 m of the location you choose, so orders arrive fast. Change your location from the top of the Home screen to see other stores."
+        "a": "Each store delivers within its own service range (set with Apna Mart). You see only the stores whose range covers the location you choose. Change your location from the top of the Home screen to see other stores."
       },
       "oneStore": {
         "q": "Can I order from two stores at once?",
@@ -1488,5 +1714,12 @@
         "body": "Keep your login details private. Accounts that misuse the service can be suspended."
       }
     }
+  },
+  "changePassword": {
+    "title": "Set your password",
+    "subtitle": "You're signed in as @{{username}} with a temporary password. Choose your own password to continue.",
+    "temporary": "Temporary password",
+    "wrongCurrent": "The temporary password is incorrect.",
+    "done": "Password updated"
   }
 }

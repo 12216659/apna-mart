@@ -91,6 +91,8 @@ export function useShopMutations() {
         return refresh('dashboard');
       },
     }),
+    requestRange: useMutation({ mutationFn: shop.requestServiceRange, onSuccess: () => refresh('store') }),
+    cancelRangeRequest: useMutation({ mutationFn: shop.cancelServiceRangeRequest, onSuccess: () => refresh('store') }),
     orderAction: useMutation({
       mutationFn: ({ id, action, reason }) => shop.orderAction(id, action, reason),
       onSuccess: (order) => {
@@ -113,6 +115,13 @@ export function useShopMutations() {
       onSuccess: (p) => {
         qc.setQueryData([...key, 'product', p.id], (old) => ({ ...(old || {}), ...p }));
         return refresh('products', 'dashboard', 'stockHistory');
+      },
+    }),
+    deleteProduct: useMutation({
+      mutationFn: shop.deleteProduct,
+      onSuccess: (_r, id) => {
+        qc.removeQueries({ queryKey: [...key, 'product', id] });
+        return refresh('products', 'dashboard');
       },
     }),
     adjustStock: useMutation({

@@ -39,10 +39,12 @@ module.exports = () => ({
       [
         'expo-location',
         {
-          locationWhenInUsePermission: 'Apna Mart uses your location to show stores within 500 m of you and to deliver to the right address.',
+          locationWhenInUsePermission: 'Apna Mart uses your location to show the stores that deliver to you and to deliver to the right address.',
         },
       ],
       '@maplibre/maplibre-react-native',
+      // Shopkeepers add product photos from the gallery or camera.
+      ['expo-image-picker', { photosPermission: 'Apna Mart lets shopkeepers add product photos from the gallery.', cameraPermission: 'Apna Mart lets shopkeepers take product photos.' }],
     ],
     extra: {
       appEnv: APP_ENV,

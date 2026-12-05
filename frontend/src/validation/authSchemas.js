@@ -41,6 +41,14 @@ export const signupSchema = z.object(signupFields).refine(...passwordsMatch);
 
 export const forgotSchema = z.object({ phone });
 
+/** Signed-in change (first login with a temporary password). */
+export const changePasswordSchema = z
+  .object({ currentPassword: z.string().min(1, 'validation.passwordRequired'), newPassword: password, confirmPassword: z.string().min(1, 'validation.confirmRequired') })
+  .refine((v) => v.newPassword === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' })
+  .refine((v) => v.newPassword !== v.currentPassword, { path: ['newPassword'], message: 'validation.passwordSameAsOld' });
+
+export const applicationLookupSchema = z.object({ phone });
+
 export const resetSchema = z
   .object({ newPassword: password, confirmPassword: z.string().min(1, 'validation.confirmRequired') })
   .refine((v) => v.newPassword === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' });

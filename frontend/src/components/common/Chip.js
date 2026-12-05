@@ -15,7 +15,7 @@ const TONES = {
 };
 
 /** Small tag (static) or filter chip (`onPress` + `selected`). `onDark` = for green headers. */
-export default function Chip({ label, tone = 'neutral', icon, selected, onPress, onDark: onDarkProp, style, testID }) {
+export default function Chip({ label, tone = 'neutral', icon, selected, onPress, disabled = false, onDark: onDarkProp, style, testID }) {
   const onBrand = useOnBrand();
   const onDark = onDarkProp ?? onBrand; // filter chips inside the brand header
   const t = onDark
@@ -32,7 +32,7 @@ export default function Chip({ label, tone = 'neutral', icon, selected, onPress,
         ? { bg: colors.surface, fg: colors.textPrimary, border: colors.border } // filter chip at rest
         : TONES[tone] || TONES.neutral;
   const body = (
-    <View style={[styles.chip, { backgroundColor: t.bg }, onPress && styles.interactive, onPress && { borderColor: t.border || 'transparent' }, style]}>
+    <View style={[styles.chip, { backgroundColor: t.bg }, onPress && styles.interactive, onPress && { borderColor: t.border || 'transparent' }, disabled && styles.disabled, style]}>
       {icon ? <Ionicons name={icon} size={14} color={t.fg} style={styles.icon} /> : null}
       <AppText variant="label" color={t.fg} numberOfLines={1}>
         {label}
@@ -41,7 +41,7 @@ export default function Chip({ label, tone = 'neutral', icon, selected, onPress,
   );
   if (!onPress) return body;
   return (
-    <Pressable testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: Boolean(selected) }} hitSlop={6}>
+    <Pressable testID={testID} onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: Boolean(selected), disabled }} hitSlop={6}>
       {body}
     </Pressable>
   );
@@ -64,4 +64,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   icon: { marginRight: 4 },
+  disabled: { opacity: 0.45 },
 });

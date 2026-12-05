@@ -12,7 +12,7 @@ import { colors, pastelFor, radius, spacing } from '../../theme';
  * Pastel store tile (reference: "Stores in spotlight" – coloured square, name top-left, artwork
  * bottom-right). Uses only backend store fields: name, logo, distance, open status.
  */
-export default function StoreSpotlightTile({ id, name, logoUrl, distanceMetres, isOpen, onPress, width = 136 }) {
+export default function StoreSpotlightTile({ id, name, logoUrl, distanceMetres, isOpen, availability, onPress, width = 136 }) {
   return (
     <PressableScale onPress={onPress} accessibilityRole="button" accessibilityLabel={name} containerStyle={{ width }} style={[styles.tile, { backgroundColor: pastelFor(id) }]}>
       <AppText variant="label" numberOfLines={2} style={styles.name}>
@@ -27,7 +27,7 @@ export default function StoreSpotlightTile({ id, name, logoUrl, distanceMetres, 
         </View>
       ) : null}
       <View style={styles.bottom}>
-        <OpenStatusBadge isOpen={isOpen} />
+        <OpenStatusBadge isOpen={isOpen} availability={availability} compact />
         <Avatar uri={logoUrl} name={name} size={48} shape="square" background={colors.surface} />
       </View>
     </PressableScale>
@@ -47,6 +47,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
+    gap: spacing.xs,
     marginTop: spacing.sm,
   },
 });

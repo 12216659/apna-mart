@@ -1,7 +1,7 @@
 // Map picker: search a place, use GPS, or drag the map under the centre pin. The bottom card
-// shows the reverse-geocoded address and the BACKEND's 500 m serviceability result.
+// shows the reverse-geocoded address and the BACKEND's serviceability result.
 // params.mode: 'select' (set shopping location) | 'address' (continue to the address form)
-//   | 'pin' (shopkeeper registration: drop the store's location and go back; no 500 m check).
+//   | 'pin' (shopkeeper registration: drop the store's location and go back; no serviceability check).
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

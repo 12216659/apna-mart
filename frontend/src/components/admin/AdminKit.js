@@ -35,7 +35,7 @@ export function AdminPage({ title, subtitle, actions, children, refreshing, onRe
           </AppText>
         ) : null}
       </View>
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
+      {actions ? <View style={[styles.actions, !isDesktop && styles.actionsMobile]}>{actions}</View> : null}
     </View>
   );
   if (!scroll) {
@@ -263,8 +263,9 @@ const styles = StyleSheet.create({
   page: { padding: spacing.screen, paddingBottom: spacing.xxxl, width: '100%', maxWidth: 1120 },
   pageDesktop: { paddingHorizontal: 40, paddingTop: 32 },
   pageHead: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginBottom: spacing.lg },
-  pageHeadMobile: { marginBottom: spacing.sm },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  pageHeadMobile: { marginBottom: spacing.sm, flexWrap: 'wrap' },
+  actionsMobile: { width: '100%' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   section: { marginTop: spacing.xl },
   sectionHead: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, gap: spacing.md },
   list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },

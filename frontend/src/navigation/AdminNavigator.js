@@ -17,6 +17,7 @@ import { AdminCustomersScreen, AdminOrdersScreen, AdminPartnersScreen, AdminStor
 import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
 import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
+import AdminApplicationScreen from '../screens/admin/AdminApplicationScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -33,6 +34,7 @@ const MENU = [
 ];
 const DETAILS = [
   ['AdminStoreDetail', AdminStoreDetailScreen, 'stores'],
+  ['AdminApplicationDetail', AdminApplicationScreen, 'stores'],
   ['AdminUserDetail', AdminUserDetailScreen, 'customers'],
   ['AdminOrderDetail', AdminOrderDetailScreen, 'orders'],
 ];
@@ -56,7 +58,8 @@ function Sidebar({ state, navigation }) {
       <View style={styles.items} accessibilityRole="menu">
         {MENU.map(([name, key, icon, , pendingKey]) => {
           const on = current === name || DETAILS.some(([d, , parent]) => d === current && `Admin${parent[0].toUpperCase()}${parent.slice(1)}` === name);
-          const count = pendingKey ? pending[pendingKey] : 0;
+          // Stores also waits on service-range change requests (Stores → Range requests tab).
+          const count = pendingKey ? (pending[pendingKey] || 0) + (pendingKey === 'stores' ? pending.rangeRequests || 0 : 0) : 0;
           return (
             <Pressable
               key={name}

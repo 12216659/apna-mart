@@ -1,4 +1,4 @@
-// Stores tab: stores within 500 m with category + open/delivery/pickup filters (backend-filtered).
+// Stores tab: stores whose service range covers the selected location, with category + open/delivery/pickup filters (backend-filtered).
 // The category filter lives in route params so Home/Categories can deep-link into it.
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
@@ -6,8 +6,6 @@ import { useTranslation } from 'react-i18next';
 
 import { AsyncContent, Card, CartButton, Chip, Header, Screen, SkeletonStoreRow } from '../../../components/common';
 import StoreCard from '../../../components/store/StoreCard';
-import { SERVICE_RADIUS_METRES } from '../../../config/constants';
-import { formatDistance } from '../../../utils/format';
 import { flattenPages, useCategories, useNearbyStores } from '../../../hooks/useCatalog';
 import { colors, spacing } from '../../../theme';
 
@@ -35,9 +33,7 @@ export default function NearbyStoresScreen({ navigation, route }) {
     <Screen edges={['top', 'left', 'right']}>
       <Header
         title={t('stores.title')}
-        subtitle={t('home.radiusShort', {
-          radius: formatDistance(SERVICE_RADIUS_METRES),
-        })}
+        subtitle={t('home.radiusShort')}
         right={<CartButton onPress={() => navigation.navigate('Cart')} />}
       >
         {/* Category shortcuts on the green header (as Home's tab strip); availability filters below. */}

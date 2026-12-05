@@ -21,6 +21,7 @@ export default function StoreCard({
   category,
   distanceMetres,
   isOpen,
+  availability,
   rating,
   ratingCount,
   deliveryAvailable,
@@ -60,7 +61,7 @@ export default function StoreCard({
           </View>
         ) : null}
         <View style={styles.metaRow}>
-          <OpenStatusBadge isOpen={isOpen} />
+          <OpenStatusBadge isOpen={isOpen} availability={availability} />
           {meta ? (
             <AppText variant="caption" color={colors.textSecondary} style={styles.metaText} numberOfLines={1}>
               {isOpen != null ? ' · ' : ''}

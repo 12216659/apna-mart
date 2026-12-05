@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { ROLES } from '../config/constants';
 import SplashScreen from '../screens/auth/SplashScreen';
 import PendingApprovalScreen from '../screens/shared/PendingApprovalScreen';
+import ChangePasswordNavigator from './ChangePasswordNavigator';
 import AuthNavigator from './AuthNavigator';
 import CustomerNavigator from './CustomerNavigator';
 import ShopkeeperNavigator from './ShopkeeperNavigator';
@@ -29,6 +30,7 @@ export default function RootNavigator() {
 
   if (which === 'splash') return <SplashScreen onFinish={onSplashFinish} />;
   if (which === 'auth') return <AuthNavigator onboarded={auth.onboarded} />;
+  if (which === 'changePassword') return <ChangePasswordNavigator />;
   if (which === 'pending') return <PendingApprovalScreen />;
   const RoleNavigator = BY_ROLE[which];
   return <RoleNavigator key={which} />;

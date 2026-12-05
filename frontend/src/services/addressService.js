@@ -1,5 +1,5 @@
 // /addresses and /locations – shapes per docs/API_CONTRACT_DRAFT.md.
-// Serviceability (stores within 500 m) is decided by the backend; the app only displays it.
+// Serviceability (any store whose service range covers the point) is decided by the backend; the app only displays it.
 import api from './apiClient';
 
 const unwrap = (res) => res?.data ?? res;

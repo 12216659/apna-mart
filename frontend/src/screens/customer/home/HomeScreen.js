@@ -38,12 +38,12 @@ import useCartActions from '../../../hooks/useCartActions';
 import { useLocation } from '../../../context/LocationContext';
 import { useNotifications } from '../../../context/NotificationContext';
 import { categoryIcon } from '../../../utils/categoryIcon';
-import { discountPercent, formatDistance } from '../../../utils/format';
+import { discountPercent } from '../../../utils/format';
 import { colors, radius, spacing } from '../../../theme';
 
 const MAX_W = 900;
 
-function TopBar({ navigation, storeCount, radiusMetres }) {
+function TopBar({ navigation, storeCount }) {
   const { t } = useTranslation();
   const { selected } = useLocation();
   const { unreadCount } = useNotifications();
@@ -69,14 +69,7 @@ function TopBar({ navigation, storeCount, radiusMetres }) {
           <View style={styles.subRow}>
             <Ionicons name="location" size={13} color={colors.accent} />
             <AppText variant="caption" weight="semibold" color={colors.onPrimaryMuted} numberOfLines={1} style={styles.flexShrink}>
-              {storeCount != null
-                ? t('home.storesNearby', {
-                    count: storeCount,
-                    radius: formatDistance(radiusMetres),
-                  })
-                : t('home.radiusShort', {
-                    radius: formatDistance(radiusMetres),
-                  })}
+              {storeCount != null ? t('home.storesNearby', { count: storeCount }) : t('home.radiusShort')}
             </AppText>
             <Ionicons name="chevron-down" size={14} color={colors.textOnPrimary} />
           </View>
@@ -129,7 +122,6 @@ export default function HomeScreen({ navigation }) {
   const data = home.data;
   const noStores = data && !data.nearbyStores?.length;
   const categories = data?.categories || [];
-  const radiusMetres = data?.radiusMetres ?? 500;
 
   // Biggest backend discount first (display-only ordering of GET /home's popular products).
   const deals = useMemo(() => [...(data?.popularProducts || [])].sort((a, b) => discountPercent(b.price, b.mrp) - discountPercent(a.price, a.mrp)), [data?.popularProducts]);
@@ -155,7 +147,7 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={styles.scroll}
         refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={home.refetch} tintColor={colors.textOnPrimary} colors={[colors.primary]} />}
       >
-        <TopBar navigation={navigation} storeCount={data?.nearbyStores?.length} radiusMetres={radiusMetres} />
+        <TopBar navigation={navigation} storeCount={data?.nearbyStores?.length} />
         <StickyBar navigation={navigation} hints={popular.data} categories={categories} onCategory={openCategory} />
 
         {home.isLoading ? (

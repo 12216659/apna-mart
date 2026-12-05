@@ -19,6 +19,71 @@ const randomId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 10
 const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
 export const hash = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `am-dev:${text}`);
 
+const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * Password storage for accounts created or changed from this phase on: per-user random salt +
+ * SHA-256 (the real backend must use argon2id/bcrypt instead – see the contract). Older seeded
+ * accounts keep the legacy unsalted dev hash; checkPassword accepts both.
+ */
+export async function hashPassword(password) {
+  const passwordSalt = toHex(Crypto.getRandomValues(new Uint8Array(16)));
+  return { passwordSalt, passwordHash: await hash(`${passwordSalt}:${password}`) };
+}
+
+function constantTimeEqual(a = '', b = '') {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function checkPassword(user, password = '') {
+  if (!user?.passwordHash) return false;
+  const candidate = await hash(user.passwordSalt ? `${user.passwordSalt}:${password}` : password);
+  return constantTimeEqual(candidate, user.passwordHash);
+}
+
+const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; // no 0/O/1/l/I
+export const TEMP_PASSWORD_TTL_MS = 72 * 60 * 60 * 1000;
+
+/** 12-character temporary password from a CSPRNG (rejection sampling, always has a letter and a digit). */
+export function generateTempPassword(length = 12) {
+  const limit = 256 - (256 % TEMP_ALPHABET.length);
+  for (;;) {
+    let out = '';
+    while (out.length < length) {
+      const buf = Crypto.getRandomValues(new Uint8Array(length * 2));
+      for (const b of buf) if (b < limit && out.length < length) out += TEMP_ALPHABET[b % TEMP_ALPHABET.length];
+    }
+    if (/[A-Za-z]/.test(out) && /\d/.test(out)) return out;
+  }
+}
+
+/** Gives `user` a fresh temporary password (hash only is stored) and signs them out everywhere. */
+export async function issueTemporaryPassword(user) {
+  const temporaryPassword = generateTempPassword();
+  Object.assign(user, await hashPassword(temporaryPassword), { mustChangePassword: true, tempPasswordExpiresAt: new Date(now() + TEMP_PASSWORD_TTL_MS).toISOString() });
+  revokeAllSessions(user.id);
+  return { temporaryPassword, expiresAt: user.tempPasswordExpiresAt };
+}
+
+export function revokeAllSessions(userId) {
+  Object.keys(db.access || {}).forEach((k) => db.access[k].userId === userId && delete db.access[k]);
+  Object.keys(db.refresh || {}).forEach((k) => db.refresh[k].userId === userId && delete db.refresh[k]);
+}
+
+/** Extra OTP purposes owned by other mocks (e.g. shop applications): purpose → async (db, v) => response. */
+const verifyHandlers = {};
+export const registerVerifyHandler = (purpose, fn) => {
+  verifyHandlers[purpose] = fn;
+};
+
+/** Stand-in for the SMS gateway: dev console only. */
+export function sendSms(phone, text) {
+  if (__DEV__) console.log(`[DEV MOCK SMS] to ${maskPhone(phone)}: ${text}`);
+}
+
 export function maskPhone(phone = '') {
   const d = phone.replace(/\D/g, '').slice(-10);
   return d.length === 10 ? `+91 ${d.slice(0, 2)}•••••${d.slice(7)}` : phone;
@@ -71,8 +136,8 @@ export const ok = (data, status = 200) => ({ status, body: { data } });
 export const fail = (status, code, message, extra = {}) => ({ status, body: { error: { code, message, ...extra } } });
 
 export function publicUser(u) {
-  const { passwordHash: _omit, ...rest } = u;
-  return { ...rest, phoneMasked: maskPhone(u.phone) };
+  const { passwordHash: _omit, passwordSalt: _salt, tempPasswordExpiresAt: _exp, ...rest } = u;
+  return { ...rest, mustChangePassword: Boolean(u.mustChangePassword), phoneMasked: maskPhone(u.phone) };
 }
 
 function issueTokens(userId) {
@@ -83,10 +148,10 @@ function issueTokens(userId) {
   return { accessToken, refreshToken };
 }
 
-export function startVerification({ userId, phone, purpose }) {
+export function startVerification({ userId, phone, purpose, applicationId = null }) {
   const id = randomId('ver');
   const code = randomCode();
-  db.verifications[id] = { userId, phone, purpose, code, expiresAt: now() + OTP_TTL_S * 1000, resendAt: now() + RESEND_AFTER_S * 1000, attemptsLeft: MAX_ATTEMPTS };
+  db.verifications[id] = { userId, applicationId, phone, purpose, code, expiresAt: now() + OTP_TTL_S * 1000, resendAt: now() + RESEND_AFTER_S * 1000, attemptsLeft: MAX_ATTEMPTS };
   if (__DEV__) console.log(`[DEV MOCK SMS] ${purpose} code for ${maskPhone(phone)}: ${code}`);
   return otpPayload(id);
 }
@@ -181,6 +246,11 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
         return fail(400, 'OTP_INVALID', 'Incorrect code.', { details: { attemptsLeft: v.attemptsLeft } });
       }
       delete db.verifications[body.verificationId];
+      if (verifyHandlers[v.purpose]) {
+        const res = await verifyHandlers[v.purpose](db, v);
+        await save();
+        return res;
+      }
       const user = db.users.find((u) => u.id === v.userId);
       if (v.purpose === 'reset') {
         const resetToken = randomId('rst');
@@ -199,10 +269,13 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
       const id = String(body.identifier || '').trim().toLowerCase();
       const phone = /^\d{10}$/.test(id) ? `+91${id}` : id;
       const user = db.users.find((u) => u.username === id || u.phone === phone);
-      if (!user || user.passwordHash !== (await hash(body.password || ''))) {
+      if (!user || !(await checkPassword(user, body.password || ''))) {
         return fail(401, 'INVALID_CREDENTIALS', 'Incorrect username/phone or password.');
       }
       if (user.suspended) return fail(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Please contact support.');
+      if (user.mustChangePassword && user.tempPasswordExpiresAt && Date.parse(user.tempPasswordExpiresAt) < now()) {
+        return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the Apna Mart team to reset your access.');
+      }
       if (!user.phoneVerified) {
         const otp = startVerification({ userId: user.id, phone: user.phone, purpose: 'login' });
         await save();
@@ -231,11 +304,31 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
         return fail(400, 'VALIDATION_ERROR', 'Password too weak.', { fieldErrors: { newPassword: 'Password too weak.' } });
       }
       const user = db.users.find((u) => u.id === r.userId);
-      user.passwordHash = await hash(body.newPassword);
+      Object.assign(user, await hashPassword(body.newPassword), { mustChangePassword: false, tempPasswordExpiresAt: null });
       delete db.resetTokens[body.resetToken];
       Object.keys(db.refresh).forEach((k) => db.refresh[k].userId === user.id && delete db.refresh[k]);
       await save();
       return ok({ ok: true });
+    }
+
+    // First login with a temporary password (and any later change): the current password is required.
+    case 'POST /auth/password/change': {
+      const user = userFromAuth(headers);
+      if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
+      if (!(await checkPassword(user, body.currentPassword || ''))) {
+        return fail(400, 'INVALID_CURRENT_PASSWORD', 'Your current password is incorrect.', { fieldErrors: { currentPassword: 'Your current password is incorrect.' } });
+      }
+      const next = String(body.newPassword || '');
+      if (!/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(next)) return fail(400, 'VALIDATION_ERROR', 'Password too weak.', { fieldErrors: { newPassword: 'Password too weak.' } });
+      if (await checkPassword(user, next)) {
+        return fail(400, 'VALIDATION_ERROR', 'Choose a password different from the current one.', { fieldErrors: { newPassword: 'Choose a password different from the current one.' } });
+      }
+      Object.assign(user, await hashPassword(next), { mustChangePassword: false, tempPasswordExpiresAt: null });
+      // Every existing session (incl. other devices) is revoked; this device gets a fresh pair.
+      revokeAllSessions(user.id);
+      const tokens = issueTokens(user.id);
+      await save();
+      return ok({ ...tokens, user: publicUser(user) });
     }
 
     case 'POST /auth/refresh': {

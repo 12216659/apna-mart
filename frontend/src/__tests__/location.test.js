@@ -1,4 +1,4 @@
-// F3: geocoder normalisation, 500 m serviceability + address API (dev mock), address validation,
+// F3: geocoder normalisation, serviceability + address API (dev mock), address validation,
 // and the location setup screen's permission handling.
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Location from 'expo-location';
@@ -82,13 +82,13 @@ describe('geocoder (Photon adapter)', () => {
   });
 });
 
-describe('500 m serviceability (mock backend rule)', () => {
+describe('serviceability (mock backend rule: per-store range)', () => {
   it('measures distance correctly', () => {
     // ~111 m per 0.001° latitude
     expect(Math.round(distanceMetres({ latitude: 17, longitude: 78 }, { latitude: 17.001, longitude: 78 }))).toBe(111);
   });
   it('finds sample stores in the dev area and none far away', () => {
-    expect(serviceabilityAt(DEV_AREA)).toMatchObject({ serviceable: true, radiusMetres: 500 });
+    expect(serviceabilityAt(DEV_AREA)).toMatchObject({ serviceable: true, message: null });
     expect(serviceabilityAt(DEV_AREA).storeCount).toBeGreaterThan(0);
     expect(serviceabilityAt({ latitude: 12.97, longitude: 77.59 })).toMatchObject({ serviceable: false, storeCount: 0 });
   });

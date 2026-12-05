@@ -14,6 +14,13 @@ export function formatDistance(metres) {
   return `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 }
 
+/** A store service range: 100 m … 750 m, 1 km, 2 km (whole km without a decimal). */
+export function formatRange(metres) {
+  const m = Number(metres);
+  if (!Number.isFinite(m)) return '';
+  return m < 1000 ? `${m} m` : `${Number((m / 1000).toFixed(1))} km`;
+}
+
 const LOCALE = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
 
 export function formatDate(value, lang = 'en', opts = { day: 'numeric', month: 'short', year: 'numeric' }) {

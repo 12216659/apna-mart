@@ -2,20 +2,45 @@
 // Messages are i18n keys.
 import { z } from 'zod';
 
-import { passwordsMatch, signupFields } from './authSchemas';
-import { isValidIndianMobile } from '../utils/phone';
+import { isValidIndianMobile, sanitizePhoneInput } from '../utils/phone';
 
 /** Store types offered at registration (codes sent to the backend). */
 export const SHOP_CATEGORIES = ['grocery', 'supermarket', 'general', 'fruits_veg', 'dairy', 'bakery', 'meat_fish', 'pharmacy'];
 
-export const shopRegisterSchema = z
-  .object({
-    ...signupFields,
-    storeName: z.string().trim().min(2, 'shop.v.storeName').max(60, 'shop.v.storeName'),
-    storeCategory: z.enum(SHOP_CATEGORIES, { message: 'shop.v.storeCategory' }),
-    storeAddress: z.string().trim().min(8, 'shop.v.storeAddress').max(200, 'shop.v.storeAddress'),
-  })
-  .refine(...passwordsMatch);
+/** Store service ranges in metres (the backend sends which ones the admin currently allows). */
+export const SERVICE_RANGES = [100, 200, 300, 400, 500, 750, 1000, 2000, 3000, 5000];
+
+const optionalText = (re, msg) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => v === '' || re.test(v), msg);
+
+/**
+ * Store application (no username/password: the admin allocates them after approval).
+ * The map pin is checked by the screen; the backend re-validates everything.
+ */
+export const shopApplicationSchema = z.object({
+  fullName: z.string().trim().min(2, 'validation.nameMin').max(60, 'validation.nameMax'),
+  phone: z.string().transform(sanitizePhoneInput).refine(isValidIndianMobile, 'validation.phoneInvalid'),
+  email: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), 'validation.emailInvalid'),
+  storeName: z.string().trim().min(2, 'shop.v.storeName').max(60, 'shop.v.storeName'),
+  storeCategory: z.enum(SHOP_CATEGORIES, { message: 'shop.v.storeCategory' }),
+  storeAddress: z.string().trim().min(8, 'shop.v.storeAddress').max(200, 'shop.v.storeAddress'),
+  state: z.string().trim().min(2, 'shop.v.state').max(40, 'shop.v.state'),
+  city: z.string().trim().min(2, 'shop.v.city').max(40, 'shop.v.city'),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^[1-9]\d{5}$/, 'shop.v.pincode'),
+  serviceRadiusMetres: z.number({ message: 'shop.v.serviceRadius' }).refine((n) => SERVICE_RANGES.includes(n), 'shop.v.serviceRadius'),
+  gstin: optionalText(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'shop.v.gstin'),
+  fssai: optionalText(/^\d{14}$/, 'shop.v.fssai'),
+});
 
 // Number fields are typed as text in forms; these parse them strictly.
 const money = (msg, { min = 1, max = 100000 } = {}) =>
@@ -44,6 +69,8 @@ export const productSchema = (creating) =>
       price: money('shop.v.price'),
       mrp: optionalMoney('shop.v.mrp'),
       description: z.string().trim().max(500, 'shop.v.description'),
+      subcategory: z.string().trim().max(40, 'shop.v.subcategory').optional().default(''),
+      imageUrl: z.string().nullable().optional().default(null),
       stock: creating ? wholeNumber('shop.v.stock') : z.any(),
       lowStockThreshold: wholeNumber('shop.v.threshold', { max: 1000 }),
       isActive: z.boolean(),

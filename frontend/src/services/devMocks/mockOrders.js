@@ -1,15 +1,14 @@
 // DEV-ONLY fake /checkout and /orders endpoints (docs/API_CONTRACT_DRAFT.md, F6).
 // Applies the rules the real backend must apply: totals computed server-side, delivery address
-// within 500 m of the store, store open, stock re-checked at placement, minimum order, and
+// inside the store's own service radius, store open, stock re-checked at placement, minimum order, and
 // Idempotency-Key on POST /orders so a retried request never creates a second order.
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { distanceMetres } from './mockLocation';
-import { INVENTORY, STORE, platformSettings, presentCart, syncCatalog } from './mockCatalog';
+import { distanceMetres, serves } from './mockGeo';
+import { INVENTORY, OUT_OF_RANGE_MESSAGE, STORE, closedMessage, platformSettings, presentCart, syncCatalog } from './mockCatalog';
 import { recordStock } from './mockShop';
 import { canRegenerate, customerView, issueOtp, otpRecord } from './mockDeliveryOtp';
 
-const RADIUS_M = 500;
 const MAX_INSTRUCTIONS = 200;
 const PAYMENT_METHODS = [{ id: 'cod', label: 'Cash on Delivery', description: 'Pay in cash when you receive your order.', available: true }];
 const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
@@ -24,7 +23,7 @@ function addressSnapshot(a) {
 }
 
 /** Everything the checkout screen needs, computed from the server cart. */
-function buildPreview(db, user, { fulfilment, addressId }) {
+function buildPreview(db, user, { fulfilment, addressId, latitude, longitude }) {
   const raw = db.carts?.[user.id];
   const cart = presentCart(raw);
   if (!cart.items.length) return { empty: true };
@@ -37,7 +36,8 @@ function buildPreview(db, user, { fulfilment, addressId }) {
     .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
     .map((a) => {
       const d = Math.round(distanceMetres(a, s));
-      return { ...addressSnapshot(a), isDefault: a.isDefault, distanceMetres: d, eligible: d <= RADIUS_M, reason: d <= RADIUS_M ? null : 'More than 500 m from this store.' };
+      const eligible = serves(s, a);
+      return { ...addressSnapshot(a), isDefault: a.isDefault, distanceMetres: d, eligible, reason: eligible ? null : `Outside ${s.name}'s service area.` };
     });
   const address = method === 'delivery' ? addresses.find((a) => a.id === addressId) || null : null;
 
@@ -46,13 +46,20 @@ function buildPreview(db, user, { fulfilment, addressId }) {
     return { ...it, issue };
   });
 
-  if (!s.isOpen) blockers.push({ code: 'STORE_CLOSED', message: 'This store is closed right now.' });
+  // The shopping location the customer is browsing from (sent by the app). A store's range can
+  // shrink after items were added, so it is re-checked here and again when the order is placed.
+  const here = Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
+  if (s.isActive === false) blockers.push({ code: 'STORE_UNAVAILABLE', message: 'This store is not taking orders on Apna Mart right now.' });
+  if (here && !serves(s, here)) blockers.push({ code: 'STORE_OUT_OF_RANGE', message: OUT_OF_RANGE_MESSAGE, details: { distanceMetres: Math.round(distanceMetres(here, s)), serviceRadiusMetres: s.radiusMetres } });
+  if (!s.isOpen) blockers.push({ code: 'STORE_CLOSED', message: closedMessage(s), details: { availability: s.availability } });
   if (items.some((i) => i.issue)) blockers.push({ code: 'ITEM_UNAVAILABLE', message: 'Some items are no longer available in this quantity. Update your cart to continue.' });
   if (cart.subtotal < s.minOrderAmount) {
     blockers.push({ code: 'BELOW_MINIMUM', message: `Minimum order is ₹${s.minOrderAmount}. Add ₹${s.minOrderAmount - cart.subtotal} more.`, details: { minOrderAmount: s.minOrderAmount, shortBy: s.minOrderAmount - cart.subtotal } });
   }
   if (method === 'delivery' && !address) blockers.push({ code: 'ADDRESS_REQUIRED', message: 'Choose a delivery address.' });
-  if (address && !address.eligible) blockers.push({ code: 'ADDRESS_OUT_OF_RANGE', message: 'This address is more than 500 m from the store.' });
+  if (address && !address.eligible) {
+    blockers.push({ code: 'ADDRESS_OUT_OF_RANGE', message: "This address is outside the store's service area.", details: { distanceMetres: address.distanceMetres, serviceRadiusMetres: s.radiusMetres } });
+  }
 
   const deliveryFee = method === 'delivery' ? s.delivery.fee || 0 : 0;
   const priceLines = [{ key: 'subtotal', amount: cart.subtotal }];
@@ -62,7 +69,7 @@ function buildPreview(db, user, { fulfilment, addressId }) {
   return {
     empty: false,
     cartId: cart.id,
-    store: { id: s.id, name: s.name, isOpen: s.isOpen, address: s.address, minOrderAmount: s.minOrderAmount },
+    store: { id: s.id, name: s.name, isOpen: s.isOpen, availability: s.availability, address: s.address, minOrderAmount: s.minOrderAmount, serviceRadiusMetres: s.radiusMetres },
     fulfilment: method,
     fulfilmentOptions: {
       delivery: { available: s.delivery.available, feeLabel: s.delivery.feeLabel, description: s.delivery.description },
@@ -138,7 +145,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     if (request.instructions.length > MAX_INSTRUCTIONS) fieldErrors.instructions = `Keep instructions under ${MAX_INSTRUCTIONS} characters.`;
     if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
 
-    const preview = buildPreview(db, user, request);
+    const preview = buildPreview(db, user, { ...request, latitude: body.latitude, longitude: body.longitude });
     if (preview.empty) return fail(409, 'CART_EMPTY', 'Your cart is empty.');
     if (preview.fulfilment !== request.fulfilment) return fail(400, 'VALIDATION_ERROR', 'This store does not offer that option.');
     if (!preview.canPlace) {

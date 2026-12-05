@@ -1,4 +1,4 @@
-// Search stores + products within 500 m. Recent searches (device), popular searches (backend),
+// Search stores + products at stores that serve the selected location. Recent searches (device), popular searches (backend),
 // Products/Stores tabs, in-stock filter, sort, infinite pagination.
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, ScrollView, StyleSheet, View } from 'react-native';

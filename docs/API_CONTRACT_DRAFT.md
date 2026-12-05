@@ -76,10 +76,10 @@ Web cannot use SecureStore. Requested: on web, `/auth/login` and `/auth/refresh`
   "latitude": 17.4375,
   "longitude": 78.4483,
   "isDefault": true,
-  "serviceability": { "serviceable": true, "storeCount": 3, "radiusMetres": 500, "message": null }
+  "serviceability": { "serviceable": true, "storeCount": 3, "message": null }
 }
 ```
-`serviceability` is computed by the backend at read time from **active, approved stores within 500 m** of the address coordinates. The app only displays it.
+`serviceability` is computed by the backend at read time from **active, approved stores whose own service range covers** the address coordinates (§Store service range). The app only displays it.
 
 | Method & path | Body | Success `data` | Errors |
 |---|---|---|---|
@@ -88,15 +88,15 @@ Web cannot use SecureStore. Requested: on web, `/auth/login` and `/auth/refresh`
 | `PATCH /addresses/:id` | any subset of the fields | Address | 400 · 404 `NOT_FOUND` |
 | `DELETE /addresses/:id` | – | `{ ok: true }`. If it was default, another address becomes default. | 404 |
 | `POST /addresses/:id/default` | – | `{ ok: true }` | 404 |
-| `POST /locations/serviceability` | `{ latitude, longitude }` | `{ serviceable, storeCount, radiusMetres, message }` | 400 |
+| `POST /locations/serviceability` | `{ latitude, longitude }` | `{ serviceable, storeCount, message }` (`message` = "No stores currently serve your selected location. Please try another delivery address." when none) | 400 |
 
 Validation: `house`, `area`, `city`, `state` required; `postalCode` 6 digits not starting with 0; `type` one of home/work/other; `latitude`/`longitude` required numbers.
 
-Geocoding (place search and reverse geocoding) is **not** a backend endpoint: the app calls the configured geocoding provider directly (`GEOCODER_URL`). The backend must not trust client-sent address text for anything except display; coordinates are what count for the 500 m rule.
+Geocoding (place search and reverse geocoding) is **not** a backend endpoint: the app calls the configured geocoding provider directly (`GEOCODER_URL`). The backend must not trust client-sent address text for anything except display; coordinates are what count for the service-range rule.
 
 ## Catalogue, stores, search & cart (F4)
 
-Every store/product query carries the customer's selected point as `lat` & `lng`. **The backend returns only stores within 500 m of that point that are approved, active and open for orders**; it never trusts the client to filter. Prices and stock are **store-specific**.
+Every store/product query carries the customer's selected point as `lat` & `lng`. **The backend returns only approved, active stores whose own service range (capped by the platform maximum) covers that point**; it never trusts the client to filter. Prices and stock are **store-specific**.
 
 ### Objects
 ```json
@@ -127,12 +127,12 @@ Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 
 
 | Method & path | Query | Success `data` |
 |---|---|---|
-| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), topDeals: StoreProduct[] (≤5), radiusMetres: 500 }` – `topDeals`: in-stock products at open in-range stores with the biggest discount (`mrp` vs `price`) that was live at any point in the **last 5 days**, biggest first, one entry per product. The window and ranking are server-side; the app shows them as-is in the Home hero carousel. (Dev mock keeps no price history, so it ranks current prices.) |
+| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), topDeals: StoreProduct[] (≤5), serviceable, message }` (`radiusMetres` removed 2026-12-05: every store has its own range; `message` is the no-store text when `nearbyStores` is empty) – `topDeals`: in-stock products at open in-range stores with the biggest discount (`mrp` vs `price`) that was live at any point in the **last 5 days**, biggest first, one entry per product. The window and ranking are server-side; the app shows them as-is in the Home hero carousel. (Dev mock keeps no price history, so it ranks current prices.) |
 | `GET /categories` | – | Category[] |
 | `GET /stores/nearby` | `lat,lng,categoryId?,openNow?,delivery?,pickup?,sort=distance,page,pageSize` | Page<StoreSummary> |
-| `GET /stores/:id` | `lat,lng` | Store. 404 `STORE_NOT_FOUND`; 403 `STORE_OUT_OF_RANGE` if the store is not within 500 m of `lat,lng` |
-| `GET /stores/:id/products` | `lat,lng,categoryId?,q?,inStock?,page,pageSize` | Page<StoreProduct> (same 500 m check) |
-| `GET /stores/:id/products/:productId` | `lat,lng` | StoreProduct (same 500 m check). 404 `NOT_FOUND` |
+| `GET /stores/:id` | `lat,lng` | Store. 404 `STORE_NOT_FOUND`; 403 `STORE_OUT_OF_RANGE` (`details: { distanceMetres, serviceRadiusMetres }`) if the store's range does not cover `lat,lng` |
+| `GET /stores/:id/products` | `lat,lng,categoryId?,q?,inStock?,page,pageSize` | Page<StoreProduct> (same range check) |
+| `GET /stores/:id/products/:productId` | `lat,lng` | StoreProduct (same range check). 404 `NOT_FOUND` |
 | `GET /search` | `q,lat,lng,type=stores|products,inStock?,sort=relevance|distance|price_asc|price_desc,page,pageSize` | Page<StoreSummary> or Page<StoreProduct> |
 | `GET /search/popular` | `lat,lng` | `string[]` (popular search terms) |
 
@@ -169,7 +169,7 @@ A **store favourite** is keyed by store id. A **product favourite** is keyed by 
 { "stores":   [ StoreSummary + { "inRange": true, "favouritedAt": "ISO-8601" } ],
   "products": [ StoreProduct + { "storeIsOpen": true, "distanceMetres": 140, "inRange": true, "favouritedAt": "ISO-8601" } ] }
 ```
-- Newest first. Saved items are **always returned**, even when out of range; `inRange` (`false` = more than 500 m from `lat,lng`, `null` when no point is sent) lets the app show "Not available at your current location" instead of hiding them. Out-of-range items can't be added to the cart (the cart endpoint enforces this anyway).
+- Newest first. Saved items are **always returned**, even when out of range; `inRange` (`false` = the store's range does not cover `lat,lng`, `null` when no point is sent) lets the app show "Not available at your current location" instead of hiding them. Out-of-range items can't be added to the cart (the cart endpoint enforces this anyway).
 - Items whose store or product was removed by the backend are dropped from the response.
 
 | Method & path | Success `data` | Errors |
@@ -194,7 +194,7 @@ All endpoints require a customer session. The backend computes every amount; the
                          "pickup":   { "available": true, "instructions": "…" } },
   "items": [ CartItem + { "issue": null | "OUT_OF_STOCK" | "QUANTITY_UNAVAILABLE" } ],
   "itemCount": 3,
-  "addresses": [ Address + { "distanceMetres": 140, "eligible": true, "reason": null } ],   // every saved address, checked against THIS store (500 m)
+  "addresses": [ Address + { "distanceMetres": 140, "eligible": true, "reason": null } ],   // every saved address, checked against THIS store's service range
   "address": Address | null,            // the requested addressId (delivery only)
   "pickup": { "storeAddress": "…", "instructions": "…" } | null,
   "paymentMethods": [{ "id": "cod", "label": "Cash on Delivery", "description": "…", "available": true }],
@@ -245,32 +245,42 @@ Status groups: active = placed, confirmed, preparing, ready, ready_for_pickup, a
 Every `/shopkeeper/*` endpoint except `register` needs a session whose user has `role: "shopkeeper"` **and** `approvalStatus: "approved"`, and acts only on **that user's own store** (`user.storeId`). Errors: 401 · 403 `FORBIDDEN` (other role) · 403 `NOT_APPROVED` · 409 `STORE_NOT_READY` (approved but no store linked). Changes are visible to customers immediately through the existing catalogue endpoints (prices, stock, active flag, open/closed, hours, minimum order, delivery/pickup settings).
 
 ### Registration
-`POST /shopkeeper/register` (no auth) — `{ fullName, username, phone, password, store: { name, category, address, latitude, longitude } }` where `category` is one of `grocery | supermarket | general | fruits_veg | dairy | bakery | meat_fish | pharmacy` → 201 OTP object (same as `/auth/register`, purpose `signup`). Creates a user with `role: "shopkeeper"`, `approvalStatus: "pending"` and a store application for admin review (F10). Field errors use the same keys as signup plus `storeName`, `storeCategory`, `storeAddress`, `storeLocation`. 409 `USERNAME_TAKEN` / `PHONE_EXISTS`. After OTP verify the session opens on the Pending approval screen. Store photo / documents upload is not part of the draft yet (needs an upload endpoint).
+**Replaced (shop applications, 2026-12-05):** `POST /shopkeeper/register` now answers 410 `GONE`. Applicants never choose a username or password; see **§Shop applications & credential allocation** below.
 
 ### Dashboard
-`GET /shopkeeper/dashboard` → `{ store: { id, name, isOpen, category, hoursLabel }, today: { orders, revenue, completed }, newOrders, activeOrders, recentNew: ShopOrderSummary[] (≤5), lowStockCount, lowStock: ShopProduct[] (≤8) }`. "Today" = orders placed today (store time zone); revenue excludes cancelled/rejected orders.
+`GET /shopkeeper/dashboard` → `{ store: { id, name, isOpen, availability, category, hoursLabel }, totals: { products, activeProducts, outOfStock, orders, completedOrders, sales }, today: { orders, revenue, completed }, newOrders, activeOrders, recentNew: ShopOrderSummary[] (≤5), lowStockCount, lowStock: ShopProduct[] (≤8, out-of-stock first) }`. "Today" = orders placed today (store time zone); revenue excludes cancelled/rejected orders. `totals` is all-time for the store: `products` excludes deleted products, `sales` sums completed orders only (delivered / collected).
+
+**Store availability (2026-12-05):** `availability` is `open | closed | temporarily_unavailable`, set by the shopkeeper; `isOpen = availability == "open"` (kept for older clients). Every customer store payload (`StoreSummary`, store details, product-details store rows) carries both. Cart validation, checkout and `POST /orders` refuse a store that is not `open` with 409 `STORE_CLOSED` (`details.availability`; message says "temporarily unavailable" for that state).
 
 ### Store settings
 `GET /shopkeeper/store` → `{ id, name, category, address, latitude, longitude, phone, isOpen, hours: [{ day: "mon".."sun", open: "HH:MM", close: "HH:MM", closed }] (always 7, Mon first), hoursLabel, minOrderAmount, serviceRadiusMetres, delivery: { available, fee, feeLabel, description }, pickup: { available, instructions } }`.
-`PATCH /shopkeeper/store` — any of `name` (2–60), `phone`, `isOpen`, `minOrderAmount` (0–5000, integer ₹), `hours` (all 7 days; open < close), `delivery: { available, fee (0–200), description (≤120) }`, `pickup: { available, instructions (≤200) }`. At least one of delivery/pickup must stay available. Address and map location are **not** editable here (moving a store needs admin re-approval because of the 500 m rule). 400 `VALIDATION_ERROR` with `fieldErrors` (`name`, `phone`, `minOrderAmount`, `hours`, `deliveryFee`, `deliveryDescription`, `pickupInstructions`, `pickup`).
+`PATCH /shopkeeper/store` — any of `name` (2–60), `phone`, `availability` (`open|closed|temporarily_unavailable`; `isOpen: true|false` still accepted and maps to open/closed), `minOrderAmount` (0–5000, integer ₹), `hours` (all 7 days; open < close), `delivery: { available, fee (0–200), description (≤120) }`, `pickup: { available, instructions (≤200) }`. At least one of delivery/pickup must stay available. Address and map location are **not** editable here (moving a store needs admin re-approval because it changes who the store serves). `serviceRadiusMetres` is refused here (400, `fieldErrors.serviceRadiusMetres`): range changes go through `POST /shopkeeper/store/service-range`. 400 `VALIDATION_ERROR` with `fieldErrors` (`name`, `phone`, `minOrderAmount`, `hours`, `deliveryFee`, `deliveryDescription`, `pickupInstructions`, `pickup`).
 
 ### Products & inventory
 ```json
 // ShopProduct = StoreProduct + 
-{ "isActive": true, "lowStockThreshold": 5, "isLowStock": false, "isCustom": false }
+{ "isActive": true, "lowStockThreshold": 5, "isLowStock": false, "isCustom": false, "subcategory": null, "imageUrl": "https://…" }
 ```
-Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: the shop sets only `price`, `mrp`, `isActive`, `lowStockThreshold`. Shop-created products (`isCustom: true`) can also edit `name`, `brand`, `unitLabel`, `categoryId`, `description`. Inactive products are hidden from customers (and dropped from their favourites); an inactive item already in a cart is reported as unavailable at checkout.
+Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: the shop sets only `price`, `mrp`, `isActive`, `lowStockThreshold` ("minimum stock"). Shop-created products (`isCustom: true`) can also edit `name`, `brand`, `unitLabel`, `categoryId`, `subcategory` (≤40), `imageUrl` (from the upload endpoint), `description`. Inactive products are hidden from customers (and dropped from their favourites); an inactive item already in a cart is reported as unavailable at checkout.
 
 | Method & path | Body / query | Success `data` | Errors |
 |---|---|---|---|
-| `GET /shopkeeper/products` | `q, categoryId, status=active|inactive, lowStock=true, page, pageSize` | Page<ShopProduct> (active first, A–Z) | – |
+| `GET /shopkeeper/products` | `q, categoryId, status=active|inactive, stock=in|low|out, lowStock=true, page, pageSize` | Page<ShopProduct> (active first, A–Z; deleted excluded) | – |
 | `GET /shopkeeper/products/:storeProductId` | – | ShopProduct + `description` | 404 |
-| `POST /shopkeeper/products` | `{ name, brand?, unitLabel, categoryId, price, mrp?, description?, stock, lowStockThreshold?, isActive? }` | 201 ShopProduct | 400 `VALIDATION_ERROR` (`name, unitLabel, categoryId, price, mrp, stock, description`) |
+| `POST /shopkeeper/products` | `{ name, brand?, unitLabel, categoryId, subcategory?, imageUrl?, price, mrp?, description?, stock, lowStockThreshold?, isActive? }` | 201 ShopProduct | 400 `VALIDATION_ERROR` (`name, unitLabel, categoryId, subcategory, imageUrl, price, mrp, stock, description`) |
+| `DELETE /shopkeeper/products/:storeProductId` | – (app confirms first) | `{ id, deleted: true }` | 404 (other store's / already deleted) |
+| `POST /shopkeeper/uploads/product-image` | `{ contentType: image/jpeg|png|webp, base64 }` (≤ 1 MB decoded) | `{ imageUrl }` | 400 `VALIDATION_ERROR` (`fieldErrors.image`) · 413 |
 | `PATCH /shopkeeper/products/:storeProductId` | partial, see above; `mrp ≥ price` | ShopProduct | 400 (details of catalogue products → `fieldErrors.name`) · 404 |
 | `POST /shopkeeper/products/:storeProductId/stock` | `{ change: ±int (≠0, |n| ≤ 10000), reason: restock|damaged|correction|returned|sold_offline, note? (≤120) }` | ShopProduct | 400 · **409 `STOCK_NEGATIVE`** (`details.available`) — stock never goes below 0 |
 | `GET /shopkeeper/products/:storeProductId/stock-history` | `page, pageSize` | Page<`{ id, at, change, reason, note, orderNumber, balance }`>, newest first | 404 |
 
-History reasons also include `initial` (opening stock), `order` (−qty when a customer order is placed) and `order_cancelled` (+qty when the shop rejects an order).
+History reasons also include `initial` (opening stock), `order` (−qty when a customer order is placed), `order_cancelled` (+qty when the shop rejects an order) and `deleted`.
+
+**Stock filters:** `in` = stock > 0 · `low` = 0 < stock ≤ threshold (subset of `in`) · `out` = stock 0. "Mark out of stock" in the app is a stock change of `−availableQuantity` with reason `correction`, so it stays in the history. "Add stock" / "Refill" is the same endpoint with reason `restock`.
+
+**Delete:** soft delete (`store_products.deleted_at`): hidden from the shop list and customers, dropped from carts at checkout, kept for past orders and history. Every product route filters `store_id = user.storeId`, so a shop can never read, edit, stock or delete another store's product (404).
+
+**Product images (real backend):** upload to object storage (S3/GCS) via the endpoint above or a pre-signed URL; validate type by magic bytes, re-encode/strip EXIF, max 1 MB; return a CDN URL. The dev mock returns a `data:` URL.
 
 ### Orders
 `GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel, pickupVerified }`>, newest first. Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
@@ -298,6 +308,114 @@ Rejecting restores the stock and shows `rejectReason` to the customer. 409 `INVA
 
 ### Earnings
 `GET /shopkeeper/earnings?from=YYYY-MM-DD&to=YYYY-MM-DD` (default: last 7 days) → `{ from, to, commissionRate, orders, gross, commission, net, days: [{ date, orders, gross, commission, net }] }` for **completed** orders by completion date. `commission = round(total × commissionRate)`; the rate is set by admin (F10) — the dev mock uses a sample 5 %.
+
+## Shop applications & credential allocation (2026-12-05)
+
+Applicants have **no account** until an admin approves them. The admin allocates the username; the backend creates the account with a **temporary password** that must be changed at first login.
+
+### Applicant (no auth)
+- `GET /shopkeeper/service-range-options` → `{ options: [{ metres, allowed }], maxMetres, defaultMetres }`. `options` is always `100, 200, 300, 400, 500, 750, 1000, 2000, 3000, 5000`; `allowed = metres ≤ maxMetres` (admin setting, default **1000**).
+- `POST /shopkeeper/applications` — `{ fullName (2–60), phone (+91…), email?, store: { name (2–60), category, address (8–200), state (2–40), city (2–40), pincode (6 digits, not starting 0), latitude, longitude, serviceRadiusMetres (one of the options, ≤ max) }, business?: { gstin? (15 chars), fssai? (14 digits) } }` → 201 OTP object + `applicationReference` ("AMS-XXXXXX"), purpose `application`. Any `username`/`password` in the body is ignored. Field errors: `fullName, phone, email, storeName, storeCategory, storeAddress, state, city, pincode, storeLocation, serviceRadius, gstin, fssai`. 409 `PHONE_EXISTS` (number already has an account) / `APPLICATION_EXISTS` (open application for this number). An application whose number is never verified is not shown to admins and is replaced by the next attempt.
+- `POST /auth/otp/verify` for purpose `application` → `{ application: ApplicantView, statusToken }` (no tokens, no session). Status becomes `pending`.
+- `POST /shopkeeper/applications/status-lookup` — `{ phone }` → OTP object (purpose `application_status`; identical response whether or not an application exists). Verify → `{ application: ApplicantView | null, statusToken | null }`.
+- `POST /shopkeeper/applications/status` — `{ statusToken }` → ApplicantView. `POST /shopkeeper/applications/respond` — `{ statusToken, message (3–1000) }` answers the open information request. Tokens live 30 min, are sent in the body (never the URL); 401 `STATUS_TOKEN_EXPIRED`.
+- `ApplicantView = { reference, status, submittedAt, decidedAt, rejectionReason, applicant: { fullName, phoneMasked }, store: { name, address, city, serviceRadiusMetres }, infoRequest: { id, message, requestedAt } | null, username (after approval), credentialsSentAt }`. Never contains a password.
+
+**Statuses:** `pending` → `under_review` (admin opened a review or asked for information) → `approved` | `rejected`. `suspended` is shown when the approved owner account is suspended. Admin list filter `new` = pending and never opened.
+
+### Admin
+- `GET /admin/applications?type=store&status=open|new|pending|under_review|approved|rejected|suspended&q=` → rows `{ id, type, reference, status, isNew, awaitingApplicant, submittedAt, decidedAt, reason, applicant: { id, name, phoneMasked, username }, store: {…, categoryLabel, serviceRadiusMetres}, storeId }`.
+- `GET /admin/applications/:id` → row + `applicant.phone`, `applicant.email`, `business`, `documents: []`, `infoRequests: [{ id, message, requestedAt, response, respondedAt }]`, `reviewStartedAt`, `credentialsSentAt`, `account: { id, username, suspended, mustChangePassword } | null`. Opening marks it viewed.
+- `POST /admin/applications/:id/review` → `under_review`. `POST …/request-info` `{ message (5–500) }` → `under_review` + SMS to the applicant. `POST …/reject` `{ reason (3–300) }` (SMS with the reason). 409 `ALREADY_DECIDED` once approved/rejected.
+- `POST /admin/applications/:id/approve` `{ username }` (store applications; `^[a-z][a-z0-9_]{2,19}$`, unique) → `{ application, credentials: { username, temporaryPassword, expiresAt, sentTo, channel: "sms" } }`. Creates the shopkeeper user + store (closed, pickup only, `serviceRadiusMetres` from the application). **`credentials` appears only in this response** (and in reset-access) and is also sent by SMS. 409 `USERNAME_TAKEN`, 400 `VALIDATION_ERROR` (`fieldErrors.username`).
+- `GET /admin/usernames/available?username=&exceptUserId=` → `{ username, available, reason }`.
+- `POST /admin/users/:id/reset-access` (approved shopkeepers) → `{ credentials }` as above; revokes every session; old password stops working.
+- Suspend / reactivate: existing `POST /admin/users/:id/suspend` `{ suspended, reason }`.
+- `PATCH /admin/settings` also accepts `maxServiceRadiusMetres` (one of the options). `GET /admin/settings` returns it with `serviceRangeOptions`.
+
+### Login with a temporary password
+- `POST /auth/login` works with the temporary password and returns `user.mustChangePassword: true`. The app shows only the "Set your password" screen; every `/shopkeeper/*` call answers 403 `PASSWORD_CHANGE_REQUIRED` until it is changed. Temporary passwords expire after **72 h** → 403 `TEMP_PASSWORD_EXPIRED` (admin resets access).
+- `POST /auth/password/change` (auth) `{ currentPassword, newPassword }` → `{ accessToken, refreshToken, user }`; all older sessions are revoked. 400 `INVALID_CURRENT_PASSWORD`, `VALIDATION_ERROR` (weak / same as current).
+
+### Security rules (backend must enforce)
+- Passwords: **argon2id** (or bcrypt cost ≥ 12) with per-user salt; never stored or logged in plaintext; temporary passwords from a CSPRNG (12 chars, letters + digits, no look-alikes). The dev mock uses salted SHA-256 only because it runs on-device.
+- `temporaryPassword` must be excluded from request/response logging; it is never returned by any GET.
+- Only `role = admin` can review / approve / reject / reset; applicants cannot reach these routes. Usernames unique (case-insensitive unique index).
+- Document uploads (GST/FSSAI certificates) are not in the draft yet; product photos use `POST /shopkeeper/uploads/product-image`.
+
+### Database (PostgreSQL) – suggested columns
+- `users`: existing columns + `password_hash`, `must_change_password boolean default false`, `temp_password_expires_at timestamptz null`, `suspended boolean`, unique index on `lower(username)`.
+- `store_applications`: `id, reference unique, status (pending|under_review|approved|rejected; 'unverified' before OTP), applicant_name, applicant_phone, applicant_email, store_name, store_category, address, state, city, pincode, location geography(Point,4326), service_radius_meters int, gstin, fssai, submitted_at, viewed_at, review_started_at, decided_at, decided_by → users, reason, user_id → users null, store_id → stores null, credentials_sent_at`.
+- `application_info_requests`: `id, application_id, message, requested_by, requested_at, response, responded_at`.
+- `stores`: + `state, city, pincode, service_radius_meters int not null default 500` (per-store range, see §Store service range), `location geography(Point,4326)`.
+- `platform_settings`: + `max_service_radius_meters int default 1000`.
+- Phase B: `stores.availability text check (availability in ('open','closed','temporarily_unavailable')) default 'closed'`; `store_products`: + `subcategory varchar(40) null`, `image_url text null`, `deleted_at timestamptz null` (partial index `where deleted_at is null`).
+
+## Store service range (2026-12-05)
+
+Replaces the fixed 500 m rule. **Each store serves its own radius**, chosen at application time from `100, 200, 300, 400, 500, 750, 1000, 2000, 3000, 5000` m. The admin sets a **platform maximum** (`maxServiceRadiusMetres`, default 1000); a store's **effective radius = min(its approved radius, platform maximum)**. Stores created before this change default to 500 m.
+
+A customer point P is served by store S when `distance(P, S.location) ≤ S.effective_radius` (boundary included). The backend applies this on every discovery, store, product, search, favourites, cart, checkout and order request; the app never decides it.
+
+### Customer payloads
+- `StoreSummary` (+ store details, which include it): `distanceMetres`, `serviceRadiusMetres` (= effective radius), `inServiceArea` (always `true` in discovery lists), `deliveryAvailable`, `pickupAvailable`, `availability`.
+- `GET /home` and `POST /locations/serviceability` carry `serviceable` and `message`; when no store serves the point `message` is exactly: "No stores currently serve your selected location. Please try another delivery address."
+- `403 STORE_OUT_OF_RANGE` (store page, product page, add to cart): message "This store doesn't deliver to your selected location.", `details: { distanceMetres, serviceRadiusMetres }`.
+
+### Revalidation at checkout and order placement
+- `POST /checkout/preview` and `POST /orders` accept optional `latitude, longitude` = the customer's selected shopping point (not part of the idempotency comparison).
+- Blockers (preview) / 409 errors (orders, first blocker): `STORE_OUT_OF_RANGE` (store no longer covers the shopping point — e.g. its range was reduced after items were added), `ADDRESS_OUT_OF_RANGE` (delivery address outside the store's range; `details: { distanceMetres, serviceRadiusMetres }`), `STORE_UNAVAILABLE` (store deactivated), plus the existing `STORE_CLOSED`, `ITEM_UNAVAILABLE`, `BELOW_MINIMUM`, `ADDRESS_REQUIRED`.
+- Each saved address in the preview has `eligible` / `reason` computed against **this** store's effective radius.
+
+### Shopkeeper
+- `GET /shopkeeper/store` adds `serviceRadiusMetres` (approved), `effectiveRadiusMetres`, `maxServiceRadiusMetres`, `serviceRangeOptions: [{ metres, allowed }]`, `serviceRangeRequest: { id, fromMetres, requestedMetres, reason, status: pending|approved|rejected|cancelled, requestedAt, decidedAt, decisionReason } | null` (pending one, else the latest).
+- `POST /shopkeeper/store/service-range` `{ serviceRadiusMetres, reason? (≤300) }` → 201 request (status `pending`). The range does **not** change until an admin approves. 400 `VALIDATION_ERROR` (`serviceRadiusMetres`: not an option / above the maximum / same as current; `reason`) · 409 `RANGE_REQUEST_PENDING` (one open request per store).
+- `DELETE /shopkeeper/store/service-range` → cancels the pending request (404 if none).
+
+### Admin
+- `GET /admin/range-requests?status=pending|approved|rejected|cancelled|all&page&pageSize` → Page<`{ id, status, store: { id, name, address, currentMetres }, owner: { id, name }, fromMetres, requestedMetres, reason, requestedAt, decidedAt, decisionReason }`>, newest first.
+- `POST /admin/range-requests/:id/approve` → sets the store's radius; notifies the shopkeeper (`range_request_approved`). 409 `ABOVE_MAX_RANGE` if the request is above the current maximum, 409 `ALREADY_DECIDED`.
+- `POST /admin/range-requests/:id/reject` `{ reason (3–300) }` → shopkeeper notified (`range_request_rejected`) with the reason.
+- `GET /admin/dashboard` → `pending.rangeRequests`. Store rows/details add `availability`, `serviceRadiusMetres`, `effectiveRadiusMetres`.
+- `PATCH /admin/settings { maxServiceRadiusMetres }` (one of the options) applies at once: larger stores are limited to it immediately; new applications and range requests above it are refused.
+
+### PostGIS (real backend)
+```sql
+CREATE EXTENSION IF NOT EXISTS postgis;
+
+ALTER TABLE stores
+  ADD COLUMN location geography(Point, 4326) NOT NULL,
+  ADD COLUMN service_radius_meters int NOT NULL DEFAULT 500
+    CHECK (service_radius_meters IN (100,200,300,400,500,750,1000,2000,3000,5000));
+CREATE INDEX stores_location_gix ON stores USING gist (location);
+
+CREATE TABLE store_range_requests (
+  id uuid PRIMARY KEY,
+  store_id uuid NOT NULL REFERENCES stores(id),
+  requested_by uuid NOT NULL REFERENCES users(id),
+  from_meters int NOT NULL,
+  requested_meters int NOT NULL,
+  reason text,
+  status text NOT NULL CHECK (status IN ('pending','approved','rejected','cancelled')),
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  decided_at timestamptz,
+  decided_by uuid REFERENCES users(id),
+  decision_reason text
+);
+CREATE UNIQUE INDEX one_pending_range_request ON store_range_requests (store_id) WHERE status = 'pending';
+
+-- Discovery: stores whose own (capped) radius covers the point, nearest first.
+-- The first ST_DWithin uses the constant platform maximum so the GiST index is used;
+-- the second applies each store's own radius.
+SELECT s.*, ST_Distance(s.location, p.pt) AS distance_m
+FROM stores s,
+     (SELECT ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography AS pt) p
+WHERE s.is_active
+  AND ST_DWithin(s.location, p.pt, :max_radius)
+  AND ST_DWithin(s.location, p.pt, LEAST(s.service_radius_meters, :max_radius))
+ORDER BY (s.availability = 'open') DESC, distance_m;
+```
+The same predicate (for the store id in the cart) is evaluated inside the order transaction for the shopping point and, for delivery, the address location. `geography` distances are in metres on the spheroid; the dev mock uses the haversine formula (≤0.5 % difference at these distances).
 
 ## Delivery partner (F8)
 
