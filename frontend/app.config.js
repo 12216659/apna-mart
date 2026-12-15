@@ -30,6 +30,7 @@ module.exports = () => ({
       bundler: 'metro',
     },
     plugins: [
+      'expo-status-bar',
       'expo-secure-store',
       'expo-font',
       ['expo-splash-screen', { backgroundColor: '#159447', image: './assets/splash-icon.png', imageWidth: 160 }],
