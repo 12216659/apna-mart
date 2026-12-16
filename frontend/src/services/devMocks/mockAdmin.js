@@ -7,7 +7,7 @@
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
 import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, platformSettings, syncCatalog } from './mockCatalog';
-import { recordStock } from './mockShop';
+import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
 import { deliveryView } from './mockOrders';
 import { adminStoreApplication, handleAdminStoreApplications } from './mockShopApplications';
 import { handleAdminServiceRange, pendingRangeRequests } from './mockServiceRange';
@@ -88,7 +88,7 @@ function orderDetail(db, o) {
 
 function storeRow(db, s) {
   const owner = db.users.find((u) => u.storeId === s.id);
-  const orders = db.orders.filter((o) => o.store.id === s.id);
+  const orders = realOrders(db).filter((o) => o.store.id === s.id);
   return {
     id: s.id,
     name: s.name,
@@ -107,9 +107,9 @@ function storeRow(db, s) {
 }
 
 function personRow(db, u) {
-  const orders = db.orders.filter((o) => o.userId === u.id);
+  const orders = realOrders(db).filter((o) => o.userId === u.id);
   const p = (db.partners || {})[u.id];
-  const deliveries = db.orders.filter((o) => o.delivery?.partnerId === u.id && o.status === 'delivered');
+  const deliveries = realOrders(db).filter((o) => o.delivery?.partnerId === u.id && o.status === 'delivered');
   return {
     id: u.id,
     name: u.fullName,
@@ -141,13 +141,13 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
   // ---- dashboard ----
   if (method === 'GET' && path === '/admin/dashboard') {
     const today = new Date();
-    const todays = db.orders.filter((o) => sameDay(o.placedAt, today) && !GROUPS.cancelled.includes(o.status));
-    const completedToday = db.orders.filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && sameDay(o.completedAt, today));
+    const todays = realOrders(db).filter((o) => sameDay(o.placedAt, today) && !GROUPS.cancelled.includes(o.status));
+    const completedToday = realOrders(db).filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && sameDay(o.completedAt, today));
     const queue = applications(db).filter((a) => OPEN_APPLICATION.includes(a.status));
     return ok({
       queue: queue.slice(0, 10),
       pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db) },
-      pipeline: PIPELINE.map(([key, statuses]) => ({ key, count: db.orders.filter((o) => statuses.includes(o.status)).length })),
+      pipeline: PIPELINE.map(([key, statuses]) => ({ key, count: realOrders(db).filter((o) => statuses.includes(o.status)).length })),
       today: {
         orders: todays.length,
         gmv: todays.reduce((n, o) => n + o.total, 0),
@@ -226,7 +226,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const s = STORE[decodeURIComponent(m[1])];
     if (!s) return fail(404, 'NOT_FOUND', 'Store not found.');
     if (method === 'GET' && !m[2]) {
-      return ok({ ...storeRow(db, s), latitude: s.latitude, longitude: s.longitude, hoursLabel: s.hoursLabel, deactivateReason: db.storeOverrides?.[s.id]?.deactivateReason ?? null, recentOrders: db.orders.filter((o) => o.store.id === s.id).slice(0, 10).map((o) => orderRow(db, o)) });
+      return ok({ ...storeRow(db, s), latitude: s.latitude, longitude: s.longitude, hoursLabel: s.hoursLabel, deactivateReason: db.storeOverrides?.[s.id]?.deactivateReason ?? null, recentOrders: realOrders(db).filter((o) => o.store.id === s.id).slice(0, 10).map((o) => orderRow(db, o)) });
     }
     if (method === 'POST' && m[2]) {
       const active = Boolean(body.active);
@@ -256,7 +256,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const u = db.users.find((x) => x.id === decodeURIComponent(m[1]));
     if (!u) return fail(404, 'NOT_FOUND', 'User not found.');
     if (method === 'GET' && !m[2]) {
-      const recent = db.orders.filter((o) => o.userId === u.id || o.delivery?.partnerId === u.id).slice(0, 10).map((o) => orderRow(db, o));
+      const recent = realOrders(db).filter((o) => o.userId === u.id || o.delivery?.partnerId === u.id).slice(0, 10).map((o) => orderRow(db, o));
       return ok({ ...personRow(db, u), recentOrders: recent });
     }
     if (method === 'POST' && m[2]) {
@@ -278,7 +278,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
 
   // ---- orders ----
   if (method === 'GET' && path === '/admin/orders') {
-    let list = db.orders;
+    let list = realOrders(db);
     if (query.status && GROUPS[query.status]) list = list.filter((o) => GROUPS[query.status].includes(o.status));
     if (query.storeId) list = list.filter((o) => o.store.id === query.storeId);
     list = list.map((o) => orderRow(db, o)).filter((o) => matches(query.q, o.orderNumber, o.customerName, o.storeName));
@@ -301,12 +301,8 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       o.canCancel = false;
       if (db.deliveryOtps) delete db.deliveryOtps[o.id];
       if (db.pickupOtps) delete db.pickupOtps[o.id];
-      o.items.forEach((it) => {
-        db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
-        syncCatalog(db);
-        const inv = INVENTORY.find((i) => i.id === it.storeProductId);
-        recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: o.orderNumber, balance: inv?.availableQuantity });
-      });
+      refundIfPaid(o);
+      releaseStock(db, o);
       await save();
       return ok(orderDetail(db, o));
     }
@@ -420,7 +416,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const to = query.to ? new Date(`${query.to}T23:59:59`) : new Date();
     const from = query.from ? new Date(`${query.from}T00:00:00`) : new Date(to.getTime() - 6 * 86400000);
     if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) return fail(400, 'VALIDATION_ERROR', 'Choose a valid date range.');
-    const inRange = db.orders.filter((o) => new Date(o.placedAt) >= from && new Date(o.placedAt) <= to);
+    const inRange = realOrders(db).filter((o) => new Date(o.placedAt) >= from && new Date(o.placedAt) <= to);
     const done = inRange.filter((o) => GROUPS.completed.includes(o.status));
     const rate = settings.commissionRate;
     const byStore = {};

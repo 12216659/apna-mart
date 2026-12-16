@@ -89,28 +89,44 @@ describe('store products', () => {
   });
 });
 
-describe('cart (one cart = one store, server totals)', () => {
+describe('cart (one cart per store, server totals)', () => {
+  const only = (c) => {
+    expect(c.shops).toHaveLength(1);
+    return c.shops[0];
+  };
+
   it('adds items and computes totals on the server', async () => {
     const pid = await inStock('st_dev2');
     await cart.addItem({ storeId: 'st_dev2', productId: pid }, DEV_AREA);
     const c = await cart.addItem({ storeId: 'st_dev2', productId: pid, quantity: 2 }, DEV_AREA);
-    expect(c.store.id).toBe('st_dev2');
-    expect(c.items[0].quantity).toBe(3);
-    expect(c.subtotal).toBe(c.items[0].price * 3);
-    expect(c.itemCount).toBe(3);
+    const shop = only(c);
+    expect(shop.store.id).toBe('st_dev2');
+    expect(shop.items[0].quantity).toBe(3);
+    expect(shop.subtotal).toBe(shop.items[0].price * 3);
+    expect(c).toMatchObject({ itemCount: 3, subtotal: shop.subtotal, shopCount: 1 });
   });
 
-  it('blocks a second store until the shopper confirms replacing the cart', async () => {
-    await cart.addItem({ storeId: 'st_dev2', productId: await inStock('st_dev2') }, DEV_AREA);
-    const other = await inStock('st_dev1');
-    await expect(cart.addItem({ storeId: 'st_dev1', productId: other }, DEV_AREA)).rejects.toMatchObject({
-      code: 'CART_STORE_CONFLICT',
-      details: { currentStore: { id: 'st_dev2' } },
-    });
-    expect((await cart.getCart()).store.id).toBe('st_dev2'); // unchanged until confirmed
-    const replaced = await cart.addItem({ storeId: 'st_dev1', productId: other, replaceCart: true }, DEV_AREA);
-    expect(replaced.store.id).toBe('st_dev1');
-    expect(replaced.items.map((i) => i.productId)).toEqual([other]);
+  it('keeps the items of each store apart, with their own totals and fulfilment', async () => {
+    const a = await inStock('st_dev2');
+    const b = await inStock('st_dev1');
+    await cart.addItem({ storeId: 'st_dev2', productId: a, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
+    const c = await cart.addItem({ storeId: 'st_dev1', productId: b, fulfilment: 'pickup' }, DEV_AREA);
+    expect(c.shops.map((s) => s.store.id)).toEqual(['st_dev2', 'st_dev1']);
+    expect(c.shops.map((s) => s.fulfilment)).toEqual(['delivery', 'pickup']);
+    expect(c.shops.map((s) => s.items.map((i) => i.productId))).toEqual([[a], [b]]);
+    expect(c).toMatchObject({ shopCount: 2, itemCount: 3, subtotal: c.shops[0].subtotal + c.shops[1].subtotal });
+    expect(only(await cart.clearStoreCart('st_dev2')).store.id).toBe('st_dev1');
+    expect(await cart.clearCart()).toMatchObject({ shops: [], itemCount: 0, subtotal: 0 });
+  });
+
+  it('changes the quantity in the right store when both sell the same product', async () => {
+    const enough = async (id) => (await stores.getStoreProducts(id, DEV_AREA, { inStock: true }, { pageSize: 50 })).items.filter((p) => p.availableQuantity >= 3).map((p) => p.productId);
+    const first = new Set(await enough('st_dev1'));
+    const shared = (await enough('st_dev2')).find((id) => first.has(id));
+    await cart.addItem({ storeId: 'st_dev1', productId: shared }, DEV_AREA);
+    await cart.addItem({ storeId: 'st_dev2', productId: shared }, DEV_AREA);
+    const c = await cart.setItemQuantity('st_dev2', shared, 3);
+    expect(Object.fromEntries(c.shops.map((s) => [s.store.id, s.items[0].quantity]))).toEqual({ st_dev1: 1, st_dev2: 3 });
   });
 
   it('enforces stock / per-order limits and closed stores', async () => {
@@ -123,13 +139,12 @@ describe('cart (one cart = one store, server totals)', () => {
   it('uses the chosen fulfilment when the cart is created, and removes at quantity 0', async () => {
     const pid = await inStock('st_dev1');
     const c = await cart.addItem({ storeId: 'st_dev1', productId: pid, fulfilment: 'pickup' }, DEV_AREA);
-    expect(c.fulfilment).toBe('pickup');
-    const empty = await cart.setItemQuantity(pid, 0);
-    expect(empty).toMatchObject({ items: [], itemCount: 0, store: null });
+    expect(only(c).fulfilment).toBe('pickup');
+    expect(await cart.setItemQuantity('st_dev1', pid, 0)).toMatchObject({ shops: [], itemCount: 0 });
   });
 
   it('rejects a fulfilment the store does not offer', async () => {
     await cart.addItem({ storeId: 'st_dev4', productId: await inStock('st_dev4', NEAR_STORE4_ONLY) }, NEAR_STORE4_ONLY);
-    await expect(cart.setFulfilment('pickup')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await expect(cart.setFulfilment('st_dev4', 'pickup')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 });

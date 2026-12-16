@@ -4,13 +4,13 @@ import * as auth from '../services/authService';
 import * as admin from '../services/adminService';
 import * as cart from '../services/cartService';
 import * as catalog from '../services/catalogService';
-import * as orders from '../services/orderService';
 import * as shop from '../services/shopService';
 import * as stores from '../services/storeService';
 import * as notifications from '../services/notificationService';
 import { resetMockDb } from '../services/devMocks/mockAuth';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
 import { notificationText } from '../context/NotificationContext';
 import { notificationTarget } from '../components/common/NotificationBanner';
 
@@ -32,8 +32,7 @@ async function placePickupOrder(storeId = 'st_dev2') {
     const c = await cart.addItem({ storeId, productId: p.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-  return orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  return orderPickup(storeId);
 }
 
 beforeEach(async () => {

@@ -12,7 +12,7 @@ export default function Card({ children, onPress, tint, elevated = false, outlin
     styles.card,
     {
       backgroundColor: tint || colors.surface,
-      padding: padded ? spacing.lg : 0,
+      ...(padded ? { padding: spacing.lg } : null), // not 0: on web that would beat a caller's paddingHorizontal
       borderWidth: outlined && !tint ? 1 : 0,
     },
     tint ? null : elevated ? shadows.soft : shadows.card,

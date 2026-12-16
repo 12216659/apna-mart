@@ -27,6 +27,7 @@ const ICONS = {
   order_pickup_verified: 'shield-checkmark-outline',
   order_cancelled_admin: 'close-circle-outline',
   new_order: 'notifications-outline',
+  customer_arrived: 'walk-outline',
   order_cancelled_by_customer: 'close-circle-outline',
   delivery_request: 'navigate-outline',
   application_approved: 'shield-checkmark-outline',

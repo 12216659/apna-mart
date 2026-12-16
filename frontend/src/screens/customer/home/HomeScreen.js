@@ -15,7 +15,6 @@ import {
   AppText,
   BannerCarousel,
   CartButton,
-  ConfirmDialog,
   EmptyState,
   ErrorState,
   IconButton,
@@ -275,7 +274,6 @@ export default function HomeScreen({ navigation }) {
           </View>
         )}
       </ScrollView>
-      <ConfirmDialog {...cart.switchDialog} />
     </View>
   );
 }

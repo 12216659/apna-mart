@@ -21,6 +21,16 @@ export async function register({ fullName, username, phone, password }) {
   return unwrap(await api.post('/auth/register', { fullName, username, phone, password }, noAuth));
 }
 
+/** Sends a code to a phone before sign-up ('register') or log-in ('phone_login'). */
+export async function requestPhoneOtp(phone, purpose) {
+  return unwrap(await api.post('/auth/otp/request', { phone, purpose }, noAuth));
+}
+
+/** Creates the account with a verified phone and signs in (one call, so a code is never half-used). */
+export async function registerWithOtp({ fullName, username, phone, acceptedTerms, verificationId, code }) {
+  return persistSession(unwrap(await api.post('/auth/register', { fullName, username, phone, acceptedTerms, verificationId, code }, noAuth)));
+}
+
 export async function resendOtp(verificationId) {
   return unwrap(await api.post('/auth/otp/resend', { verificationId }, noAuth));
 }

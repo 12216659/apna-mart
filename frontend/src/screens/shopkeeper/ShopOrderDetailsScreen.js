@@ -13,6 +13,7 @@ import { AppText, BottomSheet, Button, Card, Chip, EmptyState, ErrorState, Heade
 import OtpInput from '../../components/common/OtpInput';
 import CartItemRow from '../../components/order/CartItemRow';
 import PriceBreakdown from '../../components/order/PriceBreakdown';
+import { slotLabel } from '../../components/order/PickupSlots';
 import StatusBadge, { statusLabel } from '../../components/order/StatusBadge';
 import { useShopMutations, useShopOrder } from '../../hooks/useShop';
 import { useLanguage } from '../../context/LanguageContext';
@@ -111,6 +112,7 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
   const pk = isPickup ? o.pickupOtp : null;
   // Ready for pickup and not yet verified: the only way forward is the customer's OTP.
   const needsPickupOtp = Boolean(pk && !pk.verified && o.status === 'ready_for_pickup');
+  const needsHandover = isPickup && !['collected', 'cancelled', 'rejected'].includes(o.status);
   const primary = primaryAction(o.allowedActions);
   const canReject = o.allowedActions.includes('reject');
   const rejectReason = reasonKey === 'other' ? otherReason.trim() : reasonKey ? t(`shop.order.reasons.${reasonKey}`) : '';
@@ -133,10 +135,19 @@ export default function ShopOrderDetailsScreen({ navigation, route }) {
             </View>
             <View style={[styles.row, styles.gapMd]}>
               <Chip label={t(`shop.fulfilment.${o.fulfilment}`)} icon={isPickup ? 'storefront-outline' : 'bicycle-outline'} tone="primary" />
-              <Chip label={`${o.payment.label} · ${formatCurrency(o.payment.amountDue ?? o.total)}`} icon="cash-outline" tone={o.payment.status === 'paid' ? 'primary' : 'accent'} />
+              <Chip label={`${o.payment.label} · ${o.payment.status === 'paid' ? t('shop.order.paid') : formatCurrency(o.payment.amountDue ?? o.total)}`} icon="cash-outline" tone={o.payment.status === 'paid' ? 'primary' : 'accent'} />
             </View>
           </Card>
 
+          {o.pickupSlot ? (
+            <Card style={[styles.row, styles.gapMd]} testID="shop-order-slot">
+              <Ionicons name="time-outline" size={20} color={colors.primary} />
+              <AppText variant="h3" style={styles.flex}>
+                {t('pickup.at', { time: slotLabel(o.pickupSlot, t, lang) })}
+              </AppText>
+            </Card>
+          ) : null}
+          {o.arrivedAt && needsHandover ? <InlineAlert tone="success" message={t('shop.order.customerArrived', { time: formatDateTime(o.arrivedAt, lang) })} style={styles.gapMd} /> : null}
           {o.status === 'rejected' && o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapMd} /> : null}
           {o.status === 'ready' ? <InlineAlert tone="info" message={t('shop.order.waitingPartner')} style={styles.gapMd} /> : null}
           {o.delivery?.partnerName ? (

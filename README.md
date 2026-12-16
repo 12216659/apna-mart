@@ -56,7 +56,7 @@ Log in with the **username or the phone number**.
 | Delivery partner (pending) | `rider_pending` | +91 90000 00006 | Waiting for admin approval |
 | Admin | `admin_dev` | +91 90000 00005 | Approvals, stores, people, orders, reports, settings |
 
-Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. Only the dev mock does this; a real backend never logs codes.
+Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. Only the dev mock does this; a real backend never logs codes.
 
 ## Order flows to try
 
@@ -66,7 +66,7 @@ Sign-up and login OTPs, plus every delivery or pickup code, are printed in the *
 3. Delivery partner goes online, accepts, taps **COLLECT ORDER**, then **VERIFY DELIVERY OTP** with the customer's code → Delivered.
 
 **Store pickup**
-1. Customer orders with Store Pickup and sees a **STORE PICKUP OTP**.
+1. Customer orders with Store Pickup, picks a time, pays by UPI (dev builds show **Simulate successful payment**; no money moves) and sees a **STORE PICKUP OTP**.
 2. Shopkeeper: Accept → Start preparing → **READY FOR PICKUP**.
 3. Shopkeeper taps **VERIFY CUSTOMER PICKUP OTP** and enters the customer's code → **CONFIRM COLLECTION** → Collected.
 
@@ -97,6 +97,7 @@ frontend/
 ## Before launch
 
 - Build the real backend; switch off `ENABLE_DEV_MOCKS`.
-- Replace the free development map and geocoding services (OpenFreeMap, Photon) with production providers.
+- Connect an SMS gateway for OTPs and a payment gateway for UPI / card, including refunds (rules in `docs/API_CONTRACT_DRAFT.md` › Payments).
+- Replace the free development map and geocoding services (OpenFreeMap, Photon) with production providers, and add a routing provider (travel times are distance-based estimates today).
 - Add the Google OAuth client IDs and the EAS project ID; make a development build for push notifications and the native map.
 - Have native speakers review the Hindi and Telugu strings; finalise the legal text and support contacts.

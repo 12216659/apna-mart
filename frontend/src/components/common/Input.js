@@ -7,8 +7,8 @@ import AppText from './AppText';
 import { useLanguage } from '../../context/LanguageContext';
 import { colors, fontFamilyFor, radius, spacing, MAX_FONT_SCALE } from '../../theme';
 
-/** Text field with label, inline error, optional left icon and password visibility toggle. */
-const Input = forwardRef(function Input({ label, error, hint, leftIcon, prefix, secure = false, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest }, ref) {
+/** Text field with label, inline error, optional left icon, trailing action (`right`) and password visibility toggle. */
+const Input = forwardRef(function Input({ label, error, hint, leftIcon, prefix, secure = false, right, style, inputStyle, editable = true, testID, onFocus, onBlur, ...rest }, ref) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const [focused, setFocused] = useState(false);
@@ -63,6 +63,7 @@ const Input = forwardRef(function Input({ label, error, hint, leftIcon, prefix, 
             <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={20} color={colors.textSecondary} />
           </Pressable>
         ) : null}
+        {right}
       </View>
       {error ? (
         <AppText variant="caption" color={colors.danger} style={styles.helper} accessibilityLiveRegion="polite">
@@ -99,6 +100,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 15,
     color: colors.textPrimary,
     paddingVertical: spacing.md,

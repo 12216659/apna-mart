@@ -1,26 +1,32 @@
 // Live order tracking (F9). Map with store / home / delivery-partner markers (partner position from
 // the backend, refreshed every ~10 s), status + partner panel, delivery code, timeline, and
 // banners for: this phone offline, partner offline, partner location not updated recently.
-// Pickup orders show the store and the pickup lifecycle. Delivered → success screen.
+// Pickup orders show the store, the customer's own position (only with permission), the pickup time
+// and the pickup lifecycle; the backend tells the shop when they arrive. Delivered → success screen.
 // params: { orderId }
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, EmptyState, ErrorState, IconButton, InlineAlert, Skeleton } from '../../../components/common';
+import { AppText, Button, Card, EmptyState, ErrorState, IconButton, InlineAlert, Skeleton } from '../../../components/common';
 import AppMap from '../../../components/map/AppMap';
 import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
+import OrderProgress from '../../../components/order/OrderProgress';
 import OrderTimeline from '../../../components/order/OrderTimeline';
-import { buildSteps, useTracking } from '../../../hooks/useOrders';
+import { travelText } from '../../../components/order/PickupPlaceCard';
+import { slotLabel } from '../../../components/order/PickupSlots';
+import { PICKUP_CODE_STATUSES, buildSteps, progressStages, useTracking } from '../../../hooks/useOrders';
+import useExternalApps from '../../../hooks/useExternalApps';
+import usePickupArrival from '../../../hooks/usePickupArrival';
 import useNetworkStatus from '../../../hooks/useNetworkStatus';
 import { useLanguage } from '../../../context/LanguageContext';
 import { formatTime } from '../../../utils/format';
 import { colors, radius, shadows, spacing } from '../../../theme';
 
-/** Markers for the map from a Tracking response. */
-export function trackingMarkers(tr, t = (k) => k) {
+/** Markers for the map from a Tracking response; `me` = the customer's own position (pickup). */
+export function trackingMarkers(tr, t = (k) => k, me = null) {
   if (!tr) return [];
   const list = [
     {
@@ -47,6 +53,7 @@ export function trackingMarkers(tr, t = (k) => k) {
       longitude: tr.partner.location.longitude,
       label: tr.partner.name,
     });
+  if (me && tr.fulfilment === 'pickup') list.push({ id: 'user', kind: 'user', latitude: me.latitude, longitude: me.longitude, label: t('track.map.you') });
   return list;
 }
 
@@ -69,6 +76,9 @@ export default function OrderTrackingScreen({ navigation, route }) {
   const { isOffline } = useNetworkStatus();
   const q = useTracking(orderId);
   const tr = q.data;
+  const collecting = tr?.fulfilment === 'pickup' && PICKUP_CODE_STATUSES.includes(tr.status);
+  const me = usePickupArrival(orderId, collecting);
+  const { openDirections, call } = useExternalApps();
 
   useEffect(() => {
     if (tr?.status === 'delivered') navigation.replace('DeliverySuccess', { orderId });
@@ -98,13 +108,17 @@ export default function OrderTrackingScreen({ navigation, route }) {
 
   const isPickup = tr.fulfilment === 'pickup';
   const banners = trackingBanners(tr, { offline: isOffline });
-  const markers = trackingMarkers(tr, t);
+  const markers = trackingMarkers(tr, t, me.position);
+  const stopped = ['cancelled', 'rejected'].includes(tr.status);
+  const stages = progressStages(tr).map((s) => ({ ...s, label: t(s.labelKey), note: s.key === 'delivered' ? t('track.confirmWithOtp') : undefined }));
+  // The map frames shop + customer again once the customer's own position is known.
+  const mapKey = me.position ? 'with-me' : 'shop';
   const p = tr.partner;
 
   return (
     <View style={styles.root}>
       <View style={styles.map}>
-        <AppMap initialCenter={tr.destination || tr.store} initialZoom={15} markers={markers} fitMarkers />
+        <AppMap key={mapKey} initialCenter={tr.destination || tr.store} initialZoom={15} markers={markers} fitMarkers />
         <SafeAreaView edges={['top']} style={styles.topBar} pointerEvents="box-none">
           <IconButton icon="chevron-back" onPress={back} accessibilityLabel={t('common.back')} />
           <View
@@ -135,7 +149,46 @@ export default function OrderTrackingScreen({ navigation, route }) {
           <AppText variant="bodySm" weight="semibold" color={colors.onPrimaryMuted} style={styles.gapXs}>
             {`#${tr.orderNumber} · ${tr.store.name}`}
           </AppText>
+          {!isPickup && tr.etaMinutes != null ? (
+            <AppText variant="h2" color={colors.textOnPrimary} style={styles.gapSm}>
+              {t('track.arriving', { count: tr.etaMinutes })}
+            </AppText>
+          ) : null}
+          {isPickup && tr.pickupSlot ? (
+            <AppText variant="h2" color={colors.textOnPrimary} style={styles.gapSm}>
+              {t('pickup.at', { time: slotLabel(tr.pickupSlot, t, lang) })}
+            </AppText>
+          ) : null}
         </View>
+
+        {collecting ? (
+          <Card style={styles.gapMd}>
+            <OrderProgress stages={stages} />
+            {me.travel ? (
+              <View style={[styles.row, styles.gapMd]}>
+                <Ionicons name={me.travel.mode === 'walk' ? 'walk-outline' : 'bicycle-outline'} size={20} color={colors.primary} />
+                <AppText variant="h3" style={styles.flex}>
+                  {travelText(me.travel, t)}
+                </AppText>
+              </View>
+            ) : null}
+            <AppText variant="caption" color={colors.textSecondary} style={styles.gapSm}>
+              {tr.arrivedAt || me.arrived ? t('pickup.arrived', { store: tr.store.name }) : me.sharing ? t('pickup.arrivalNotice') : t('pickup.shareWhy')}
+            </AppText>
+            {!me.sharing && !tr.arrivedAt ? (
+              <Button
+                title={me.blocked ? t('location.openSettings') : t('pickup.share')}
+                icon="locate"
+                variant="secondary"
+                size="sm"
+                fullWidth={false}
+                onPress={me.blocked ? () => Linking.openSettings() : me.ask}
+                style={styles.gapMd}
+                testID="track-share-location"
+              />
+            ) : null}
+          </Card>
+        ) : null}
 
         {/* The order's OTP (delivery or store pickup) sits right under the status: it is what the customer needs next. */}
         <View style={styles.gapMd}>
@@ -158,9 +211,12 @@ export default function OrderTrackingScreen({ navigation, route }) {
                 </AppText>
               </View>
             </View>
-            <AppText variant="caption" color={colors.textMuted} style={styles.gapSm}>
-              {t('track.noEta')}
-            </AppText>
+            {tr.etaMinutes == null ? (
+              <AppText variant="caption" color={colors.textMuted} style={styles.gapSm}>
+                {t('track.noEta')}
+              </AppText>
+            ) : null}
+            {p.phone ? <Button title={t('track.callPartner')} icon="call" variant="secondary" onPress={() => call(p.phone)} style={styles.gapMd} testID="track-call-partner" /> : null}
           </Card>
         ) : !isPickup ? (
           tr.status === 'ready' ? <InlineAlert tone="info" message={t('track.waitingPartner')} style={styles.gapMd} /> : null
@@ -168,10 +224,26 @@ export default function OrderTrackingScreen({ navigation, route }) {
           <InlineAlert tone="info" message={tr.status === 'ready_for_pickup' ? t('track.pickupReady', { store: tr.store.name }) : t('track.pickupNotYet')} style={styles.gapMd} />
         )}
 
+        {collecting ? (
+          <View style={[styles.actions, styles.gapMd]}>
+            {tr.store.phone ? <Button title={t('track.callShop')} icon="call" variant="outline" fullWidth={false} onPress={() => call(tr.store.phone)} style={styles.flex} testID="track-call-shop" /> : null}
+            <Button title={t('pickup.directions')} icon="navigate" fullWidth={false} onPress={() => openDirections(tr.store)} style={styles.flex} testID="track-directions" />
+          </View>
+        ) : null}
 
-        <Card style={styles.gapMd}>
-          <OrderTimeline steps={buildSteps(tr)} cancelled={['cancelled', 'rejected'].includes(tr.status)} />
-        </Card>
+        {collecting ? null : (
+          <Card style={styles.gapMd}>
+            {isPickup || stopped ? null : (
+              <View style={styles.stagesHead}>
+                <AppText variant="h3">{t('track.itemStatus')}</AppText>
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('track.updatedByShop')}
+                </AppText>
+              </View>
+            )}
+            <OrderTimeline steps={isPickup || stopped ? buildSteps(tr) : stages} cancelled={stopped} />
+          </Card>
+        )}
 
         <AppText variant="label" color={colors.primary} onPress={() => navigation.navigate('OrderDetails', { orderId })} accessibilityRole="link" style={styles.details}>
           {t('track.viewDetails')}
@@ -249,6 +321,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  actions: { flexDirection: 'row', gap: spacing.md },
+  stagesHead: { marginBottom: spacing.md },
   details: {
     marginTop: spacing.lg,
     alignSelf: 'center',

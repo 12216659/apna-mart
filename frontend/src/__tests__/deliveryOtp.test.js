@@ -16,6 +16,7 @@ import { load, resetMockDb, save } from '../services/devMocks/mockAuth';
 import { OTP_TTL_MS } from '../services/devMocks/mockDeliveryOtp';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
 import { statusLabel } from '../components/order/StatusBadge';
 
 jest.mock('expo-constants', () => ({
@@ -52,8 +53,8 @@ async function placeOrder() {
     const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: addr.id });
-  return orders.placeOrder({ fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', instructions: 'Ring twice', expectedTotal: preview.total }, `k-${Math.random()}`);
+  const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+  return orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', instructions: 'Ring twice', expectedTotal: preview.total }, `k-${Math.random()}`);
 }
 
 async function shopMarksReady(orderId) {
@@ -154,8 +155,7 @@ describe('order → collection → OTP → delivered', () => {
       const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
       if (c.subtotal >= 250) break;
     }
-    const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-    const order = await orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, 'k-pickup');
+    const order = await orderPickup(STORE);
     expect(issued()).toEqual([]);
     await expect(orders.getDeliveryOtp(order.id)).rejects.toMatchObject({ code: 'OTP_NOT_AVAILABLE' });
   });

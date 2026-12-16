@@ -16,6 +16,7 @@ import { load, resetMockDb, save } from '../services/devMocks/mockAuth';
 import { OTP_TTL_MS } from '../services/devMocks/mockDeliveryOtp';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
 import { shownStatus, statusLabel } from '../components/order/StatusBadge';
 
 jest.mock('expo-constants', () => ({
@@ -56,8 +57,7 @@ async function fillCart(fulfilment) {
 async function placePickupOrder() {
   await switchTo('customer_dev');
   await fillCart('pickup');
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-  return orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  return orderPickup(STORE);
 }
 
 async function shopMarksReady(orderId) {
@@ -150,7 +150,7 @@ describe('store pickup: order → READY FOR PICKUP → shop verifies OTP → COL
     const saved = db.orders.find((o) => o.id === order.id);
     const shopUser = db.users.find((u) => u.username === 'shop_dev');
     expect(saved).toMatchObject({ pickupVerifiedAt: expect.any(String), pickupVerifiedBy: shopUser.id, completedAt: expect.any(String) });
-    expect(saved.statusHistory.map((h) => h.status)).toEqual(['placed', 'confirmed', 'preparing', 'ready_for_pickup', 'collected']);
+    expect(saved.statusHistory.map((h) => h.status)).toEqual(['pending_payment', 'placed', 'confirmed', 'preparing', 'ready_for_pickup', 'collected']);
     expect(db.pickupOtps[order.id]).toMatchObject({ verifiedAt: expect.any(String), verifiedBy: shopUser.id, sealed: null });
     expect(db.pickupOtps[order.id].hash).not.toContain(otp);
     expect(db.deliveryOtps?.[order.id]).toBeUndefined();
@@ -319,8 +319,8 @@ describe('pickup OTP and delivery OTP stay separate', () => {
       longitude: 78.4498,
     });
     await fillCart('delivery');
-    const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: addr.id });
-    const order = await orders.placeOrder({ fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, 'k-del');
+    const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+    const order = await orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, 'k-del');
     const deliveryOtp = codes('delivery').at(-1);
     expect(codes('pickup')).toEqual([]);
     await expect(orders.getPickupOtp(order.id)).rejects.toMatchObject({ code: 'NOT_PICKUP_ORDER' });

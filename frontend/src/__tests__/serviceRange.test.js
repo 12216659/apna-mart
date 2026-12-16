@@ -15,6 +15,7 @@ import { resetMockDb } from '../services/devMocks/mockAuth';
 import { distanceMetres, effectiveRadius, serves } from '../services/devMocks/mockGeo';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup, pickupRequest } from '../testing/shopping';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -84,7 +85,7 @@ describe('a 200 m store', () => {
     expect(listed).toMatchObject({ serviceRadiusMetres: 200, inServiceArea: true, distanceMetres: 150, deliveryAvailable: expect.any(Boolean) });
     expect((await stores.getNearbyStores(AT_150, {}, { pageSize: 50 })).items.map((s) => s.id)).toContain(STORE);
     expect(await stores.getStore(STORE, AT_150)).toMatchObject({ id: STORE, serviceRadiusMetres: 200 });
-    await expect(fillCart(AT_150)).resolves.toMatchObject({ store: { id: STORE } });
+    await expect(fillCart(AT_150)).resolves.toMatchObject({ shops: [{ store: { id: STORE } }] });
 
     // 300 m: not listed anywhere, direct access refused
     expect((await catalog.getHome(AT_300)).nearbyStores.map((s) => s.id)).not.toContain(STORE);
@@ -102,11 +103,11 @@ describe('a 200 m store', () => {
     const near = await addresses.createAddress({ ...base, ...AT_150 });
     const far = await addresses.createAddress({ ...base, house: 'Flat 2', type: 'work', ...AT_300 });
     await fillCart(AT_150);
-    const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: far.id, location: AT_150 });
+    const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: far.id, location: AT_150 });
     expect(preview.addresses.find((a) => a.id === near.id)).toMatchObject({ eligible: true, distanceMetres: 150 });
     expect(preview.addresses.find((a) => a.id === far.id)).toMatchObject({ eligible: false, distanceMetres: 300 });
     expect(preview.blockers.map((b) => b.code)).toContain('ADDRESS_OUT_OF_RANGE');
-    await expect(orders.placeOrder({ fulfilment: 'delivery', addressId: far.id, paymentMethod: 'cod', expectedTotal: preview.total, location: AT_150 }, 'k-far')).rejects.toMatchObject({
+    await expect(orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: far.id, paymentMethod: 'cod', expectedTotal: preview.total, location: AT_150 }, 'k-far')).rejects.toMatchObject({
       status: 409,
       code: 'ADDRESS_OUT_OF_RANGE',
     });
@@ -117,23 +118,23 @@ describe('re-validation at checkout and order placement', () => {
   it('blocks an order when the store range shrank after the cart was filled', async () => {
     await switchTo('customer_dev');
     await fillCart(AT_300); // default 500 m range covers 300 m
-    let preview = await orders.getCheckoutPreview({ fulfilment: 'pickup', location: AT_300 });
+    let preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'pickup', location: AT_300 });
     expect(preview.canPlace).toBe(true);
 
     await setRange(200); // the shop now serves only 200 m
     await switchTo('customer_dev');
-    preview = await orders.getCheckoutPreview({ fulfilment: 'pickup', location: AT_300 });
+    preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'pickup', location: AT_300 });
     expect(preview.canPlace).toBe(false);
     expect(preview.blockers[0]).toMatchObject({ code: 'STORE_OUT_OF_RANGE', details: { serviceRadiusMetres: 200 } });
-    await expect(orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total, location: AT_300 }, 'k-shrunk')).rejects.toMatchObject({
+    await expect(orders.placeOrder(pickupRequest(STORE, preview, { location: AT_300 }), 'k-shrunk')).rejects.toMatchObject({
       status: 409,
       code: 'STORE_OUT_OF_RANGE',
     });
 
     // From inside the new range the same cart can be ordered.
-    preview = await orders.getCheckoutPreview({ fulfilment: 'pickup', location: AT_150 });
+    preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'pickup', location: AT_150 });
     expect(preview.canPlace).toBe(true);
-    await expect(orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total, location: AT_150 }, 'k-ok')).resolves.toMatchObject({ status: 'placed' });
+    await expect(orderPickup(STORE, { location: AT_150 })).resolves.toMatchObject({ status: 'placed', payment: { method: 'upi', status: 'paid' } });
   });
 });
 

@@ -1,13 +1,15 @@
 # APNA MART – User Journeys
 
 ## Customer
-1. **First launch:** Splash → Onboarding (3, skippable) → Landing → Sign Up → Phone OTP (only says "sent" after backend confirms) → Location permission → (granted: GPS + reverse geocode, adjust pin) / (denied: search or drop pin manually) → Confirm → Home.
-2. **Returning:** Splash restores session from SecureStore → saved location → Home. Token refresh fails → Login.
+1. **First launch:** Splash → Onboarding (3, skippable) → Landing → Sign Up (name, username, mobile number + OTP on the same screen, terms) → Location permission → (granted: GPS + reverse geocode, adjust pin) / (denied: search or drop pin manually) → Confirm → Home.
+2. **Returning:** Splash restores session from SecureStore → **Confirm your location** (asked on every app open) → Home. Token refresh fails → Login (mobile number + OTP; username + password stays available).
 3. **Discover:** Home shows "N stores serve this location" (each store has its own service range) → category tile / store row / search → Store details. No store serves the point → "No stores currently serve your selected location. Please try another delivery address." + "Change location" (never a way to bypass it).
-4. **Shop:** Store details → pick Home Delivery or Store Pickup (fees/instructions from backend) → add items (stepper) → fixed cart summary bar → product bottom sheet / product details. Adding from another store → backend returns conflict → confirm dialog "Replace cart?" → replace or cancel.
-5. **Checkout:** Cart (totals from backend) → Checkout → select/confirm address (backend eligibility result shown) → instructions, coupon (if supported) → payment: COD → Place Order (button disabled + Idempotency-Key; retries reuse the same key) → Order confirmation (re-fetched from backend).
+4. **Shop:** Store details → pick Home Delivery or Store Pickup (fees/instructions from backend) → add items (stepper) → fixed cart summary bar → product bottom sheet / product details. Items from another store go into that store's own cart.
+5. **Checkout:** Cart (one card per shop) → that shop's Cart summary (pickup or delivery) → Checkout: pickup = time slot, shop on map, UPI; delivery = address, UPI / card / COD → Place Order (button disabled + Idempotency-Key; retries reuse the same key) → prepaid: Payment screen until the backend confirms it → Order confirmation. Other shops stay in the cart.
 6. **Track:** Confirmation/My Orders → Tracking: timeline + map (delivery) or pickup lifecycle (pickup) via socket, polling fallback; banners for offline/partner offline/stale location. Customer sees delivery OTP (via approved channel) and reads it to the partner → backend marks delivered → socket event → "Order Delivered Successfully!".
 7. **Manage:** Favourites, addresses, notifications, profile, language (en/te/hi), logout (clears SecureStore, disconnects socket, unregisters push token).
+
+8. **Previous orders:** My Orders › Previous → details with payment block → Get help / Reorder (refills that shop's cart).
 
 ## Shopkeeper
 1. Landing → "Sell on Apna Mart" → Registration (owner, store, category, map pin, image, documents if required) → OTP → **Pending approval** screen (polls/refreshes status; nothing else reachable).

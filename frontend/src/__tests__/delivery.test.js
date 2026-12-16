@@ -20,7 +20,7 @@ import { LocationProvider } from '../context/LocationContext';
 import { CartProvider } from '../context/CartContext';
 import { ToastProvider } from '../components/common';
 import ActiveDeliveryScreen from '../screens/delivery/ActiveDeliveryScreen';
-import { mapsUrl } from '../components/delivery/AssignmentView';
+import { mapsUrl } from '../utils/maps';
 import { partnerRegisterSchema } from '../validation/deliverySchemas';
 
 jest.mock('expo-constants', () => ({
@@ -64,8 +64,8 @@ async function readyDeliveryOrder() {
     const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: addr.id });
-  const order = await orders.placeOrder({ fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', instructions: 'Ring twice', expectedTotal: preview.total }, `k-${Math.random()}`);
+  const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+  const order = await orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', instructions: 'Ring twice', expectedTotal: preview.total }, `k-${Math.random()}`);
   await switchTo('shop_dev');
   for (const a of ['accept', 'start_preparing', 'mark_ready']) await shop.orderAction(order.id, a);
   return order;

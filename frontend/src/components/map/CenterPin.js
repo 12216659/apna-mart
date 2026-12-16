@@ -7,12 +7,12 @@ import { colors, shadows } from '../../theme';
  * Pin fixed at the map's centre. The user drags the map underneath it ("draggable pin"
  * pattern) – the confirmed location is always the map centre. `lifted` raises it while dragging.
  */
-export default function CenterPin({ lifted = false }) {
+export default function CenterPin({ lifted = false, icon = 'storefront' }) {
   return (
     <View pointerEvents="none" style={styles.wrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[styles.pin, lifted && styles.lifted]}>
         <View style={[styles.head, shadows.soft]}>
-          <Ionicons name="storefront" size={16} color={colors.textOnPrimary} />
+          <Ionicons name={icon} size={16} color={colors.textOnPrimary} />
         </View>
         <View style={styles.stem} />
       </View>

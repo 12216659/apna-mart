@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Chip from '../common/Chip';
 
 const TONE = {
+  pending_payment: 'accent',
   placed: 'info',
   confirmed: 'info',
   preparing: 'accent',

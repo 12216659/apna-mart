@@ -21,6 +21,8 @@ appId: com.apnamart.app
 - launchApp:
     clearState: false
 - tapOn:
+    id: "login-method" # mobile number + OTP is the default form
+- tapOn:
     id: "login-identifier"
 - inputText: "customer_dev"
 - tapOn:
@@ -28,6 +30,10 @@ appId: com.apnamart.app
 - inputText: "Test@1234"
 - tapOn:
     id: "login-submit"
+# Asked on every app open when a location is already saved.
+- tapOn:
+    text: "Use this location"
+    optional: true
 
 - tapOn: "Stores"
 - tapOn: "Fresh Mart Supermarket"
@@ -77,8 +83,8 @@ appId: com.apnamart.app
 - tapOn:
     id: "address-save"
 
-- assertVisible:
-    text: "Checkout"
+- assertVisible: "Delivery details"
+- tapOn: "Cash on Delivery"
 - tapOn:
     id: "checkout-place"
 - assertVisible:
@@ -89,6 +95,8 @@ appId: com.apnamart.app
 - tapOn: "Profile"
 - tapOn: "Log out"
 - tapOn: "Log out"
+- tapOn:
+    id: "login-method" # mobile number + OTP is the default form
 - tapOn:
     id: "login-identifier"
 - inputText: "shop_dev"
@@ -113,6 +121,8 @@ appId: com.apnamart.app
 - tapOn: "More"
 - tapOn: "Log out"
 - tapOn: "Log out"
+- tapOn:
+    id: "login-method" # mobile number + OTP is the default form
 - tapOn:
     id: "login-identifier"
 - inputText: "rider_dev"

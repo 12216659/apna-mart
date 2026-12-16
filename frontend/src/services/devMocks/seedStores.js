@@ -19,7 +19,7 @@ export const SEED_STORES = [
     hoursLabel: '7:00 AM – 10:00 PM',
     minOrderAmount: 100,
     delivery: { available: true, fee: 20, feeLabel: '₹20 delivery fee', description: 'Delivered by the store' },
-    pickup: { available: true, fee: 0, instructions: 'Collect at the billing counter. Show your order ID.' },
+    pickup: { available: true, fee: 0, instructions: 'Collect at the billing counter. Show your pickup OTP.' },
   },
   {
     id: 'st_dev2',

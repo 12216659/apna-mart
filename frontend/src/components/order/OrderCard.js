@@ -9,8 +9,8 @@ import { formatCurrency, formatDate } from '../../utils/format';
 import { useLanguage } from '../../context/LanguageContext';
 import { colors, spacing } from '../../theme';
 
-/** My Orders card: id, store, date, item count, total, status; optional Track action. */
-export default function OrderCard({ orderNumber, storeName, placedAt, itemCount, total, status, audience, pickupVerified, paymentStatusLabel, onPress, onTrack, trackLabel, testID }) {
+/** My Orders card: id, store, date, item count, total, status; optional `detail` line and Track action. */
+export default function OrderCard({ orderNumber, storeName, placedAt, itemCount, total, status, audience, pickupVerified, detail, paymentStatusLabel, onPress, onTrack, trackLabel, testID }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   return (
@@ -24,6 +24,11 @@ export default function OrderCard({ orderNumber, storeName, placedAt, itemCount,
       <AppText variant="caption" color={colors.textSecondary} style={styles.meta}>
         #{orderNumber} · {formatDate(placedAt, lang)} · {t('common.items', { count: itemCount })}
       </AppText>
+      {detail ? (
+        <AppText variant="caption" weight="semibold" color={colors.primaryDark} style={styles.meta}>
+          {detail}
+        </AppText>
+      ) : null}
       <View style={[styles.row, styles.footer]}>
         <View style={styles.flex}>
           <AppText variant="h2">{formatCurrency(total)}</AppText>

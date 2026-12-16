@@ -6,14 +6,24 @@ import { useTranslation } from 'react-i18next';
 
 import { AsyncContent, Header, Screen, SegmentedTabs, SkeletonStoreRow } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
+import { slotLabel } from '../../components/order/PickupSlots';
+import { useLanguage } from '../../context/LanguageContext';
 import { flattenPages } from '../../hooks/useCatalog';
 import { useShopOrders } from '../../hooks/useShop';
 import { colors, spacing } from '../../theme';
 
 export const SHOP_ORDER_TABS = ['new', 'active', 'completed', 'cancelled'];
 
+/** Pickup orders still to be handed over: when the customer comes, or that they are here. */
+function shopDetail(o, t, lang) {
+  if (o.fulfilment !== 'pickup' || ['collected', 'cancelled', 'rejected'].includes(o.status)) return null;
+  if (o.arrivedAt) return t('shop.order.arrivedShort');
+  return o.pickupSlot ? t('pickup.at', { time: slotLabel(o.pickupSlot, t, lang) }) : null;
+}
+
 export default function ShopOrdersScreen({ navigation, route }) {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
   const [tab, setTab] = useState(SHOP_ORDER_TABS.includes(route.params?.tab) ? route.params.tab : 'new');
   // The dashboard can ask for a tab; follow it when the param changes (render-time adjustment).
   const [lastParam, setLastParam] = useState(route.params?.tab);
@@ -72,6 +82,7 @@ export default function ShopOrdersScreen({ navigation, route }) {
               status={item.status}
               pickupVerified={item.pickupVerified}
               audience="shop"
+              detail={shopDetail(item, t, lang)}
               paymentStatusLabel={`${t(`shop.fulfilment.${item.fulfilment}`)} · ${item.paymentStatusLabel}`}
               onPress={() => navigation.navigate('ShopOrderDetails', { orderId: item.id })}
             />

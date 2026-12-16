@@ -30,6 +30,7 @@ export { default as LocationBar } from './LocationBar';
 export { default as Logo } from './Logo';
 export { default as OfflineBanner } from './OfflineBanner';
 export { default as OtpInput } from './OtpInput';
+export { default as PhoneOtpPanel } from './PhoneOtpPanel';
 export { default as Screen } from './Screen';
 export { default as PressableScale } from './PressableScale';
 export { default as SearchBar } from './SearchBar';

@@ -9,17 +9,17 @@ import * as orderService from '../services/orderService';
 import { PAGE_SIZE } from '../config/constants';
 
 /**
- * Server-computed checkout summary. Re-fetched whenever the cart changes (item count/subtotal)
+ * Server-computed checkout summary of one store's cart. Re-fetched whenever the cart changes (item count/subtotal)
  * or the chosen fulfilment/address changes, so the screen never shows stale totals.
  */
-export function useCheckoutPreview({ fulfilment, addressId } = {}, { enabled = true } = {}) {
+export function useCheckoutPreview({ storeId, fulfilment, addressId } = {}, { enabled = true } = {}) {
   const { user } = useAuth();
-  const { cart, itemCount, subtotal } = useCart();
+  const { itemCount, subtotal, fulfilment: saved } = useCart().cartFor(storeId);
   const { selected } = useLocation();
   const loc = selected ? `${selected.latitude},${selected.longitude}` : null;
   return useQuery({
-    queryKey: ['checkoutPreview', user?.id, cart.id ?? null, itemCount, subtotal, cart.fulfilment, fulfilment ?? null, addressId ?? null, loc],
-    queryFn: ({ signal }) => orderService.getCheckoutPreview({ fulfilment, addressId, location: selected }, { signal }),
+    queryKey: ['checkoutPreview', user?.id, storeId ?? null, itemCount, subtotal, saved, fulfilment ?? null, addressId ?? null, loc],
+    queryFn: ({ signal }) => orderService.getCheckoutPreview({ storeId, fulfilment, addressId, location: selected }, { signal }),
     enabled: Boolean(user) && itemCount > 0 && enabled,
     staleTime: 0,
     placeholderData: (prev) => prev, // keep the last summary visible while a new one loads
@@ -28,7 +28,7 @@ export function useCheckoutPreview({ fulfilment, addressId } = {}, { enabled = t
 
 /** Fingerprint of everything that defines the order; a change means a new attempt (new key). */
 export const attemptFingerprint = (req) =>
-  JSON.stringify([req.fulfilment, req.addressId || null, req.paymentMethod, (req.instructions || '').trim(), req.expectedTotal]);
+  JSON.stringify([req.storeId, req.fulfilment, req.addressId || null, req.pickupSlot || null, req.paymentMethod, (req.instructions || '').trim(), req.expectedTotal]);
 
 /**
  * Place order with an Idempotency-Key. The key is created on the first press and reused for
@@ -89,7 +89,8 @@ export function useOrders(status) {
   });
 }
 
-export const ACTIVE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
+export const PENDING_PAYMENT = 'pending_payment'; // online payment not verified yet; the shop can't see it
+export const ACTIVE_STATUSES = [PENDING_PAYMENT, 'placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
 // The customer's delivery OTP is shown for the whole life of an active delivery order.
 export const CODE_STATUSES = ['placed', 'confirmed', 'preparing', 'ready', 'assigned', 'picked_up', 'out_for_delivery'];
 export const showsDeliveryCode = (status, fulfilment = 'delivery') => fulfilment === 'delivery' && CODE_STATUSES.includes(status);
@@ -172,6 +173,46 @@ export function useRegenerateDeliveryCode(orderId) {
   });
 }
 
+/** Payment of a prepaid order. Polls while it is open; the status only ever comes from the backend. */
+export function usePayment(orderId) {
+  return useQuery({
+    queryKey: ['payment', orderId],
+    queryFn: ({ signal }) => orderService.getPayment(orderId, { signal }),
+    enabled: Boolean(orderId),
+    staleTime: 0,
+    refetchInterval: (q) => (q.state.data && q.state.data.orderStatus !== PENDING_PAYMENT ? false : 4_000),
+  });
+}
+
+export function usePaymentActions(orderId) {
+  const qc = useQueryClient();
+  const { refresh } = useCart();
+  const onSuccess = (data) => {
+    qc.setQueryData(['payment', orderId], data);
+    if (data?.orderStatus === PENDING_PAYMENT) return;
+    ['orders', 'order', 'tracking', 'checkoutPreview', 'storeProducts', 'storeProduct', 'home'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    refresh().catch(() => {}); // a cancelled payment puts the items back in the cart
+  };
+  return {
+    cancel: useMutation({ mutationFn: () => orderService.cancelPayment(orderId), onSuccess }),
+    retry: useMutation({ mutationFn: () => orderService.retryPayment(orderId), onSuccess }),
+    testResult: useMutation({ mutationFn: (result) => orderService.sendTestPaymentResult(orderId, result), onSuccess }),
+  };
+}
+
+/** Puts a past order's items back in that store's cart (current prices and stock, backend rules). */
+export function useReorder() {
+  const qc = useQueryClient();
+  const { apply } = useCart();
+  return useMutation({
+    mutationFn: (orderId) => orderService.reorder(orderId),
+    onSuccess: (data) => {
+      apply(data.cart);
+      qc.invalidateQueries({ queryKey: ['checkoutPreview'] });
+    },
+  });
+}
+
 export function useCancelOrder() {
   const qc = useQueryClient();
   return useMutation({
@@ -183,6 +224,33 @@ export function useCancelOrder() {
       ['storeProducts', 'storeProduct', 'home'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
     },
   });
+}
+
+// The four stages customers follow. Each stage lists the order statuses that mean it was reached.
+const STAGES = {
+  pickup: [
+    ['placed', ['placed', 'confirmed']],
+    ['packing', ['preparing']],
+    ['ready', ['ready_for_pickup']],
+    ['pickedUp', ['collected']],
+  ],
+  delivery: [
+    ['accepted', ['confirmed', 'preparing']],
+    ['packed', ['ready', 'assigned']],
+    ['outForDelivery', ['picked_up', 'out_for_delivery']],
+    ['delivered', ['delivered']],
+  ],
+};
+
+/** [{ key, labelKey, at, done, current }] from the backend status history; nothing is guessed. */
+export function progressStages(order) {
+  if (!order) return [];
+  const stages = STAGES[order.fulfilment === 'pickup' ? 'pickup' : 'delivery'];
+  const history = order.statusHistory || [];
+  const firstAt = (statuses) => history.find((h) => statuses.includes(h.status))?.at ?? null;
+  const reached = stages.reduce((last, [, statuses], i) => (history.some((h) => statuses.includes(h.status)) ? i : last), -1);
+  const finished = reached === stages.length - 1;
+  return stages.map(([key, statuses], i) => ({ key, labelKey: `track.stage.${key}`, at: firstAt(statuses), done: i < reached || (i === reached && finished), current: i === reached && !finished }));
 }
 
 /** Timeline steps from the backend status history (delivery and pickup have different paths). */

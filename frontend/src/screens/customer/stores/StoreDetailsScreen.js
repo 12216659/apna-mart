@@ -14,7 +14,6 @@ import {
   Avatar,
   CartButton,
   Chip,
-  ConfirmDialog,
   EmptyState,
   ErrorState,
   FavouriteButton,
@@ -100,14 +99,15 @@ export default function StoreDetailsScreen({ navigation, route }) {
   const sheetProduct = sheetFor ? list.find((p) => p.productId === sheetFor) || linked.data : null;
 
   const s = store.data;
-  const cartIsHere = cartState.storeId === storeId;
-  const method = cartIsHere ? cartState.cart.fulfilment : preferred || (s?.delivery?.available ? 'delivery' : 'pickup');
+  const here = cartState.cartFor(storeId); // this store's own cart
+  const cartIsHere = here.itemCount > 0;
+  const method = cartIsHere ? here.fulfilment : preferred || (s?.delivery?.available ? 'delivery' : 'pickup');
   const closed = s && !s.isOpen;
 
   const onMethod = async (m) => {
     if (!cartIsHere) return setPreferred(m);
     try {
-      await cartState.setFulfilment(m);
+      await cartState.setFulfilment(storeId, m);
     } catch (e) {
       toast.show(errorMessage(e, t), 'error');
     }
@@ -213,7 +213,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
     </View>
   );
 
-  const showBar = cartIsHere && cartState.itemCount > 0;
+  const showBar = cartIsHere;
 
   return (
     <View style={styles.root}>
@@ -275,7 +275,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
 
       {showBar ? (
         <SafeAreaView edges={['bottom']} style={styles.bar}>
-          <CartSummaryBar itemCount={cartState.itemCount} subtotal={cartState.subtotal} storeName={cartState.cart.store?.name} onPress={() => navigation.navigate('Cart')} />
+          <CartSummaryBar itemCount={here.itemCount} subtotal={here.subtotal} storeName={here.store?.name} onPress={() => navigation.navigate('ShopCart', { storeId })} />
         </SafeAreaView>
       ) : null}
 
@@ -298,7 +298,6 @@ export default function StoreDetailsScreen({ navigation, route }) {
           });
         }}
       />
-      <ConfirmDialog {...cart.switchDialog} />
     </View>
   );
 }

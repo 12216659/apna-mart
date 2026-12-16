@@ -2,6 +2,7 @@
 import * as Crypto from 'expo-crypto';
 
 import api from './apiClient';
+import env from '../config/env';
 
 const unwrap = (res) => res?.data ?? res;
 
@@ -19,16 +20,16 @@ export function newIdempotencyKey() {
 // still serves it (store ranges can change after items were added).
 const point = (location) => (location && Number.isFinite(location.latitude) ? { latitude: location.latitude, longitude: location.longitude } : {});
 
-export const getCheckoutPreview = async ({ fulfilment, addressId, location } = {}, { signal } = {}) =>
-  unwrap(await api.post('/checkout/preview', { fulfilment, addressId, ...point(location) }, { signal }));
+export const getCheckoutPreview = async ({ storeId, fulfilment, addressId, location } = {}, { signal } = {}) =>
+  unwrap(await api.post('/checkout/preview', { storeId, fulfilment, addressId, ...point(location) }, { signal }));
 
-export const getPaymentMethods = async ({ signal } = {}) => unwrap(await api.get('/checkout/payment-methods', { signal }));
+export const getPaymentMethods = async ({ fulfilment, signal } = {}) => unwrap(await api.get('/checkout/payment-methods', { query: { fulfilment }, signal }));
 
 /** POST /orders. `idempotencyKey` is required; resending the same key + body returns the same order. */
-export async function placeOrder({ fulfilment, addressId, paymentMethod, instructions, expectedTotal, location }, idempotencyKey) {
+export async function placeOrder({ storeId, fulfilment, addressId, pickupSlot, paymentMethod, instructions, expectedTotal, location }, idempotencyKey) {
   if (!idempotencyKey) throw new Error('placeOrder needs an idempotency key');
   return unwrap(
-    await api.post('/orders', { fulfilment, addressId: addressId || undefined, paymentMethod, instructions: instructions || undefined, expectedTotal, ...point(location) }, { idempotencyKey })
+    await api.post('/orders', { storeId, fulfilment, addressId: addressId || undefined, pickupSlot: pickupSlot || undefined, paymentMethod, instructions: instructions || undefined, expectedTotal, ...point(location) }, { idempotencyKey })
   );
 }
 
@@ -44,4 +45,20 @@ export const regenerateDeliveryOtp = async (id) => unwrap(await api.post(`/order
 // Store pickup OTP (customer only): shown at the counter, verified by the shopkeeper.
 export const getPickupOtp = async (id, { signal } = {}) => unwrap(await api.get(`/orders/${encodeURIComponent(id)}/pickup-otp`, { signal }));
 export const regeneratePickupOtp = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/pickup-otp/regenerate`, {}));
+// Pickup: where the customer is now → { travel, arrived, shopNotifiedAt }. The backend tells the shop once.
+export const reportPickupPosition = async (id, { latitude, longitude }) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/arrival`, { latitude, longitude }));
+/** Puts a past order's items back into that store's cart → { storeId, added, unavailable, cart }. */
+export const reorder = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/reorder`, {}));
+
+// ---- Online payment of a `pending_payment` order. The app only reads the status; it can't set it. ----
+const payment = (id) => `/orders/${encodeURIComponent(id)}/payment`;
+export const getPayment = async (id, { signal } = {}) => unwrap(await api.get(payment(id), { signal }));
+export const cancelPayment = async (id) => unwrap(await api.post(`${payment(id)}/cancel`, {}));
+export const retryPayment = async (id) => unwrap(await api.post(`${payment(id)}/retry`, {}));
+/** DEV MOCK ONLY: stands in for the gateway's result ('success' | 'failure'). No money moves. */
+export async function sendTestPaymentResult(id, result) {
+  if (!env.useDevMocks) throw new Error('Test payments only exist in the dev mock');
+  return unwrap(await api.post(`${payment(id)}/test-result`, { result }));
+}
+
 export const cancelOrder = async (id, reason) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/cancel`, { reason }));

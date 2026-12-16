@@ -22,7 +22,8 @@ import { LocationProvider } from '../context/LocationContext';
 import { CartProvider } from '../context/CartContext';
 import { ToastProvider } from '../components/common';
 import CheckoutScreen, { pickAddressId } from '../screens/customer/checkout/CheckoutScreen';
-import CartScreen, { cartBlockers } from '../screens/customer/cart/CartScreen';
+import CartScreen from '../screens/customer/cart/CartScreen';
+import ShopCartScreen, { cartBlockers } from '../screens/customer/cart/ShopCartScreen';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -32,6 +33,9 @@ jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ canGoBack: () => true, goBack: jest.fn() }),
 }));
+
+jest.mock('../components/map/AppMap', () => () => null); // native WebView
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
 jest.setTimeout(30000); // the dev mock adds ~350 ms latency per call
 
@@ -57,34 +61,35 @@ beforeEach(async () => {
 
 describe('checkout preview', () => {
   it('refuses an empty cart', async () => {
-    await expect(orders.getCheckoutPreview({})).rejects.toMatchObject({ code: 'CART_EMPTY' });
+    await expect(orders.getCheckoutPreview({ storeId: STORE })).rejects.toMatchObject({ code: 'CART_EMPTY' });
   });
 
   it('checks each saved address against the cart store (500 m) and blocks until one is chosen', async () => {
     await fillCart();
     const near = await addresses.createAddress(addr(NEAR));
     const far = await addresses.createAddress(addr(FAR, { type: 'work' }));
-    const p = await orders.getCheckoutPreview({ fulfilment: 'delivery' });
+    const p = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery' });
     expect(p.addresses.find((a) => a.id === near.id)).toMatchObject({ eligible: true });
     expect(p.addresses.find((a) => a.id === far.id)).toMatchObject({ eligible: false });
     expect(p.canPlace).toBe(false);
     expect(p.blockers.map((b) => b.code)).toContain('ADDRESS_REQUIRED');
 
-    const tooFar = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: far.id });
+    const tooFar = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: far.id });
     expect(tooFar.blockers.map((b) => b.code)).toContain('ADDRESS_OUT_OF_RANGE');
 
-    const okay = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: near.id });
+    const okay = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: near.id });
     expect(okay.canPlace).toBe(true);
     expect(okay.total).toBe(okay.priceLines.reduce((n, l) => n + l.amount, 0));
-    expect(okay.paymentMethods.map((m) => m.id)).toEqual(['cod']);
+    expect(okay.paymentMethods.map((m) => m.id)).toEqual(['upi', 'card', 'cod']);
   });
 
   it('pickup needs no address; minimum order is enforced', async () => {
     const pid = (await stores.getStoreProducts(STORE, DEV_AREA, { inStock: true })).items.find((p) => p.price < 100).productId;
     await cart.addItem({ storeId: STORE, productId: pid, fulfilment: 'pickup' }, DEV_AREA);
-    const p = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
+    const p = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'pickup' });
     expect(p.fulfilment).toBe('pickup');
     expect(p.pickup.instructions).toBeTruthy();
+    expect(p.paymentMethods.map((m) => m.id)).toEqual(['upi']); // pickup is prepaid
     expect(p.blockers.map((b) => b.code)).toEqual(['BELOW_MINIMUM']);
   });
 });
@@ -93,8 +98,8 @@ describe('place order (idempotent)', () => {
   async function ready() {
     await fillCart();
     const near = await addresses.createAddress(addr(NEAR));
-    const p = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: near.id });
-    return { p, req: { fulfilment: 'delivery', addressId: near.id, paymentMethod: 'cod', instructions: 'Ring the bell', expectedTotal: p.total } };
+    const p = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: near.id });
+    return { p, req: { storeId: STORE, fulfilment: 'delivery', addressId: near.id, paymentMethod: 'cod', instructions: 'Ring the bell', expectedTotal: p.total } };
   }
 
   it('creates one order, empties the cart and lowers stock', async () => {
@@ -104,7 +109,7 @@ describe('place order (idempotent)', () => {
     const order = await orders.placeOrder(req, 'key-1');
     expect(order).toMatchObject({ status: 'placed', total: p.total, fulfilment: 'delivery', instructions: 'Ring the bell', payment: { method: 'cod', status: 'pending' } });
     expect(order.orderNumber).toMatch(/^AM\d+/);
-    expect((await cart.getCart()).items).toEqual([]);
+    expect((await cart.getCart()).shops).toEqual([]);
     const after = await stores.getStoreProduct(STORE, line.productId, DEV_AREA);
     expect(after.availableQuantity).toBe(before.availableQuantity - line.quantity);
   });
@@ -156,7 +161,7 @@ describe('helpers', () => {
   });
 
   it('a changed order means a new attempt', () => {
-    const base = { fulfilment: 'delivery', addressId: 'a', paymentMethod: 'cod', instructions: ' x ', expectedTotal: 10 };
+    const base = { storeId: 's', fulfilment: 'delivery', addressId: 'a', paymentMethod: 'cod', instructions: ' x ', expectedTotal: 10 };
     expect(attemptFingerprint(base)).toBe(attemptFingerprint({ ...base, instructions: 'x' }));
     expect(attemptFingerprint(base)).not.toBe(attemptFingerprint({ ...base, expectedTotal: 11 }));
   });
@@ -181,7 +186,7 @@ describe('usePlaceOrder', () => {
     const spy = jest.spyOn(orders, 'placeOrder');
     spy.mockRejectedValueOnce(new ApiError({ code: 'NETWORK_ERROR' })).mockResolvedValueOnce({ id: 'ord_x' });
     const { result } = await renderHook(() => usePlaceOrder(), { wrapper: providers });
-    const req = { fulfilment: 'pickup', paymentMethod: 'cod', instructions: '', expectedTotal: 300 };
+    const req = { storeId: STORE, fulfilment: 'pickup', paymentMethod: 'upi', instructions: '', expectedTotal: 300 };
     await act(async () => {
       await expect(result.current.place(req)).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
     });
@@ -198,7 +203,7 @@ describe('usePlaceOrder', () => {
     let resolve;
     const spy = jest.spyOn(orders, 'placeOrder').mockImplementation(() => new Promise((r) => (resolve = r)));
     const { result } = await renderHook(() => usePlaceOrder(), { wrapper: providers });
-    const req = { fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: 300 };
+    const req = { storeId: STORE, fulfilment: 'pickup', paymentMethod: 'upi', expectedTotal: 300 };
     let first;
     let second;
     await act(async () => {
@@ -226,7 +231,8 @@ describe('screens', () => {
     await fillCart();
     await addresses.createAddress(addr(NEAR));
     const navigation = nav();
-    await render(<CheckoutScreen navigation={navigation} />, { wrapper: providers });
+    await render(<CheckoutScreen navigation={navigation} route={{ params: { storeId: STORE } }} />, { wrapper: providers });
+    await fireEvent.press(await screen.findByRole('radio', { name: /Cash on Delivery/ }, { timeout: 5000 }));
     const button = await screen.findByTestId('checkout-place', {}, { timeout: 5000 });
     await waitFor(() => expect(button.props.accessibilityState?.disabled).toBeFalsy(), { timeout: 5000 });
     await act(async () => {
@@ -241,8 +247,19 @@ describe('screens', () => {
   it('cart shows the minimum-order blocker and disables checkout', async () => {
     const pid = (await stores.getStoreProducts(STORE, DEV_AREA, { inStock: true })).items.find((p) => p.price < 100).productId;
     await cart.addItem({ storeId: STORE, productId: pid }, DEV_AREA);
-    await render(<CartScreen navigation={nav()} />, { wrapper: providers });
+    await render(<ShopCartScreen navigation={nav()} route={{ params: { storeId: STORE } }} />, { wrapper: providers });
     expect(await screen.findByText(/Minimum order is/, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByTestId('cart-checkout').props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it('the cart lists each shop with its own checkout', async () => {
+    const pid = async (id) => (await stores.getStoreProducts(id, DEV_AREA, { inStock: true })).items[0].productId;
+    await cart.addItem({ storeId: STORE, productId: await pid(STORE) }, DEV_AREA);
+    await cart.addItem({ storeId: 'st_dev1', productId: await pid('st_dev1') }, DEV_AREA);
+    const navigation = nav();
+    await render(<CartScreen navigation={navigation} />, { wrapper: providers });
+    expect(await screen.findByTestId(`cart-shop-${STORE}`, {}, { timeout: 5000 })).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('cart-checkout-st_dev1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ShopCart', { storeId: 'st_dev1' });
   });
 });

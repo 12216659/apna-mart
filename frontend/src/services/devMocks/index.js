@@ -11,6 +11,7 @@ import { handleShop } from './mockShop';
 import { handleDelivery } from './mockDelivery';
 import { handleAdmin } from './mockAdmin';
 import { handleNotifications } from './mockNotify';
+import { expirePayments } from './mockPayments';
 
 const LATENCY_MS = 350;
 const handlers = [handleAuth, handleLocation, handleCatalog, handleFavourites, handleOrders, handleShop, handleDelivery, handleAdmin, handleNotifications];
@@ -34,6 +35,7 @@ async function process(url, init) {
     body = {};
   }
 
+  await expirePayments();
   for (const handle of handlers) {
     const res = await handle(init.method || 'GET', path, { body, query, headers: init.headers || {} });
     if (res) return respond(res.status, res.body);

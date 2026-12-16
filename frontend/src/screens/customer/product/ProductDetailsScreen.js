@@ -8,7 +8,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, CartButton, ConfirmDialog, EmptyState, ErrorState, FavouriteButton, Header, ImageWithFallback, InlineAlert, SectionHeader, Skeleton } from '../../../components/common';
+import { AppText, Button, CartButton, EmptyState, ErrorState, FavouriteButton, Header, ImageWithFallback, InlineAlert, SectionHeader, Skeleton } from '../../../components/common';
 import { ScreenLayoutContext, useSafeInsets } from '../../../components/common/layoutContext';
 import PricePill from '../../../components/product/PricePill';
 import ProductCard from '../../../components/product/ProductCard';
@@ -318,7 +318,6 @@ export default function ProductDetailsScreen({ navigation, route }) {
           )}
         </View>
       </SafeAreaView>
-      <ConfirmDialog {...cart.switchDialog} />
     </SafeAreaView>
   );
 }

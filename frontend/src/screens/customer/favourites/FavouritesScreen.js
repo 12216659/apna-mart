@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AsyncContent, Card, CartButton, ConfirmDialog, FavouriteButton, Header, Screen, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
+import { AsyncContent, Card, CartButton, FavouriteButton, Header, Screen, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
 import ProductRow from '../../../components/product/ProductRow';
 import StoreCard from '../../../components/store/StoreCard';
 import useCartActions from '../../../hooks/useCartActions';
@@ -88,7 +88,6 @@ export default function FavouritesScreen({ navigation }) {
           }
         />
       </AsyncContent>
-      <ConfirmDialog {...cart.switchDialog} />
     </Screen>
   );
 }

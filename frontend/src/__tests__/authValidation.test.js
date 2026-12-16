@@ -6,7 +6,7 @@ const firstError = (schema, data) => {
   return r.success ? null : r.error.issues[0];
 };
 
-const valid = { fullName: 'Ravi Kumar', username: 'ravi_k', phone: '98765 43210', password: 'secret12', confirmPassword: 'secret12' };
+const valid = { fullName: 'Ravi Kumar', username: 'ravi_k', phone: '98765 43210', acceptedTerms: true };
 
 describe('phone helpers', () => {
   it('sanitises common Indian formats', () => {
@@ -33,9 +33,7 @@ describe('signupSchema', () => {
     [{ username: 'ra' }, 'username', 'validation.usernameMin'],
     [{ phone: '12345' }, 'phone', 'validation.phoneInvalid'],
     [{ phone: '5876543210' }, 'phone', 'validation.phoneInvalid'],
-    [{ password: 'short1', confirmPassword: 'short1' }, 'password', 'validation.passwordMin'],
-    [{ password: 'onlyletters', confirmPassword: 'onlyletters' }, 'password', 'validation.passwordDigit'],
-    [{ confirmPassword: 'different1' }, 'confirmPassword', 'validation.passwordMismatch'],
+    [{ acceptedTerms: false }, 'acceptedTerms', 'validation.termsRequired'],
   ])('rejects %o', (patch, path, message) => {
     const issue = firstError(signupSchema, { ...valid, ...patch });
     expect(issue.path).toEqual([path]);

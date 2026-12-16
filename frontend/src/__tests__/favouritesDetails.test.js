@@ -32,6 +32,9 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ canGoBack: () => false, goBack: jest.fn() }),
 }));
 
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.setTimeout(30000);
+
 const FAR = { latitude: 12.9716, longitude: 77.5946 }; // Bengaluru – no stores within 500 m
 
 async function firstInStock(storeId) {
@@ -147,6 +150,9 @@ describe('screens', () => {
   beforeEach(async () => {
     await storage.setJSON(STORAGE_KEYS.SELECTED_LOCATION, { ...DEV_AREA });
   });
+  // A test can end while the app's session restore is still in flight; let it land before the next
+  // test resets the backend, or its late 401 signs the next test out.
+  afterEach(() => new Promise((r) => setTimeout(r, 1000)));
 
   it('product details shows backend values and toggles the favourite', async () => {
     const p = await firstInStock('st_dev2');
@@ -162,10 +168,10 @@ describe('screens', () => {
     await waitFor(async () => expect((await favouriteService.getFavourites(DEV_AREA)).products.map((x) => x.id)).toContain(p.id), { timeout: 4000 });
   });
 
-  it('product details explains a product outside 500 m', async () => {
+  it('product details explains a product outside the store range', async () => {
     await storage.setJSON(STORAGE_KEYS.SELECTED_LOCATION, { ...FAR });
     await wrap(<ProductDetailsScreen navigation={nav()} route={{ params: { storeId: 'st_dev2', productId: 'p_milk' } }} />);
-    expect(await screen.findByText(/more than 500 m/, {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("This store doesn't deliver to your selected location.", {}, { timeout: 4000 })).toBeTruthy();
   });
 
   it('favourites screen lists saved products and shows an empty stores tab', async () => {

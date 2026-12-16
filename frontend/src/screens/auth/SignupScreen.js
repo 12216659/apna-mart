@@ -1,15 +1,18 @@
+// Customer sign-up: name, username and a phone number proved with an OTP. One request creates the
+// account and signs in, so nobody is left with a half-made account.
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Ionicons } from '@expo/vector-icons';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
-import { AppText, AuthLayout, Button, FormField, InlineAlert } from '../../components/common';
+import { AppText, AuthLayout, Button, FormField, InlineAlert, PhoneOtpPanel } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import useDebounce from '../../hooks/useDebounce';
+import usePhoneOtp from '../../hooks/usePhoneOtp';
 import { signupSchema } from '../../validation/authSchemas';
-import { sanitizePhoneInput, toE164 } from '../../utils/phone';
+import { isValidIndianMobile, sanitizePhoneInput, toE164 } from '../../utils/phone';
 import { applyServerErrors } from '../../utils/serverErrors';
 import { errorMessage } from '../../utils/errorMessage';
 import { colors, spacing } from '../../theme';
@@ -46,38 +49,71 @@ function useUsernameAvailability(username, checkUsername) {
 
 export default function SignupScreen({ navigation }) {
   const { t } = useTranslation();
-  const { register, checkUsername, setPendingVerification } = useAuth();
+  const { signUpWithOtp, checkUsername } = useAuth();
+  const otp = usePhoneOtp('register');
   const [formError, setFormError] = useState('');
   const [phoneExists, setPhoneExists] = useState(false);
 
-  const { control, handleSubmit, setError, formState } = useForm({
+  const { control, handleSubmit, setError, trigger, getValues, formState } = useForm({
     resolver: zodResolver(signupSchema),
-    defaultValues: { fullName: '', username: '', phone: '', password: '', confirmPassword: '' },
+    defaultValues: { fullName: '', username: '', phone: '', acceptedTerms: false },
     mode: 'onTouched',
   });
-  const username = useWatch({ control, name: 'username' });
+  const [username, phone] = useWatch({ control, name: ['username', 'phone'] });
   const availability = useUsernameAvailability(username, checkUsername);
+
+  // Takes back a code that was sent to a number which has since been edited.
+  const onPhoneInput = (text) => {
+    const next = sanitizePhoneInput(text);
+    if (otp.sent && toE164(next) !== otp.sent.phone) otp.reset();
+    setPhoneExists(false);
+    return next;
+  };
+
+  const showError = (e) => {
+    if (e?.code === 'PHONE_EXISTS') {
+      setPhoneExists(true);
+      otp.reset();
+    }
+    if (!otp.reject(e) && !applyServerErrors(e, setError, t, SERVER_FIELD_CODES)) setFormError(errorMessage(e, t));
+  };
+
+  const sendCode = async () => {
+    setFormError('');
+    setPhoneExists(false);
+    if (!(await trigger('phone'))) return;
+    try {
+      await otp.send(toE164(getValues('phone')));
+    } catch (e) {
+      showError(e);
+    }
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
-    setPhoneExists(false);
+    if (!otp.complete) {
+      if (otp.sent) otp.setError(t(otp.locked ? 'otp.expired' : 'otp.enterAll'));
+      else setFormError(t('auth.sendOtpFirst'));
+      return;
+    }
     try {
-      const otp = await register({
+      await signUpWithOtp({
         fullName: values.fullName,
         username: values.username,
-        phone: toE164(values.phone),
-        password: values.password,
+        phone: otp.sent.phone,
+        acceptedTerms: values.acceptedTerms,
+        verificationId: otp.sent.verificationId,
+        code: otp.code,
       });
-      setPendingVerification(otp, 'signup');
-      navigation.navigate('OtpVerify');
+      // RootNavigator switches to the customer app automatically.
     } catch (e) {
-      if (e?.code === 'PHONE_EXISTS') setPhoneExists(true);
-      if (!applyServerErrors(e, setError, t, SERVER_FIELD_CODES)) setFormError(errorMessage(e, t));
+      showError(e);
     }
   });
 
   const usernameHint =
     availability === 'checking' ? t('auth.usernameChecking') : availability === 'available' ? t('auth.usernameAvailable') : undefined;
+  const canSend = isValidIndianMobile(phone) && !otp.sending && !otp.sent;
 
   return (
     <AuthLayout
@@ -129,19 +165,50 @@ export default function SignupScreen({ navigation }) {
         keyboardType="phone-pad"
         autoComplete="tel"
         textContentType="telephoneNumber"
-        transform={sanitizePhoneInput}
+        transform={onPhoneInput}
+        right={
+          otp.sent ? (
+            <Ionicons name="checkmark-circle" size={20} color={colors.primary} accessibilityLabel={t('otp.codeSent')} />
+          ) : (
+            <Button title={t('otp.send')} size="sm" variant="secondary" fullWidth={false} onPress={sendCode} loading={otp.sending} disabled={!canSend} style={styles.send} testID="signup-send-otp" />
+          )
+        }
         testID="signup-phone"
       />
       {phoneExists ? (
         <Button title={t('auth.loginInstead')} variant="secondary" size="sm" fullWidth={false} onPress={() => navigation.replace('Login')} style={styles.loginInstead} />
       ) : null}
-      <FormField control={control} name="password" label={t('auth.passwordLabel')} placeholder={t('auth.passwordPlaceholder')} hint={t('auth.passwordHint')} leftIcon="lock-closed-outline" secure autoComplete="new-password" textContentType="newPassword" testID="signup-password" />
-      <FormField control={control} name="confirmPassword" label={t('auth.confirmPasswordLabel')} leftIcon="lock-closed-outline" secure autoComplete="new-password" textContentType="newPassword" onSubmitEditing={onSubmit} testID="signup-confirm" />
+      <PhoneOtpPanel otp={otp} onResend={sendCode} />
 
-      <Button title={t('common.continue')} onPress={onSubmit} loading={formState.isSubmitting} testID="signup-submit" />
-      <AppText variant="caption" color={colors.textSecondary} align="center" style={styles.terms}>
-        {t('auth.termsNote')}
-      </AppText>
+      <Controller
+        control={control}
+        name="acceptedTerms"
+        render={({ field: { value, onChange }, fieldState: { error } }) => (
+          <View style={styles.terms}>
+            <View style={styles.termsRow}>
+              <Pressable onPress={() => onChange(!value)} hitSlop={12} accessibilityRole="checkbox" accessibilityState={{ checked: value }} accessibilityLabel={t('auth.agreeLabel')} testID="signup-terms">
+                <Ionicons name={value ? 'checkbox' : 'square-outline'} size={22} color={error ? colors.danger : value ? colors.primary : colors.textSecondary} />
+              </Pressable>
+              <AppText variant="bodySm" color={colors.textSecondary} style={styles.termsText}>
+                <Trans
+                  i18nKey="auth.agree"
+                  components={{
+                    privacy: <AppText variant="bodySm" weight="semibold" color={colors.primary} accessibilityRole="link" onPress={() => navigation.navigate('PrivacyPolicy')} />,
+                    terms: <AppText variant="bodySm" weight="semibold" color={colors.primary} accessibilityRole="link" onPress={() => navigation.navigate('Terms')} />,
+                  }}
+                />
+              </AppText>
+            </View>
+            {error ? (
+              <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
+                {t(error.message, { defaultValue: error.message })}
+              </AppText>
+            ) : null}
+          </View>
+        )}
+      />
+
+      <Button title={t('auth.register')} onPress={onSubmit} loading={formState.isSubmitting} testID="signup-submit" />
     </AuthLayout>
   );
 }
@@ -149,7 +216,10 @@ export default function SignupScreen({ navigation }) {
 const styles = StyleSheet.create({
   takenRow: { flexDirection: 'row', alignItems: 'center', marginTop: -spacing.md, marginBottom: spacing.lg },
   takenText: { marginLeft: spacing.xs, flex: 1 },
+  send: { alignSelf: 'center', marginRight: -spacing.xs },
   loginInstead: { marginTop: -spacing.sm, marginBottom: spacing.lg },
-  terms: { marginTop: spacing.lg },
+  terms: { marginBottom: spacing.lg, gap: spacing.xs },
+  termsRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  termsText: { flex: 1, paddingTop: 2 },
   footerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
 });

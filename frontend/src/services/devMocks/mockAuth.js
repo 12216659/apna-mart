@@ -16,7 +16,14 @@ let db = null;
 
 const now = () => Date.now();
 const randomId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 10)}${now().toString(36)}`;
-const randomCode = () => String(Math.floor(100000 + Math.random() * 900000));
+/** Six digits from a CSPRNG (rejection sampling avoids modulo bias). */
+function randomCode() {
+  const limit = Math.floor(0xffffffff / 1000000) * 1000000;
+  const buf = new Uint32Array(1);
+  do Crypto.getRandomValues(buf);
+  while (buf[0] >= limit);
+  return String(buf[0] % 1000000).padStart(6, '0');
+}
 export const hash = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `am-dev:${text}`);
 
 const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
@@ -156,6 +163,27 @@ export function startVerification({ userId, phone, purpose, applicationId = null
   return otpPayload(id);
 }
 
+/**
+ * Checks a typed code against a verification. Returns an error response, or null when it is correct.
+ * The caller deletes the verification, so a correct code can only ever be used once.
+ */
+async function checkCode(v, code) {
+  if (!v) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
+  if (v.expiresAt < now()) return fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.');
+  if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
+  if (constantTimeEqual(String(code ?? ''), v.code)) return null;
+  v.attemptsLeft -= 1;
+  await save();
+  if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
+  return fail(400, 'OTP_INVALID', 'Incorrect code.', { details: { attemptsLeft: v.attemptsLeft } });
+}
+
+/** An account already owns this phone. (A customer sign-up that never proved the number doesn't count.) */
+const ownsPhone = (phone) => db.users.some((u) => u.phone === phone && (u.phoneVerified || u.role !== 'customer'));
+const PHONE_EXISTS = () =>
+  fail(409, 'PHONE_EXISTS', 'You already have an account with this mobile number. Please login instead.', { fieldErrors: { phone: 'You already have an account with this mobile number. Please login instead.' } });
+const SUSPENDED = () => fail(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Please contact support.');
+
 function otpPayload(id) {
   const v = db.verifications[id];
   return {
@@ -190,7 +218,63 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
       return ok({ available: !db.users.some((x) => x.username === u) });
     }
 
+    // Phone-first sign-up and log-in: sends a code before any account is created or opened.
+    case 'POST /auth/otp/request': {
+      const purpose = body.purpose === 'register' ? 'register' : body.purpose === 'phone_login' ? 'phone_login' : null;
+      if (!purpose) return fail(400, 'VALIDATION_ERROR', 'Unknown purpose.');
+      if (!PHONE_RE.test(body.phone || '')) return fail(400, 'VALIDATION_ERROR', 'Enter a valid mobile number.', { fieldErrors: { phone: 'Enter a valid mobile number.' } });
+      if (purpose === 'register' && ownsPhone(body.phone)) return PHONE_EXISTS();
+      // One live code per phone and purpose; asking again has the same cool-down as "resend".
+      const live = Object.entries(db.verifications).filter(([, v]) => v.phone === body.phone && v.purpose === purpose);
+      const wait = Math.max(0, ...live.map(([, v]) => v.resendAt - now()));
+      if (wait > 0) return fail(429, 'OTP_RESEND_TOO_SOON', 'Please wait before requesting another code.', { details: { retryAfter: Math.ceil(wait / 1000) } });
+      live.forEach(([id]) => delete db.verifications[id]);
+      // A login code is sent whether or not the number has an account (no account enumeration);
+      // only someone who proves they own the number learns that there is none.
+      const otp = startVerification({ userId: null, phone: body.phone, purpose });
+      await save();
+      return ok(otp);
+    }
+
     case 'POST /auth/register': {
+      // PDF flow: the phone is proved first, then one call creates the account and signs in.
+      if (body.verificationId) {
+        const name = String(body.username || '').toLowerCase();
+        const errors = {};
+        if (!body.fullName || String(body.fullName).trim().length < 2) errors.fullName = 'Enter your full name.';
+        if (!USERNAME_RE.test(name)) errors.username = 'Invalid username.';
+        if (body.acceptedTerms !== true) errors.acceptedTerms = 'Accept the Privacy Policy and Terms to continue.';
+        if (Object.keys(errors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors: errors });
+        const v = db.verifications[body.verificationId];
+        if (v && (v.purpose !== 'register' || v.phone !== body.phone)) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
+        // Checked before the code so a taken username never uses up the OTP.
+        if (db.users.some((u) => u.username === name && !(u.phone === body.phone && !u.phoneVerified))) {
+          return fail(409, 'USERNAME_TAKEN', 'Username already taken. Please choose another username.', { fieldErrors: { username: 'Username already taken. Please choose another username.' } });
+        }
+        const wrong = await checkCode(v, body.code);
+        if (wrong) return wrong;
+        delete db.verifications[body.verificationId];
+        if (ownsPhone(body.phone)) return PHONE_EXISTS();
+        // An older sign-up that never proved this number does not block its real owner.
+        db.users = db.users.filter((u) => u.phone !== body.phone);
+        const created = {
+          id: randomId('usr'),
+          fullName: String(body.fullName).trim(),
+          username: name,
+          phone: body.phone,
+          phoneVerified: true,
+          email: null,
+          avatarUrl: null,
+          role: 'customer',
+          approvalStatus: 'approved',
+          passwordHash: null, // logs in by OTP; "Forgot password" can set one later
+          acceptedTermsAt: new Date().toISOString(),
+        };
+        db.users.push(created);
+        const session = issueTokens(created.id);
+        await save();
+        return ok({ ...session, user: publicUser(created) }, 201);
+      }
       const username = String(body.username || '').toLowerCase();
       const fieldErrors = {};
       if (!body.fullName || String(body.fullName).trim().length < 2) fieldErrors.fullName = 'Enter your full name.';
@@ -236,20 +320,27 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
 
     case 'POST /auth/otp/verify': {
       const v = db.verifications[body.verificationId];
-      if (!v) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
-      if (v.expiresAt < now()) return fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.');
-      if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
-      if (String(body.code) !== v.code) {
-        v.attemptsLeft -= 1;
-        await save();
-        if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
-        return fail(400, 'OTP_INVALID', 'Incorrect code.', { details: { attemptsLeft: v.attemptsLeft } });
-      }
+      // A sign-up code is only ever used by POST /auth/register, together with the account details.
+      if (v?.purpose === 'register') return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
+      const wrong = await checkCode(v, body.code);
+      if (wrong) return wrong;
       delete db.verifications[body.verificationId];
       if (verifyHandlers[v.purpose]) {
         const res = await verifyHandlers[v.purpose](db, v);
         await save();
         return res;
+      }
+      if (v.purpose === 'phone_login') {
+        const owner = db.users.find((u) => u.phone === v.phone);
+        if (!owner) {
+          await save();
+          return fail(404, 'NO_ACCOUNT', 'There is no account with this mobile number. Create one to continue.');
+        }
+        if (owner.suspended) return SUSPENDED();
+        owner.phoneVerified = true;
+        const session = issueTokens(owner.id);
+        await save();
+        return ok({ ...session, user: publicUser(owner) });
       }
       const user = db.users.find((u) => u.id === v.userId);
       if (v.purpose === 'reset') {
@@ -272,7 +363,7 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
       if (!user || !(await checkPassword(user, body.password || ''))) {
         return fail(401, 'INVALID_CREDENTIALS', 'Incorrect username/phone or password.');
       }
-      if (user.suspended) return fail(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Please contact support.');
+      if (user.suspended) return SUSPENDED();
       if (user.mustChangePassword && user.tempPasswordExpiresAt && Date.parse(user.tempPasswordExpiresAt) < now()) {
         return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the Apna Mart team to reset your access.');
       }

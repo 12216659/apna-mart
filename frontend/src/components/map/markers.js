@@ -1,7 +1,7 @@
 // Map markers for order tracking (F9), shared by the web map and the WebView map.
-// kind: 'store' | 'home' | 'rider'. Drawn as plain DOM elements inside maplibre-gl.
+// kind: 'store' | 'home' | 'rider' | 'user' (the customer's own position). Drawn as plain DOM elements inside maplibre-gl.
 
-const KINDS = ['store', 'home', 'rider'];
+const KINDS = ['store', 'home', 'rider', 'user'];
 
 /** Serialisable marker list with finite coordinates only: [{ id, kind, latitude, longitude, label }]. */
 export function cleanMarkers(markers = []) {
@@ -24,7 +24,8 @@ export const MARKERS_JS = `
 var AM_MARKER = {
   store: { bg: '#159447', glyph: '\\u{1F3EA}' },
   home: { bg: '#F5A623', glyph: '\\u{1F3E0}' },
-  rider: { bg: '#14201A', glyph: '\\u{1F6F5}' }
+  rider: { bg: '#14201A', glyph: '\\u{1F6F5}' },
+  user: { bg: '#F5A623', glyph: '\\u{1F9CD}' }
 };
 function amMarkerEl(kind, label) {
   var st = AM_MARKER[kind] || AM_MARKER.store;

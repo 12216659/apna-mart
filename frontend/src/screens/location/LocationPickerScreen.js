@@ -1,8 +1,9 @@
 // Map picker: search a place, use GPS, or drag the map under the centre pin. The bottom card
 // shows the reverse-geocoded address and the BACKEND's serviceability result.
-// params.mode: 'select' (set shopping location) | 'address' (continue to the address form)
+// params.mode: 'confirm' (asked each time the app opens, starting from the last location)
+//   | 'select' (change the shopping location) | 'address' (continue to the address form)
 //   | 'pin' (shopkeeper registration: drop the store's location and go back; no serviceability check).
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,11 +14,14 @@ import AppMap from '../../components/map/AppMap';
 import CenterPin from '../../components/map/CenterPin';
 import { useLocation } from '../../context/LocationContext';
 import { useDeviceLocation, usePlaceSearch, useReverseGeocode, useServiceability } from '../../hooks/useLocationData';
+import { useStoresAround } from '../../hooks/useCatalog';
 import { shortLabel } from '../../utils/address';
 import { colors, radius, shadows, spacing } from '../../theme';
 import { goToShopping } from './LocationSetupScreen';
 
 const INDIA = { latitude: 20.5937, longitude: 78.9629 };
+const SAME_PLACE = 0.0015; // ~150 m: a GPS fix this close to the last location doesn't move the pin
+const samePlace = (a, b) => Boolean(a && b) && Math.abs(a.latitude - b.latitude) < SAME_PLACE && Math.abs(a.longitude - b.longitude) < SAME_PLACE;
 
 function ServiceabilityLine({ query }) {
   const { t } = useTranslation();
@@ -35,13 +39,15 @@ function ServiceabilityLine({ query }) {
 }
 
 export default function LocationPickerScreen({ navigation, route }) {
-  const mode = ['address', 'pin'].includes(route.params?.mode) ? route.params.mode : 'select';
+  const mode = ['address', 'pin', 'confirm'].includes(route.params?.mode) ? route.params.mode : 'select';
+  const shopping = mode === 'select' || mode === 'confirm';
   const { t } = useTranslation();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { draftPick, selected, setDraftPick, setLocation } = useLocation();
-  const { locate, locating } = useDeviceLocation();
+  const { locate, locating, permission, PERMISSION } = useDeviceLocation();
   const map = useRef(null);
+  const touched = useRef(false); // the user chose a point themselves → GPS must not move it
 
   const start = draftPick || selected || null;
   const [center, setCenter] = useState(start ? { latitude: start.latitude, longitude: start.longitude } : null);
@@ -52,14 +58,31 @@ export default function LocationPickerScreen({ navigation, route }) {
   const reverse = useReverseGeocode(center);
   const serviceability = useServiceability(mode === 'pin' ? null : center);
   const results = usePlaceSearch(query, center);
+  const stores = useStoresAround(shopping ? center : null);
+  const markers = shopping ? (stores.data?.items ?? []).map((s) => ({ id: s.id, kind: 'store', latitude: s.latitude, longitude: s.longitude, label: s.name })) : undefined;
   const place = reverse.data || (center && draftPick?.place && draftPick.latitude === center.latitude ? draftPick.place : null);
 
-  const moveTo = (point, zoom = 17) => {
+  const moveTo = (point, zoom = shopping ? 15.5 : 17) => {
     setCenter({ latitude: point.latitude, longitude: point.longitude });
     map.current?.flyTo({ ...point, zoom });
   };
 
+  // App opened: detect where the user is now, but only if location was already allowed (no prompt).
+  useEffect(() => {
+    if (mode !== 'confirm' || permission !== PERMISSION.GRANTED || touched.current) return;
+    Promise.resolve()
+      .then(locate)
+      .then((fix) => {
+        if (touched.current || samePlace(fix, start)) return;
+        touched.current = true;
+        moveTo(fix);
+      })
+      .catch(() => {}); // the last location stays selected
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the permission is known
+  }, [permission]);
+
   const onPickResult = (p) => {
+    touched.current = true;
     Keyboard.dismiss();
     setQuery('');
     setSearchFocused(false);
@@ -67,6 +90,7 @@ export default function LocationPickerScreen({ navigation, route }) {
   };
 
   const onLocate = async () => {
+    touched.current = true;
     try {
       moveTo(await locate());
     } catch (e) {
@@ -88,7 +112,10 @@ export default function LocationPickerScreen({ navigation, route }) {
       else navigation.replace('AddressForm');
       return;
     }
-    await setLocation({ ...center, label: shortLabel(place) || t('location.unnamedPlace') });
+    // Unchanged: keep the saved address it came from.
+    const unchanged = selected && !draftPick && center.latitude === selected.latitude && center.longitude === selected.longitude;
+    if (unchanged) await setLocation(selected);
+    else await setLocation({ ...center, label: shortLabel(place) || t('location.unnamedPlace') });
     setDraftPick(null);
     goToShopping(navigation);
   };
@@ -101,20 +128,23 @@ export default function LocationPickerScreen({ navigation, route }) {
         <AppMap
           ref={map}
           initialCenter={center || INDIA}
-          initialZoom={center ? 17 : 4.5}
+          initialZoom={center ? (shopping ? 15 : 17) : 4.5}
+          markers={markers}
           onMoveStart={() => setDragging(true)}
           onCenterChange={(c, byUser) => {
             setDragging(false);
-            if (byUser) setCenter(c); // programmatic moves (initial load, flyTo) never pick a point
+            if (!byUser) return; // programmatic moves (initial load, flyTo) never pick a point
+            touched.current = true;
+            setCenter(c);
           }}
         />
-        <CenterPin lifted={dragging} />
+        <CenterPin lifted={dragging} icon={shopping ? 'person' : undefined} />
       </View>
 
       {/* Top: back + search */}
       <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.searchRow}>
-          <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />
+          {navigation.canGoBack?.() === false ? null : <IconButton icon="chevron-back" onPress={() => navigation.goBack()} accessibilityLabel={t('common.back')} />}
           <View style={[styles.flex, shadows.soft, styles.searchShell]}>
             <SearchBar
               value={query}
@@ -166,8 +196,20 @@ export default function LocationPickerScreen({ navigation, route }) {
 
       {/* Bottom: locate + address card */}
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]} pointerEvents="box-none">
-        <IconButton icon="locate" onPress={onLocate} disabled={locating} accessibilityLabel={t('location.useCurrent')} style={styles.locate} testID="picker-locate" />
+        {shopping ? null : <IconButton icon="locate" onPress={onLocate} disabled={locating} accessibilityLabel={t('location.useCurrent')} style={styles.locate} testID="picker-locate" />}
         <View style={[styles.card, shadows.raised]}>
+          {shopping ? (
+            <View style={styles.titleRow}>
+              <AppText variant="h2" accessibilityRole="header">
+                {t('location.confirmTitle')}
+              </AppText>
+              {mode === 'confirm' ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {t('location.askedEveryTime')}
+                </AppText>
+              ) : null}
+            </View>
+          ) : null}
           {center ? (
             <>
               <View style={styles.placeRow}>
@@ -187,7 +229,7 @@ export default function LocationPickerScreen({ navigation, route }) {
                 </View>
               ) : null}
               <AppText variant="caption" color={colors.textSecondary} style={styles.hint}>
-                {t('location.moveMap')}
+                {t(shopping && markers.length ? 'location.shopsOnMap' : 'location.moveMap')}
               </AppText>
             </>
           ) : (
@@ -196,11 +238,14 @@ export default function LocationPickerScreen({ navigation, route }) {
             </AppText>
           )}
           <Button
-            title={mode === 'address' ? t('location.continueDetails') : mode === 'pin' ? t('shop.reg.usePin') : t('location.confirm')}
+            title={mode === 'address' ? t('location.continueDetails') : mode === 'pin' ? t('shop.reg.usePin') : t('location.useThis')}
             onPress={confirm}
             disabled={!center || dragging}
             testID="picker-confirm"
           />
+          {shopping ? (
+            <Button title={locating ? t('location.locating') : t('location.useGps')} icon="locate" variant="ghost" onPress={onLocate} loading={locating} style={styles.gps} testID="picker-use-gps" />
+          ) : null}
         </View>
       </View>
     </View>
@@ -223,6 +268,8 @@ const styles = StyleSheet.create({
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg },
   locate: { alignSelf: 'flex-end', marginBottom: spacing.md },
   card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: spacing.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  titleRow: { marginBottom: spacing.md, gap: 2 },
+  gps: { marginTop: spacing.xs },
   placeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   serviceRow: { flexDirection: 'row', marginTop: spacing.md },
   hint: { marginTop: spacing.sm, marginBottom: spacing.md },

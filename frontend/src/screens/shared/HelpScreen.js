@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { colors, spacing } from '../../theme';
 
 const FAQ = {
-  customer: ['radius', 'oneStore', 'code', 'cancel', 'payment'],
+  customer: ['radius', 'manyStores', 'code', 'cancel', 'payment'],
   shopkeeper: ['accept', 'stock', 'blocked', 'commission'],
   delivery: ['offers', 'code', 'pay'],
 };
@@ -34,7 +34,9 @@ function Question({ q, a }) {
   );
 }
 
-export default function HelpScreen() {
+/** params (optional): { orderNumber, storeName } when opened from an order. */
+export default function HelpScreen({ route }) {
+  const { orderNumber, storeName } = route?.params || {};
   const { t } = useTranslation();
   const { user } = useAuth();
   const role = FAQ[user?.role] ? user.role : 'customer';
@@ -42,6 +44,14 @@ export default function HelpScreen() {
   return (
     <Screen scroll>
       <Header title={t('profile.help')} back large={false} />
+      {orderNumber ? (
+        <Card tint={colors.primaryTint} testID="help-order">
+          <AppText variant="h3">{t('help.aboutOrder', { number: orderNumber })}</AppText>
+          <AppText variant="bodySm" color={colors.textSecondary} selectable>
+            {t('help.aboutOrderBody', { store: storeName ?? '' })}
+          </AppText>
+        </Card>
+      ) : null}
       <SectionHeader title={t('help.faq')} />
       <Card padded={false}>
         {FAQ[role].map((k) => (

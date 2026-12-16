@@ -57,8 +57,8 @@ async function placeDeliveryOrder() {
     const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: addr.id });
-  return orders.placeOrder({ fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+  return orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
 }
 
 async function toOutForDelivery(order) {

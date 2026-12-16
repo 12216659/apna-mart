@@ -6,6 +6,8 @@ appId: com.apnamart.app
 - launchApp:
     clearState: false
 - tapOn:
+    id: "login-method" # mobile number + OTP is the default form
+- tapOn:
     id: "login-identifier"
 - inputText: "customer_dev"
 - tapOn:
@@ -13,8 +15,9 @@ appId: com.apnamart.app
 - inputText: "Test@1234"
 - tapOn:
     id: "login-submit"
-- assertVisible:
-    text: "Apna Mart"
+# Asked on every app open when a location is already saved.
+- tapOn:
+    text: "Use this location"
     optional: true
 
 # Home → Stores tab → the dev sample store.
@@ -22,8 +25,8 @@ appId: com.apnamart.app
 - tapOn: "Fresh Mart Supermarket"
 - assertVisible: "Fresh Mart"
 
-# Pick Store Pickup before adding items, so the whole cart (and the order) is pickup, cash on
-# collection, no address needed. (Delivery is otherwise the default when a store offers it.)
+# Pick Store Pickup before adding items, so the whole cart (and the order) is pickup, paid
+# by UPI (test mode), no address needed. (Delivery is otherwise the default when a store offers it.)
 - tapOn: "Store Pickup"
 
 # Add two different in-stock items so the order clears the ₹250 minimum.
@@ -42,11 +45,12 @@ appId: com.apnamart.app
 
 - tapOn:
     id: "cart-checkout"
-- assertVisible:
-    text: "Checkout"
+- assertVisible: "Pickup time"
 
 - tapOn:
     id: "checkout-place"
+- tapOn:
+    id: "payment-test-success" # development build only: no money moves
 - assertVisible:
     text: "Order"
     timeout: 15000

@@ -1,9 +1,9 @@
-// One place for "Add / + / −" behaviour on any product, including the one-cart-one-store
-// confirmation and friendly error toasts. Screens render <ConfirmDialog {...switchDialog} />.
-import { useCallback, useState } from 'react';
+// One place for "Add / + / −" behaviour on any product, including friendly error toasts.
+// Products from different stores go into separate carts, so nothing is ever replaced.
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useCart } from '../context/CartContext';
+import { busyKey, useCart } from '../context/CartContext';
 import { useToast } from '../components/common/Toast';
 import { errorMessage } from '../utils/errorMessage';
 
@@ -11,8 +11,6 @@ export default function useCartActions() {
   const { t } = useTranslation();
   const toast = useToast();
   const { addItem, setQuantity, quantityOf, busy } = useCart();
-  const [pendingSwitch, setPendingSwitch] = useState(null); // { currentStore, replace }
-  const [replacing, setReplacing] = useState(false);
 
   const showError = useCallback(
     (e) => {
@@ -28,8 +26,7 @@ export default function useCartActions() {
   const add = useCallback(
     async (product, { fulfilment } = {}) => {
       try {
-        const res = await addItem({ storeId: product.storeId, productId: product.productId, fulfilment });
-        if (res.conflict) setPendingSwitch(res.conflict);
+        await addItem({ storeId: product.storeId, productId: product.productId, fulfilment });
       } catch (e) {
         showError(e);
       }
@@ -40,7 +37,7 @@ export default function useCartActions() {
   const change = useCallback(
     async (product, delta) => {
       try {
-        await setQuantity(product.productId, Math.max(0, quantityOf(product.productId, product.storeId) + delta));
+        await setQuantity(product.storeId, product.productId, Math.max(0, quantityOf(product.storeId, product.productId) + delta));
       } catch (e) {
         showError(e);
       }
@@ -48,37 +45,11 @@ export default function useCartActions() {
     [setQuantity, quantityOf, showError]
   );
 
-  const confirmSwitch = useCallback(async () => {
-    if (!pendingSwitch) return;
-    setReplacing(true);
-    try {
-      await pendingSwitch.replace();
-      toast.show(t('cart.added'), 'success');
-    } catch (e) {
-      showError(e);
-    } finally {
-      setReplacing(false);
-      setPendingSwitch(null);
-    }
-  }, [pendingSwitch, showError, t, toast]);
-
-  const switchDialog = {
-    visible: Boolean(pendingSwitch),
-    title: t('cart.switchTitle'),
-    message: t('cart.switchBody', { store: pendingSwitch?.currentStore?.name ?? '' }),
-    confirmLabel: t('cart.switchConfirm'),
-    destructive: true,
-    loading: replacing,
-    onCancel: () => setPendingSwitch(null),
-    onConfirm: confirmSwitch,
-  };
-
   return {
     add,
     increment: (p) => change(p, 1),
     decrement: (p) => change(p, -1),
-    quantityOf: (p) => quantityOf(p.productId, p.storeId),
-    isBusy: (p) => Boolean(busy[p.productId]),
-    switchDialog,
+    quantityOf: (p) => quantityOf(p.storeId, p.productId),
+    isBusy: (p) => Boolean(busy[busyKey(p.storeId, p.productId)]),
   };
 }

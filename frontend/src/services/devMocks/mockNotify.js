@@ -20,6 +20,7 @@ const PREF_FOR = {
   order_collected: 'orderUpdates',
   order_pickup_verified: 'orderUpdates',
   order_collected_by_partner: 'newOrders',
+  customer_arrived: 'newOrders',
   order_cancelled_admin: 'orderUpdates',
   new_order: 'newOrders',
   order_cancelled_by_customer: 'newOrders',

@@ -41,6 +41,17 @@ export function useNearbyStores(filters) {
   });
 }
 
+/** Stores that can serve a point which isn't the chosen location yet (map on "Confirm your location"). */
+export function useStoresAround(point) {
+  return useQuery({
+    queryKey: ['storesAround', locKey(point)],
+    queryFn: ({ signal }) => storeService.getNearbyStores(point, {}, { page: 1, pageSize: PAGE_SIZE, signal }),
+    enabled: Boolean(point),
+    staleTime: 60 * 1000,
+    placeholderData: (previous) => previous, // keep the pins while the map is being moved
+  });
+}
+
 export function useStore(storeId) {
   const { selected } = useLocation();
   return useQuery({

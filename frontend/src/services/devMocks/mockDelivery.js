@@ -195,7 +195,7 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
     if (!me.online) return fail(409, 'OFFLINE', 'Go online to accept deliveries.');
     if (activeFor(db, user.id)) return fail(409, 'HAS_ACTIVE_DELIVERY', 'Finish your current delivery first.');
     if (order.status !== 'ready' || order.delivery) return fail(409, 'OFFER_TAKEN', 'This delivery is no longer available.');
-    order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: platformSettings(db).partnerPay };
+    order.delivery = { partnerId: user.id, partnerName: user.fullName, assignedAt: new Date().toISOString(), earning: platformSettings(db).partnerPay, lastLocation: me.location || null };
     push(order, 'assigned');
     notify(db, order.userId, 'partner_assigned', { title: 'Delivery partner assigned', body: `${user.fullName} will deliver order ${order.orderNumber}.`, params: { number: order.orderNumber, partner: user.fullName }, data: { orderId: order.id } });
     if (!otpRecord(db, order.id)) await issueOtp(db, order); // orders placed before OTPs moved to checkout

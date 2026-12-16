@@ -5,26 +5,26 @@
 import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
 import { distanceMetres, serves } from './mockGeo';
-import { INVENTORY, OUT_OF_RANGE_MESSAGE, STORE, closedMessage, platformSettings, presentCart, syncCatalog } from './mockCatalog';
+import { INVENTORY, OUT_OF_RANGE_MESSAGE, STORE, checkQuantity, closedMessage, liveInventory, platformSettings, presentCart, presentCarts, syncCatalog } from './mockCatalog';
+import { cartsOf } from './mockCarts';
 import { recordStock } from './mockShop';
 import { canRegenerate, customerView, issueOtp, otpRecord } from './mockDeliveryOtp';
+import { handlePayment, isPrepaid, newPayment, paymentMethodsFor, refundIfPaid, releaseStock, releaseToShop } from './mockPayments';
+import { checkArrival, estimateTravel, pickupSlots, rideMinutes } from './mockPickup';
 
 const MAX_INSTRUCTIONS = 200;
-const PAYMENT_METHODS = [{ id: 'cod', label: 'Cash on Delivery', description: 'Pay in cash when you receive your order.', available: true }];
-const ACTIVE = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
+const ACTIVE = ['pending_payment', 'placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned', 'picked_up', 'out_for_delivery'];
 const COMPLETED = ['delivered', 'collected'];
 const CANCELLED = ['cancelled', 'rejected'];
-
-const codLabel = (fulfilment) => (fulfilment === 'pickup' ? 'Cash on Pickup' : 'Cash on Delivery');
 
 function addressSnapshot(a) {
   const { userId: _u, serviceability: _s, isDefault: _d, ...rest } = a;
   return rest;
 }
 
-/** Everything the checkout screen needs, computed from the server cart. */
-function buildPreview(db, user, { fulfilment, addressId, latitude, longitude }) {
-  const raw = db.carts?.[user.id];
+/** Everything the checkout screen needs, computed from the server cart of ONE shop. */
+function buildPreview(db, user, { storeId, fulfilment, addressId, latitude, longitude }) {
+  const raw = cartsOf(db, user.id)[storeId];
   const cart = presentCart(raw);
   if (!cart.items.length) return { empty: true };
   const s = STORE[raw.storeId];
@@ -79,8 +79,11 @@ function buildPreview(db, user, { fulfilment, addressId, latitude, longitude }) 
     itemCount: cart.itemCount,
     addresses,
     address,
-    pickup: method === 'pickup' ? { storeAddress: s.address, instructions: s.pickup.instructions } : null,
-    paymentMethods: PAYMENT_METHODS.map((m) => ({ ...m, available: m.id === 'cod' ? platformSettings(db).codEnabled : m.available, label: codLabel(method), description: method === 'pickup' ? 'Pay in cash when you collect your order.' : m.description })),
+    pickup:
+      method === 'pickup'
+        ? { storeAddress: s.address, instructions: s.pickup.instructions, latitude: s.latitude, longitude: s.longitude, slots: pickupSlots(s), travel: here ? estimateTravel(here, s) : null }
+        : null,
+    paymentMethods: paymentMethodsFor(method, platformSettings(db)),
     priceLines,
     total,
     couponsSupported: false,
@@ -100,6 +103,8 @@ function summary(o) {
     status: o.status,
     fulfilment: o.fulfilment,
     paymentStatusLabel: o.payment.label,
+    storeId: o.store.id,
+    pickupSlot: o.pickupSlot || null,
     pickupVerified: Boolean(o.pickupVerifiedAt),
   };
 }
@@ -107,12 +112,15 @@ function summary(o) {
 const sameRequest = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** Partner details others may see (no ids, no live location – tracking comes with F9). */
 export const deliveryView = (d) => (d ? { partnerName: d.partnerName, assignedAt: d.assignedAt, pickedUpAt: d.pickedUpAt ?? null, deliveredAt: d.deliveredAt ?? null } : null);
-const publicOrder = ({ userId: _u, delivery, pickupVerifiedBy: _v, ...o }) => ({ ...o, delivery: deliveryView(delivery) });
+const publicOrder = ({ userId: _u, unpaid: _n, delivery, pickupVerifiedBy: _v, ...o }) => ({
+  ...o,
+  store: { ...o.store, latitude: STORE[o.store.id]?.latitude ?? null, longitude: STORE[o.store.id]?.longitude ?? null },
+  delivery: deliveryView(delivery),
+});
 
 export async function handleOrders(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/checkout') && !path.startsWith('/orders')) return null;
   const db = await load();
-  db.carts = db.carts || {};
   db.orders = db.orders || [];
   db.idempotency = db.idempotency || {};
   syncCatalog(db);
@@ -125,12 +133,12 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok(preview);
   }
 
-  if (method === 'GET' && path === '/checkout/payment-methods') return ok(PAYMENT_METHODS);
+  if (method === 'GET' && path === '/checkout/payment-methods') return ok(paymentMethodsFor(query.fulfilment, platformSettings(db)));
 
   if (method === 'POST' && path === '/orders') {
     const key = headers['Idempotency-Key'];
     if (!key) return fail(400, 'IDEMPOTENCY_KEY_REQUIRED', 'Idempotency-Key header is required.');
-    const request = { fulfilment: body.fulfilment, addressId: body.addressId || null, paymentMethod: body.paymentMethod, instructions: (body.instructions || '').trim(), expectedTotal: body.expectedTotal };
+    const request = { storeId: body.storeId, pickupSlot: body.pickupSlot || null, fulfilment: body.fulfilment, addressId: body.addressId || null, paymentMethod: body.paymentMethod, instructions: (body.instructions || '').trim(), expectedTotal: body.expectedTotal };
     const seen = db.idempotency[`${user.id}:${key}`];
     if (seen) {
       if (!sameRequest(seen.request, request)) return fail(422, 'IDEMPOTENCY_KEY_REUSED', 'This request key was already used for a different order.');
@@ -140,8 +148,10 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
 
     const fieldErrors = {};
     if (!['delivery', 'pickup'].includes(request.fulfilment)) fieldErrors.fulfilment = 'Choose delivery or pickup.';
-    if (!PAYMENT_METHODS.some((m) => m.id === request.paymentMethod)) fieldErrors.paymentMethod = 'Choose a payment method.';
-    else if (request.paymentMethod === 'cod' && !platformSettings(db).codEnabled) fieldErrors.paymentMethod = 'Cash on Delivery is turned off right now.';
+    if (!STORE[request.storeId]) fieldErrors.storeId = 'Choose which store to check out.';
+    const payWith = paymentMethodsFor(request.fulfilment, platformSettings(db)).find((m) => m.id === request.paymentMethod);
+    if (!payWith) fieldErrors.paymentMethod = request.fulfilment === 'pickup' ? 'Pickup orders are paid by UPI only.' : 'Choose a payment method.';
+    else if (!payWith.available) fieldErrors.paymentMethod = 'Cash on Delivery is turned off right now.';
     if (request.instructions.length > MAX_INSTRUCTIONS) fieldErrors.instructions = `Keep instructions under ${MAX_INSTRUCTIONS} characters.`;
     if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
 
@@ -152,46 +162,49 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
       const b = preview.blockers[0];
       return fail(409, b.code, b.message, { details: { blockers: preview.blockers } });
     }
+    if (preview.fulfilment === 'pickup') {
+      if (!request.pickupSlot) return fail(400, 'PICKUP_SLOT_REQUIRED', 'Choose a pickup time.', { fieldErrors: { pickupSlot: 'Choose a pickup time.' } });
+      if (!preview.pickup.slots.some((x) => x.startsAt === request.pickupSlot)) return fail(409, 'PICKUP_SLOT_UNAVAILABLE', 'That pickup time is no longer available. Choose another one.');
+    }
     if (Number(request.expectedTotal) !== preview.total) {
       return fail(409, 'PRICE_CHANGED', 'Prices in your cart have changed. Please review the new total.', { details: { total: preview.total } });
     }
 
     db.orderSeq = (db.orderSeq || 1000) + 1;
     const now = new Date().toISOString();
+    const prepaid = isPrepaid(request.paymentMethod);
+    const status = prepaid ? 'pending_payment' : 'placed';
     const order = {
       id: randomIdFor('ord'),
       orderNumber: `AM${db.orderSeq}`,
       userId: user.id,
-      status: 'placed',
-      statusHistory: [{ status: 'placed', at: now }],
+      status,
+      statusHistory: [{ status, at: now }],
       fulfilment: preview.fulfilment,
       store: { id: preview.store.id, name: preview.store.name, address: preview.store.address },
       items: preview.items.map(({ issue: _i, availableQuantity: _a, stockStatus: _s, ...it }) => it),
       itemCount: preview.itemCount,
       priceLines: preview.priceLines,
       total: preview.total,
-      payment: { method: 'cod', status: 'pending', label: codLabel(preview.fulfilment), amountDue: preview.total },
+      payment: newPayment(request.paymentMethod, preview.total),
       address: preview.address ? addressSnapshot(preview.address) : null,
-      pickup: preview.pickup,
+      pickup: preview.pickup ? { storeAddress: preview.pickup.storeAddress, instructions: preview.pickup.instructions } : null,
+      pickupSlot: preview.pickup?.slots.find((x) => x.startsAt === request.pickupSlot) ?? null,
       instructions: request.instructions || null,
       placedAt: now,
-      canCancel: true,
+      canCancel: !prepaid,
     };
+    if (prepaid) order.unpaid = true; // removed only when the payment is verified (mockPayments.js)
     order.items.forEach((it) => {
       db.sold[it.storeProductId] = (db.sold[it.storeProductId] || 0) + it.quantity;
       const inv = INVENTORY.find((i) => i.id === it.storeProductId);
       recordStock(db, it.storeProductId, -it.quantity, 'order', { orderNumber: order.orderNumber, balance: Math.max(0, (inv?.availableQuantity ?? 0) - it.quantity) });
     });
     db.orders.unshift(order);
-    // Delivery orders get their OTP now, so the customer can see it from the start (F9 fix).
-    if (order.fulfilment === 'delivery') await issueOtp(db, order);
-    // Store-pickup orders get their own, separate pickup OTP (customer → shopkeeper at the counter).
-    if (order.fulfilment === 'pickup') await issueOtp(db, order, { kind: 'pickup' });
-    const owner = db.users.find((u) => u.storeId === order.store.id);
-    notify(db, user.id, 'order_placed', { title: 'Order placed', body: `${order.store.name} has your order ${order.orderNumber}.`, params: { number: order.orderNumber, store: order.store.name }, data: { orderId: order.id } });
-    notify(db, owner?.id, 'new_order', { title: 'New order', body: `Order ${order.orderNumber}: ${order.itemCount} items, ₹${order.total}.`, params: { number: order.orderNumber, count: order.itemCount, total: order.total }, data: { orderId: order.id } });
+    // Cash orders go straight to the shop (OTP + notifications); prepaid ones wait for the payment.
+    if (!prepaid) await releaseToShop(db, order);
     db.idempotency[`${user.id}:${key}`] = { request, orderId: order.id };
-    delete db.carts[user.id];
+    delete cartsOf(db, user.id)[order.store.id]; // other shops' carts stay as they are
     syncCatalog(db);
     await save();
     return ok(publicOrder(order), 201);
@@ -200,7 +213,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
   const mine = () => db.orders.filter((o) => o.userId === user.id);
 
   if (method === 'GET' && path === '/orders') {
-    const groups = { active: ACTIVE, completed: COMPLETED, cancelled: CANCELLED };
+    const groups = { active: ACTIVE, completed: COMPLETED, cancelled: CANCELLED, previous: [...COMPLETED, ...CANCELLED] };
     const list = query.status && groups[query.status] ? mine().filter((o) => groups[query.status].includes(o.status)) : mine();
     const page = Math.max(1, Number(query.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(query.pageSize) || 20));
@@ -208,12 +221,27 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
   }
 
-  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/pickup-otp|\/pickup-otp\/regenerate|\/cancel)?$/.exec(path);
+  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/pickup-otp|\/pickup-otp\/regenerate|\/cancel|\/arrival|\/reorder|\/payment(?:\/(?:cancel|retry|test-result))?)?$/.exec(path);
   if (!m) return null;
   const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
   if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
 
   if (method === 'GET' && !m[2]) return ok(publicOrder(order));
+
+  if (m[2]?.startsWith('/payment')) return handlePayment(db, order, method, m[2].split('/')[2], body);
+  if (method === 'POST' && m[2] === '/reorder') return reorder(db, user, order);
+
+  // Pickup: the app reports where the customer is while the tracking screen is open. Only the
+  // arrival time is kept, never the position.
+  if (method === 'POST' && m[2] === '/arrival') {
+    if (!PICKUP_OTP_VISIBLE.includes(order.status) || order.fulfilment !== 'pickup') return fail(409, 'NOT_TRACKABLE', 'This order is not waiting for pickup.');
+    if (!Number.isFinite(body.latitude) || !Number.isFinite(body.longitude)) return fail(400, 'VALIDATION_ERROR', 'latitude and longitude are required.');
+    const at = { latitude: body.latitude, longitude: body.longitude };
+    const store = STORE[order.store.id];
+    const arrived = checkArrival(db, order, store, at);
+    await save();
+    return ok({ travel: estimateTravel(at, store), arrived, shopNotifiedAt: order.arrivedAt || null });
+  }
 
   // ---- F9: live tracking (polled every ~10 s; a socket pushes the same shape later) ----
   if (method === 'GET' && m[2] === '/tracking') return ok(tracking(db, order));
@@ -274,12 +302,8 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     order.cancelReason = reason;
     notify(db, db.users.find((u) => u.storeId === order.store.id)?.id, 'order_cancelled_by_customer', { title: 'Order cancelled', body: `The customer cancelled order ${order.orderNumber}.`, params: { number: order.orderNumber }, data: { orderId: order.id } });
     order.canCancel = false;
-    order.items.forEach((it) => {
-      db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
-      syncCatalog(db);
-      const inv = INVENTORY.find((i) => i.id === it.storeProductId);
-      recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: order.orderNumber, balance: inv?.availableQuantity });
-    });
+    refundIfPaid(order);
+    releaseStock(db, order);
     await save();
     return ok(publicOrder(order));
   }
@@ -294,6 +318,41 @@ const LIVE = ['assigned', 'picked_up', 'out_for_delivery'];
 export const PICKUP_OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready_for_pickup'];
 const LOCATION_STALE_MS = 2 * 60 * 1000;
 
+/**
+ * Puts a past order's items into that shop's cart at today's prices. Anything gone or short is
+ * reported, never silently dropped. Tapping twice doesn't double the quantities.
+ */
+async function reorder(db, user, order) {
+  const s = STORE[order.store.id];
+  if (!s || s.isActive === false) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on Apna Mart right now.');
+  if (!s.isOpen) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
+  const carts = cartsOf(db, user.id);
+  const cart = carts[s.id] || { id: `cart_${user.id}_${s.id}`, storeId: s.id, fulfilment: s[order.fulfilment].available ? order.fulfilment : s.delivery.available ? 'delivery' : 'pickup', items: [] };
+  const added = [];
+  const unavailable = [];
+  order.items.forEach((it) => {
+    const inv = liveInventory().find((i) => i.storeId === s.id && i.productId === it.productId);
+    const line = cart.items.find((i) => i.productId === it.productId);
+    const wanted = Math.max(line?.quantity || 0, it.quantity);
+    const quantity = inv ? Math.min(wanted, inv.availableQuantity, 10) : 0;
+    if (!inv || checkQuantity(inv, quantity)) return unavailable.push({ productId: it.productId, name: it.name });
+    if (line) line.quantity = quantity;
+    else cart.items.push({ productId: it.productId, quantity });
+    return added.push({ productId: it.productId, name: it.name, quantity, reduced: quantity < it.quantity });
+  });
+  if (!added.length) return fail(409, 'NOTHING_AVAILABLE', 'None of these items are available at this store right now.', { details: { unavailable } });
+  carts[s.id] = cart;
+  await save();
+  return ok({ storeId: s.id, added, unavailable, cart: presentCarts(carts) });
+}
+
+/** Minutes until the order reaches the customer; null until a partner's live position is known. */
+function deliveryEta(o, s, at) {
+  if (!at || !o.address) return null;
+  if (o.status === 'assigned') return rideMinutes([at, s, o.address]);
+  return ['picked_up', 'out_for_delivery'].includes(o.status) ? rideMinutes([at, o.address]) : null;
+}
+
 /** Live view of one order: map points, partner (name, vehicle, last fix) and status. */
 function tracking(db, o) {
   const s = STORE[o.store.id];
@@ -301,6 +360,8 @@ function tracking(db, o) {
   const partnerState = d ? (db.partners || {})[d.partnerId] : null;
   const last = d?.lastLocation || null;
   const live = LIVE.includes(o.status);
+  const stale = live && last ? Date.now() - new Date(last.at).getTime() > LOCATION_STALE_MS : null;
+  const phoneOf = (id) => db.users.find((u) => u.id === id)?.phone ?? null;
   return {
     orderId: o.id,
     orderNumber: o.orderNumber,
@@ -308,7 +369,7 @@ function tracking(db, o) {
     fulfilment: o.fulfilment,
     pickupVerified: Boolean(o.pickupVerifiedAt),
     statusHistory: o.statusHistory,
-    store: { name: s.name, address: s.address, latitude: s.latitude, longitude: s.longitude },
+    store: { name: s.name, address: s.address, latitude: s.latitude, longitude: s.longitude, phone: ACTIVE.includes(o.status) ? s.phone || db.users.find((u) => u.storeId === s.id)?.phone || null : null },
     destination: o.fulfilment === 'delivery' && o.address ? { latitude: o.address.latitude, longitude: o.address.longitude, label: [o.address.house, o.address.area].filter(Boolean).join(', ') } : null,
     partner: d
       ? {
@@ -316,10 +377,13 @@ function tracking(db, o) {
           vehicleType: partnerState?.vehicle?.type ?? null,
           online: Boolean(partnerState?.online),
           location: live && last ? { latitude: last.latitude, longitude: last.longitude, at: last.at } : null,
-          locationStale: live && last ? Date.now() - new Date(last.at).getTime() > LOCATION_STALE_MS : null,
+          locationStale: stale,
+          phone: live ? phoneOf(d.partnerId) : null, // a real backend returns a masked (proxy) number
         }
       : null,
-    etaMinutes: null, // no routing provider yet – never invented
+    etaMinutes: stale ? null : deliveryEta(o, s, live ? last : null), // estimate from distance; no routing provider yet
+    pickupSlot: o.pickupSlot || null,
+    arrivedAt: o.arrivedAt || null,
     pollAfterSeconds: live ? 10 : 30,
     updatedAt: new Date().toISOString(),
   };

@@ -8,7 +8,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { colors, spacing } from '../../theme';
 
 /**
- * Vertical timeline. `steps`: [{ key, done, current, at? }] – built by the screen from the backend
+ * Vertical timeline. `steps`: [{ key, done, current, at?, label?, note? }] – built by the screen from the backend
  * status history. Delivery and pickup orders pass different step lists.
  */
 export default function OrderTimeline({ steps = [], cancelled = false }) {
@@ -21,7 +21,7 @@ export default function OrderTimeline({ steps = [], cancelled = false }) {
         const color = cancelled && step.current ? colors.danger : step.done || step.current ? colors.primary : colors.border;
         const icon = cancelled && step.current ? 'close' : step.done ? 'checkmark' : null;
         return (
-          <View key={step.key} style={styles.row} accessibilityLabel={t(`order.status.${step.key}`)}>
+          <View key={step.key} style={styles.row} accessibilityLabel={step.label || t(`order.status.${step.key}`)}>
             <View style={styles.rail}>
               <View
                 style={[
@@ -47,11 +47,15 @@ export default function OrderTimeline({ steps = [], cancelled = false }) {
             </View>
             <View style={styles.text}>
               <AppText variant={step.current ? 'h3' : 'body'} color={step.done || step.current ? colors.textPrimary : colors.textSecondary}>
-                {t(`order.status.${step.key}`, { defaultValue: step.key })}
+                {step.label || t(`order.status.${step.key}`, { defaultValue: step.key })}
               </AppText>
               {step.at ? (
                 <AppText variant="caption" color={colors.textSecondary}>
                   {formatDateTime(step.at, lang)}
+                </AppText>
+              ) : step.note ? (
+                <AppText variant="caption" color={colors.textSecondary}>
+                  {step.note}
                 </AppText>
               ) : null}
             </View>

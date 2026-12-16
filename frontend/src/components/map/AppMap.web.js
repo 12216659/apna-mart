@@ -12,6 +12,7 @@ const MARKER = {
   store: ['#159447', '🏪'],
   home: ['#F5A623', '🏠'],
   rider: ['#14201A', '🛵'],
+  user: ['#F5A623', '👤'],
 };
 
 function markerEl(kind, label) {

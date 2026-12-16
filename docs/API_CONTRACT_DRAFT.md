@@ -39,9 +39,11 @@ Until then the app talks to a **dev-only mock** (`frontend/src/services/devMocks
 | Method & path | Body | Success `data` | Errors |
 |---|---|---|---|
 | `GET /auth/username-available?username=` | – | `{ available: boolean }` | 400 `VALIDATION_ERROR` |
-| `POST /auth/register` | `{ fullName, username, phone, password }` | OTP object (purpose `signup`) | 409 `USERNAME_TAKEN` (fieldErrors.username) · 409 `PHONE_EXISTS` (fieldErrors.phone) · 400 `VALIDATION_ERROR` · 429 `RATE_LIMITED` (`details.retryAfter`) |
+| `POST /auth/otp/request` | `{ phone, purpose: "register" \| "phone_login" }` | OTP object. `phone_login` answers the same way whether or not the number has an account | 409 `PHONE_EXISTS` (register only) · 429 `OTP_RESEND_TOO_SOON` (`details.retryAfter`) |
+| `POST /auth/register` (customer sign-up) | `{ fullName, username, phone, acceptedTerms: true, verificationId, code }`; the OTP is checked and the account created in one transaction, so a failed sign-up (e.g. username taken) does not use up the code | `{ accessToken, refreshToken, user }` | `otp/verify` errors · 409 `USERNAME_TAKEN` · 409 `PHONE_EXISTS` · 400 `VALIDATION_ERROR` |
+| `POST /auth/register` (older form, with a password) | `{ fullName, username, phone, password }` | OTP object (purpose `signup`) | 409 `USERNAME_TAKEN` (fieldErrors.username) · 409 `PHONE_EXISTS` (fieldErrors.phone) · 400 `VALIDATION_ERROR` · 429 `RATE_LIMITED` (`details.retryAfter`) |
 | `POST /auth/otp/resend` | `{ verificationId }` | OTP object | 429 `OTP_RESEND_TOO_SOON` (`details.retryAfter`) · 410 `VERIFICATION_EXPIRED` |
-| `POST /auth/otp/verify` | `{ verificationId, code }` | signup/login purpose: `{ accessToken, refreshToken, user }` · reset purpose: `{ resetToken }` | 400 `OTP_INVALID` (`details.attemptsLeft`) · 410 `OTP_EXPIRED` · 429 `OTP_ATTEMPTS_EXCEEDED` |
+| `POST /auth/otp/verify` | `{ verificationId, code }` | signup/login purpose: `{ accessToken, refreshToken, user }` · reset purpose: `{ resetToken }` · `phone_login`: the same as login | 404 `NO_ACCOUNT` (`phone_login`, only after the right code) · 400 `OTP_INVALID` (`details.attemptsLeft`) · 410 `OTP_EXPIRED` · 429 `OTP_ATTEMPTS_EXCEEDED` |
 | `POST /auth/login` | `{ identifier, password }` (identifier = username or phone) | `{ accessToken, refreshToken, user }` | 401 `INVALID_CREDENTIALS` · 403 `PHONE_NOT_VERIFIED` (`details` = OTP object, a new code is sent) · 403 `ACCOUNT_SUSPENDED` · 429 `RATE_LIMITED` |
 | `POST /auth/google` | `{ idToken }` | `{ accessToken, refreshToken, user, isNewUser }` | 401 `GOOGLE_TOKEN_INVALID` · 409 `PHONE_REQUIRED` (new Google users must add + verify a phone – flow to be agreed) |
 | `POST /auth/password/forgot` | `{ phone }` | OTP object (purpose `reset`). Same response whether or not the number is registered (no account enumeration). | 429 `RATE_LIMITED` |
@@ -136,22 +138,27 @@ Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 
 | `GET /search` | `q,lat,lng,type=stores|products,inStock?,sort=relevance|distance|price_asc|price_desc,page,pageSize` | Page<StoreSummary> or Page<StoreProduct> |
 | `GET /search/popular` | `lat,lng` | `string[]` (popular search terms) |
 
-### Cart (one cart = one store)
+### Cart (one cart per store)
+A customer can shop at several stores at once. Each store has its own cart, its own checkout and its own order. Every cart call returns all of them:
 ```json
-{ "id": "cart_1", "store": { "id": "st_1", "name": "…" }, "fulfilment": "delivery | pickup",
-  "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null,
-              "price": 32, "quantity": 2, "lineTotal": 64, "availableQuantity": 18, "stockStatus": "in_stock" }],
-  "itemCount": 2, "subtotal": 64 }
+{ "shops": [{ "id": "cart_1", "store": { "id": "st_1", "name": "…" }, "fulfilment": "delivery | pickup",
+              "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null,
+                          "price": 32, "quantity": 2, "lineTotal": 64, "availableQuantity": 18, "stockStatus": "in_stock" }],
+              "itemCount": 2, "subtotal": 64 }],
+  "shopCount": 1, "itemCount": 2, "subtotal": 64 }
 ```
-An empty cart is `{ "items": [], "itemCount": 0, "subtotal": 0, "store": null }`. Totals are computed by the backend only.
+Stores appear in the order they were added. Empty: `{ "shops": [], "shopCount": 0, "itemCount": 0, "subtotal": 0 }`. Totals are computed by the backend only.
 
 | Method & path | Body | Success `data` | Errors |
 |---|---|---|---|
-| `GET /cart` | – | Cart | 401 |
-| `POST /cart/items?lat&lng` | `{ storeId, productId, quantity, replaceCart?, fulfilment? }` (`quantity` is added to any existing line; `fulfilment` is used when this call creates the cart) | Cart | 409 `CART_STORE_CONFLICT` (`details.currentStore {id,name}`) when the cart holds another store's items and `replaceCart` is not true · 409 `OUT_OF_STOCK` / `QUANTITY_UNAVAILABLE` (`details.availableQuantity`) · 403 `STORE_OUT_OF_RANGE` · 409 `STORE_CLOSED` |
-| `PATCH /cart/items/:productId` | `{ quantity }` (0 removes) | Cart | 409 `QUANTITY_UNAVAILABLE` |
-| `PATCH /cart` | `{ fulfilment }` | Cart | 400 if the store doesn't offer it |
-| `DELETE /cart` | – | empty Cart | – |
+| `GET /cart` | – | Carts | 401 |
+| `POST /cart/items?lat&lng` | `{ storeId, productId, quantity, fulfilment? }` (`quantity` is added to any existing line; `fulfilment` is used when this call creates that store's cart) | Carts | 409 `OUT_OF_STOCK` / `QUANTITY_UNAVAILABLE` (`details.availableQuantity`) · 403 `STORE_OUT_OF_RANGE` · 409 `STORE_CLOSED` |
+| `PATCH /cart/stores/:storeId/items/:productId` | `{ quantity }` (0 removes; a store with no items left disappears) | Carts | 409 `QUANTITY_UNAVAILABLE` |
+| `PATCH /cart/stores/:storeId` | `{ fulfilment }` | Carts | 400 if the store doesn't offer it |
+| `DELETE /cart/stores/:storeId` | – | Carts without that store | – |
+| `DELETE /cart` | – | empty Carts | – |
+
+Migration: unique key changes from `(user_id)` to `(user_id, store_id)` on the cart table; existing carts stay valid. `CART_STORE_CONFLICT` and `replaceCart` are gone.
 
 ## Product details, filters & favourites (F5)
 
@@ -185,7 +192,7 @@ A **store favourite** is keyed by store id. A **product favourite** is keyed by 
 All endpoints require a customer session. The backend computes every amount; the app only displays them.
 
 ### Checkout preview
-`POST /checkout/preview` — body `{ fulfilment?: "delivery" | "pickup", addressId? }`. Reads the server cart; nothing is saved. Used by both the Cart and Checkout screens. 409 `CART_EMPTY` when the cart is empty.
+`POST /checkout/preview` — body `{ storeId, fulfilment?: "delivery" | "pickup", addressId?, latitude?, longitude? }`. Reads that store's cart; nothing is saved. Used by both the Cart and Checkout screens. 409 `CART_EMPTY` when the cart is empty.
 ```json
 { "cartId": "cart_1",
   "store": { "id": "st_1", "name": "…", "isOpen": true, "address": "…", "minOrderAmount": 100 },
@@ -196,8 +203,10 @@ All endpoints require a customer session. The backend computes every amount; the
   "itemCount": 3,
   "addresses": [ Address + { "distanceMetres": 140, "eligible": true, "reason": null } ],   // every saved address, checked against THIS store's service range
   "address": Address | null,            // the requested addressId (delivery only)
-  "pickup": { "storeAddress": "…", "instructions": "…" } | null,
-  "paymentMethods": [{ "id": "cod", "label": "Cash on Delivery", "description": "…", "available": true }],
+  "pickup": { "storeAddress": "…", "instructions": "…", "latitude": 17.43, "longitude": 78.45,
+              "slots": [{ "startsAt": "ISO-8601", "endsAt": "ISO-8601" }],                     // see Pickup
+              "travel": { "distanceMetres": 239, "minutes": 5, "mode": "walk | ride", "isEstimate": true } | null } | null,
+  "paymentMethods": [{ "id": "upi", "label": "UPI", "description": "…", "available": true }],  // delivery: upi, card, cod · pickup: upi only
   "priceLines": [{ "key": "subtotal", "amount": 120 }, { "key": "deliveryFee", "amount": 20, "label": null }],
   "total": 140,
   "couponsSupported": false,
@@ -206,16 +215,16 @@ All endpoints require a customer session. The backend computes every amount; the
 ```
 If the requested `fulfilment` isn't offered, the cart's own fulfilment is used (`fulfilment` in the response says which). Coupons are not supported yet (`couponsSupported: false`); the app hides the coupon field until the backend supports them.
 
-`GET /checkout/payment-methods` → `[{ id, label, description, available }]`. Only `cod` for now.
+`GET /checkout/payment-methods?fulfilment=` → `[{ id, label, description, available }]`. `cod.available` follows the admin's setting.
 
 ### Place order (idempotent)
 `POST /orders` with header **`Idempotency-Key: <uuid>`** (required, 400 `IDEMPOTENCY_KEY_REQUIRED` without it).
-Body `{ fulfilment, addressId (delivery), paymentMethod: "cod", instructions? (≤ 200 chars), expectedTotal }`.
-- Success: **201** `Order`, and the cart is emptied. Stock is decremented at this moment, after re-checking it.
+Body `{ storeId, fulfilment, addressId (delivery), pickupSlot (pickup: a slot's `startsAt`), paymentMethod: "upi" | "card" | "cod", instructions? (≤ 200 chars), expectedTotal }`.
+- Success: **201** `Order`, and **that store's** cart is emptied. `cod` orders start as `placed`; `upi` / `card` orders start as `pending_payment` (see Payments). Stock is decremented at this moment, after re-checking it.
 - **Same key + same body again** (e.g. a retry after a timeout): **200** with the *same* order and `meta.replayed: true` — never a second order. Keys are scoped to the user and kept for at least 24 h.
 - Same key + different body: 422 `IDEMPOTENCY_KEY_REUSED`.
 - `expectedTotal` ≠ current total: 409 `PRICE_CHANGED` (`details.total`) — the app re-fetches the preview and asks the shopper to review.
-- Any preview blocker: 409 with that blocker's `code` (`details.blockers` lists all). 409 `CART_EMPTY`. 400 `VALIDATION_ERROR` (`fieldErrors`).
+- Any preview blocker: 409 with that blocker's `code` (`details.blockers` lists all). 409 `CART_EMPTY`. 400 `VALIDATION_ERROR` (`fieldErrors`). 400 `PICKUP_SLOT_REQUIRED`. 409 `PICKUP_SLOT_UNAVAILABLE`.
 
 The app creates one key per checkout attempt and **reuses it for every retry of that attempt**; it makes a new key only when the shopper changes something that affects the order (fulfilment, address, payment, instructions, total).
 
@@ -238,7 +247,36 @@ The app creates one key per checkout attempt and **reuses it for every retry of 
 | `GET /orders` | `status=active|completed|cancelled` (omit = all), `page`, `pageSize` | Page<OrderSummary>, newest first |
 | `GET /orders/:id` | – | Order. 404 `NOT_FOUND` (also for another user's order) |
 
-Status groups: active = placed, confirmed, preparing, ready, ready_for_pickup, assigned, picked_up, out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected. Cancel, tracking and delivery OTP come in F9.
+Status groups: active = pending_payment, placed, confirmed, preparing, ready, ready_for_pickup, assigned, picked_up, out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected · previous = completed + cancelled (the Previous tab). Cancel, tracking and delivery OTP come in F9.
+
+Orders also carry `pickupSlot { startsAt, endsAt } | null`, `arrivedAt | null` and the store's `latitude` / `longitude`.
+
+### Payments (UPI and card)
+No gateway is chosen yet. The mock runs these rules with a clearly labelled test step; **no money moves**. A real backend must keep the same rules:
+- A prepaid order reserves its stock but is **invisible to the shop**, has **no OTP** and notifies nobody until the payment is verified **on the server** (the gateway's signed webhook or a server-side status check). The app can only read the status, never set it.
+- After verification: status `placed`, the OTP is created, customer and shop are notified.
+- A payment is open for 10 minutes. Cancelled or expired: the order becomes `cancelled`, the stock is released and the items go back into that store's cart.
+- A paid order that is later cancelled or rejected gets `payment.status: "refund_pending"`, then `refunded` once the gateway confirms.
+- Card numbers, CVV and UPI PINs never touch the app or this API; the customer enters them on the gateway's own page (`checkoutUrl`).
+
+| Method & path | Success `data` | Errors |
+|---|---|---|
+| `GET /orders/:id/payment` | Payment | 409 `NOT_ONLINE_PAYMENT` · 404 |
+| `POST /orders/:id/payment/retry` | Payment (`pending` again, after `failed`) | 409 `PAYMENT_CLOSED` |
+| `POST /orders/:id/payment/cancel` | Payment (`cancelled`) | 409 `PAYMENT_CLOSED` |
+| `POST /orders/:id/payment/test-result` `{ result: "success" \| "failure" }` | Payment | **Dev mock only. Must not exist on a real backend** |
+
+`Payment = { orderId, orderNumber, orderStatus, storeId, storeName, fulfilment, method, label, amount, status: "pending | failed | paid | cancelled | expired | refund_pending | refunded", reference, secondsLeft, checkoutUrl, testMode }`
+
+Suggested table `payments`: `id`, `order_id`, `method`, `amount`, `status`, `gateway_order_id`, `gateway_payment_id` (unique), `expires_at`, `paid_at`, `refunded_at`. Orders need `pickup_slot_start`, `pickup_slot_end`, `arrived_at` (all nullable) and the new status `pending_payment`.
+
+### Pickup
+- `slots` are 30-minute windows from the store's own opening hours on the next day it is open, starting at least 20 minutes from now. The chosen slot is checked again when the order is placed.
+- `travel` is an estimate from straight-line distance (no routing provider yet); the app always shows it with "~".
+- `POST /orders/:id/arrival` `{ latitude, longitude }` → `{ travel, arrived, shopNotifiedAt }`. Sent only while the pickup screen is open and the customer allowed location. Within 100 m the shop gets **one** `customer_arrived` notification. Only the arrival time is stored, never the position. 409 `NOT_TRACKABLE`.
+
+### Reorder
+`POST /orders/:id/reorder` → `{ storeId, added: [{ productId, name, quantity, reduced }], unavailable: [{ productId, name }], cart }`. Uses today's prices and stock. 409 `STORE_UNAVAILABLE` · `STORE_CLOSED` · `NOTHING_AVAILABLE`.
 
 ## Shopkeeper (F7)
 
@@ -283,7 +321,7 @@ History reasons also include `initial` (opening stock), `order` (−qty when a c
 **Product images (real backend):** upload to object storage (S3/GCS) via the endpoint above or a pre-signed URL; validate type by magic bytes, re-encode/strip EXIF, max 1 MB; return a CDN URL. The dev mock returns a `data:` URL.
 
 ### Orders
-`GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel, pickupVerified }`>, newest first. Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
+`GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel, pickupVerified, pickupSlot, arrivedAt }`>, newest first. Orders in `pending_payment`, or cancelled before they were paid, are never returned (404 by id). Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
 `GET /shopkeeper/orders/:id` → Order + `{ customer: { name, phoneMasked }, pickupOtp, allowedActions: string[] }`. `pickupOtp` is `null` for delivery orders; for store-pickup orders it is the OTP's **state only** – `{ required, verified, verifiedAt, verifiedByName, attemptsLeft, expired, locked }` – never the code, hash or salt.
 `POST /shopkeeper/orders/:id/actions` `{ action, reason? }` → updated order (same shape). The app shows **only** the actions in `allowedActions`:
 
@@ -299,7 +337,7 @@ History reasons also include `initial` (opening stock), `order` (−qty when a c
 `POST /shopkeeper/orders/:id/pickup-otp/verify` `{ otp }` → updated order (same shape, `pickupOtp.verified: true`, `allowedActions: ["mark_collected"]`; status stays `ready_for_pickup`, shown as "Pickup verified" on both panels). Only the shop that owns the order (others 404; non-shopkeepers 403), only for pickup orders in `ready_for_pickup`. On success the OTP is marked used and the order gets `pickupVerifiedAt` + `pickupVerifiedBy` (customer responses omit `pickupVerifiedBy`); the customer is notified (`order_pickup_verified`). On any failure the order is unchanged. Errors: 400 `OTP_INVALID` ("Incorrect pickup OTP. Please try again.", `details.attemptsLeft`) · 410 `OTP_EXPIRED` (no attempt used) · 429 `OTP_ATTEMPTS_EXCEEDED` · 409 `OTP_ALREADY_USED` (repeat) · 409 `NOT_READY` · 409 `NOT_PICKUP_ORDER` (delivery order – the partner verifies its delivery OTP).
 
 **Store pickup OTP (backend rules):** same generation, hashing, encryption-at-rest, expiry, attempt-limit, single-use and regeneration rules as the delivery OTP below, but a **separate record** – never shared with or derived from the delivery OTP:
-- Created when a **pickup** order is placed (`POST /orders`); delivery orders never get one (and pickup orders never get a delivery OTP).
+- Created when a **pickup** order is placed, i.e. once its payment is verified; delivery orders never get one (and pickup orders never get a delivery OTP).
 - Returned only by the customer's `GET /orders/:id/pickup-otp`; never by shop, partner or admin endpoints.
 - Verify and record in **one transaction** with a conditional update (`… WHERE id = :id AND status = 'ready_for_pickup' AND pickup_otp_verified_at IS NULL`), and `mark_collected` with `… AND pickup_otp_verified_at IS NOT NULL`, so two submissions can't both succeed.
 - Suggested table `pickup_otps` (or columns on `orders`): `order_id`, `pickup_otp_hash`, `pickup_otp_salt`, `pickup_otp_sealed`, `pickup_otp_expires_at`, `pickup_otp_attempts`, `pickup_otp_verified_at`, `pickup_otp_verified_by` (shopkeeper user id), `pickup_otp_regenerations`; plus `orders.pickup_verified_at`, `orders.pickup_verified_by`.
@@ -488,12 +526,13 @@ Orders returned to customers and shops expose only `delivery: { partnerName, ass
 ```json
 // Tracking
 { "orderId", "orderNumber", "status", "fulfilment", "statusHistory": [{ "status", "at" }],
-  "store": { "name", "address", "latitude", "longitude" },
+  "store": { "name", "address", "latitude", "longitude", "phone" },   // phone only while the order is active
   "destination": { "latitude", "longitude", "label" } | null,          // delivery only
-  "partner": { "name", "vehicleType", "online",
+  "partner": { "name", "vehicleType", "online", "phone",               // phone only during the delivery; use a masked (proxy) number
                "location": { "latitude", "longitude", "at" } | null,  // only while assigned / picked up / out for delivery
                "locationStale": true | false | null } | null,           // last fix older than 2 min
-  "etaMinutes": null,                                                   // null until a routing provider exists – never invented
+  "etaMinutes": 4 | null,                                               // estimate from the partner's live position; null when unknown or stale
+  "pickupSlot": { "startsAt", "endsAt" } | null, "arrivedAt": "ISO-8601" | null,
   "pollAfterSeconds": 10, "updatedAt": "ISO-8601" }
 ```
 **Live updates:** the app polls `/tracking` every `pollAfterSeconds` (10 s during an active delivery) while the screen is open and the app is in the foreground. When `SOCKET_URL` is configured the backend should push the same Tracking shape as `order:status` / `order:location` on room `order:<id>`; polling stays as the fallback. Banners: device offline, partner offline, partner location stale.
@@ -563,7 +602,7 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 
 `Notification = { id, type, title, body, params, data: { orderId?, route? }, read, createdAt }`.
 - `title`/`body` are the English text the push message carries; the app shows `type` + `params` in the user's language (`notif.<type>` strings).
-- Types: `order_placed, order_accepted, order_rejected, order_ready_pickup, order_collected, partner_assigned, out_for_delivery, order_delivered, order_cancelled_admin` (customer); `new_order, order_cancelled_by_customer` (shop); `delivery_request` (rider); `application_approved, application_rejected` (shop/rider, always sent).
+- Types: `order_placed, order_accepted, order_rejected, order_ready_pickup, order_collected, partner_assigned, out_for_delivery, order_delivered, order_cancelled_admin` (customer); `new_order, order_cancelled_by_customer, customer_arrived` (shop); `delivery_request` (rider); `application_approved, application_rejected` (shop/rider, always sent).
 - Preference keys by role: customer `orderUpdates, offers` (offers defaults off), shopkeeper `newOrders`, delivery `deliveryRequests`, admin none.
 - Push: the backend sends through the Expo push service to every registered token whose owner's preference allows the type. The app polls `GET /notifications` every 30 s while open and de-duplicates by `id`.
 

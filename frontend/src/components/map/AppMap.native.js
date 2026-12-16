@@ -11,7 +11,7 @@ import WebViewMap from './WebViewMap';
 import env from '../../config/env';
 import { cleanMarkers } from './markers';
 
-const NATIVE_MARKER = { store: '#159447', home: '#F5A623', rider: '#14201A' };
+const NATIVE_MARKER = { store: '#159447', home: '#F5A623', rider: '#14201A', user: '#F5A623' };
 const nativeStyles = StyleSheet.create({
   marker: {
     width: 26,

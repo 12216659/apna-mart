@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton } from '../../../components/common';
 import CartItemRow from '../../../components/order/CartItemRow';
 import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
+import PaymentInfoCard from '../../../components/order/PaymentInfoCard';
+import { slotLabel } from '../../../components/order/PickupSlots';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
 import StatusBadge from '../../../components/order/StatusBadge';
 import { useOrder } from '../../../hooks/useOrders';
@@ -86,12 +88,20 @@ export default function OrderConfirmationScreen({ navigation, route }) {
             <View style={[styles.row, styles.gapMd]}>
               <Ionicons name="cash-outline" size={18} color={colors.primary} />
               <AppText variant="bodySm" style={styles.flex}>
-                {t('orders.payOnArrival', {
-                  amount: formatCurrency(o.payment?.amountDue ?? o.total),
-                  method: o.payment?.label,
+                {t(o.payment?.status === 'paid' ? 'orders.paidWith' : 'orders.payOnArrival', {
+                  amount: formatCurrency(o.payment?.status === 'paid' ? o.total : (o.payment?.amountDue ?? o.total)),
+                  method: t(`payment.method.${o.payment?.method}`, { defaultValue: o.payment?.label ?? '' }),
                 })}
               </AppText>
             </View>
+            {o.pickupSlot ? (
+              <View style={[styles.row, styles.gapXs]}>
+                <Ionicons name="time-outline" size={18} color={colors.primary} />
+                <AppText variant="bodySm" style={styles.flex}>
+                  {t('pickup.at', { time: slotLabel(o.pickupSlot, t, lang) })}
+                </AppText>
+              </View>
+            ) : null}
           </Card>
 
           {o.status === 'rejected' && o.rejectReason ? (
@@ -147,6 +157,9 @@ export default function OrderConfirmationScreen({ navigation, route }) {
           <Card>
             <PriceBreakdown lines={o.priceLines} total={o.total} />
           </Card>
+
+          <SectionHeader title={t('checkout.payment')} />
+          <PaymentInfoCard order={o} />
 
           <View style={styles.actions}>
             <Button title={isPickup ? t('track.viewPickup') : t('track.track')} icon="navigate" onPress={() => navigation.navigate('OrderTracking', { orderId: o.id })} testID="confirmation-track" />

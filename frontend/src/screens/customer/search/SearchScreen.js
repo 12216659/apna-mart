@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, AsyncContent, Chip, ConfirmDialog, Header, Screen, SearchBar, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
+import { AppText, AsyncContent, Chip, Header, Screen, SearchBar, SegmentedTabs, SkeletonStoreRow } from '../../../components/common';
 import ProductRow from '../../../components/product/ProductRow';
 import StoreCard from '../../../components/store/StoreCard';
 import useDebounce from '../../../hooks/useDebounce';
@@ -165,7 +165,6 @@ export default function SearchScreen({ navigation }) {
           </AsyncContent>
         </>
       )}
-      <ConfirmDialog {...cart.switchDialog} />
     </Screen>
   );
 }

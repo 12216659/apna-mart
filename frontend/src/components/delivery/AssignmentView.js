@@ -3,7 +3,7 @@
 // provider is configured), pickup confirmation, cash to collect, and the customer's delivery code.
 // Shows only the actions the backend lists in `allowedActions`.
 import { useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
@@ -21,6 +21,7 @@ import { useToast } from '../common/Toast';
 import AppMap from '../map/AppMap';
 import CenterPin from '../map/CenterPin';
 import { useDeliveryMutations } from '../../hooks/useDelivery';
+import useExternalApps from '../../hooks/useExternalApps';
 import { releaseReasons } from '../../validation/deliverySchemas';
 import { formatAddress } from '../../utils/address';
 import { errorMessage } from '../../utils/errorMessage';
@@ -29,12 +30,6 @@ import { colors, spacing } from '../../theme';
 
 export const DELIVERY_OTP_LENGTH = 4;
 const STEPS = ['to_store', 'to_customer', 'delivered'];
-
-/** Directions in the phone's maps app (the user leaves the app; nothing else is sent). */
-export function mapsUrl({ latitude, longitude }, os = Platform.OS) {
-  if (os === 'ios') return `maps://?daddr=${latitude},${longitude}&dirflg=d`;
-  return `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
-}
 
 function Stepper({ step }) {
   const { t } = useTranslation();
@@ -84,6 +79,7 @@ function Destination({ title, name, address, point, onNavigate }) {
 export default function AssignmentView({ assignment: a, onDelivered, onReleased }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const { openDirections } = useExternalApps();
   const { pickup, release, deliver } = useDeliveryMutations();
   const [confirmPickup, setConfirmPickup] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
@@ -92,14 +88,6 @@ export default function AssignmentView({ assignment: a, onDelivered, onReleased 
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
   const [locked, setLocked] = useState(false);
-
-  const open = async (point) => {
-    try {
-      await Linking.openURL(mapsUrl(point));
-    } catch {
-      toast.show(t('rider.nav.noMapsApp'), 'error');
-    }
-  };
 
   const doPickup = async () => {
     setConfirmPickup(false);
@@ -150,14 +138,14 @@ export default function AssignmentView({ assignment: a, onDelivered, onReleased 
       <Stepper step={a.step} />
 
       {atStore ? (
-        <Destination title={t('rider.nav.pickupFrom')} name={a.store.name} address={a.store.address} point={a.store} onNavigate={() => open(a.store)} />
+        <Destination title={t('rider.nav.pickupFrom')} name={a.store.name} address={a.store.address} point={a.store} onNavigate={() => openDirections(a.store)} />
       ) : (
         <Destination
           title={t('rider.nav.deliverTo')}
           name={a.customer.name}
           address={a.customer.address ? formatAddress(a.customer.address) : ''}
           point={toCustomer ? a.customer : null}
-          onNavigate={() => open(a.customer)}
+          onNavigate={() => openDirections(a.customer)}
         />
       )}
 

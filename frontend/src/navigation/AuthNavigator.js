@@ -10,6 +10,7 @@ import ShopkeeperRegisterScreen from '../screens/auth/ShopkeeperRegisterScreen';
 import ShopApplicationStatusScreen from '../screens/auth/ShopApplicationStatusScreen';
 import DeliveryRegisterScreen from '../screens/auth/DeliveryRegisterScreen';
 import LocationPickerScreen from '../screens/location/LocationPickerScreen';
+import LegalScreen from '../screens/shared/LegalScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 import env from '../config/env';
@@ -32,6 +33,9 @@ export default function AuthNavigator({ onboarded }) {
       {/* Map pin for the store location during registration (mode 'pin'). */}
       <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
       <Stack.Screen name="DeliveryRegister" component={DeliveryRegisterScreen} />
+      {/* Readable before agreeing to them at sign-up. */}
+      <Stack.Screen name="PrivacyPolicy" component={LegalScreen} initialParams={{ doc: 'privacy' }} />
+      <Stack.Screen name="Terms" component={LegalScreen} initialParams={{ doc: 'terms' }} />
       {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
     </Stack.Navigator>
   );

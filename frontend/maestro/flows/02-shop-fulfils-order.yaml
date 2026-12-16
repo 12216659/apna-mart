@@ -6,6 +6,8 @@ appId: com.apnamart.app
 - launchApp:
     clearState: false
 - tapOn:
+    id: "login-method" # mobile number + OTP is the default form
+- tapOn:
     id: "login-identifier"
 - inputText: "shop_dev"
 - tapOn:

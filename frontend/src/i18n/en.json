@@ -71,7 +71,12 @@
     "continueDetails": "Continue to address details",
     "shoppingNear": "Shopping near",
     "change": "Change",
-    "pickOnMap": "Choose on map or use current location"
+    "pickOnMap": "Choose on map or use current location",
+    "confirmTitle": "Confirm your location",
+    "askedEveryTime": "Asked every time you open the app, so you only see shops that serve you.",
+    "shopsOnMap": "Shops near you are shown on the map. Move the map to adjust the pin.",
+    "useThis": "Use this location",
+    "useGps": "Use current GPS location"
   },
   "tabs": {
     "home": "Home",
@@ -459,9 +464,6 @@
   "cart": {
     "viewCart": "View Cart",
     "cart": "Cart",
-    "switchTitle": "Replace cart?",
-    "switchBody": "Your cart has items from {{store}}. Adding this item will remove them and start a new cart from this store.",
-    "switchConfirm": "Replace cart",
     "added": "Added to cart",
     "qtyLimit": "Only {{count}} available",
     "outOfStock": "This item is out of stock.",
@@ -478,7 +480,17 @@
     "addMore": "Add more",
     "items_one": "{{count}} item",
     "items_other": "{{count}} items",
-    "checkout": "Checkout"
+    "yourCart": "Your cart",
+    "summary": "Cart summary",
+    "shops_one": "{{count}} shop",
+    "shops_other": "{{count}} shops",
+    "separate": "Items are grouped by shop. Each shop is checked out separately.",
+    "moreItems": "+{{count}} more",
+    "checkoutShop": "Checkout {{store}}",
+    "addFromMore": "Add from another shop",
+    "optionsNote": "Options shown are based on what this shop offers.",
+    "toPickup": "Continue to pickup",
+    "toDelivery": "Continue to delivery"
   },
   "order": {
     "subtotal": "Subtotal",
@@ -499,7 +511,8 @@
       "rejected": "Rejected",
       "ready_for_pickup": "Ready for pickup",
       "collected": "Collected",
-      "pickup_verified": "Pickup verified"
+      "pickup_verified": "Pickup verified",
+      "pending_payment": "Payment pending"
     },
     "shopStatus": {
       "placed": "New order",
@@ -569,7 +582,15 @@
     "loginInstead": "Login instead",
     "invalidCredentials": "Incorrect username/phone or password.",
     "accountSuspended": "This account is suspended. Please contact support.",
-    "termsNote": "By continuing you agree to our Terms of Service and Privacy Policy."
+    "register": "Register",
+    "agree": "I agree to the <privacy>Privacy Policy</privacy> and <terms>Terms of Service</terms>",
+    "agreeLabel": "I agree to the Privacy Policy and Terms of Service",
+    "sendOtpFirst": "Verify your mobile number first: tap Send OTP and enter the code.",
+    "verifyLogin": "Verify & log in",
+    "usePassword": "Use username and password",
+    "useOtp": "Use mobile number and OTP",
+    "noAccountForPhone": "There is no account with this mobile number yet.",
+    "createAccountCta": "Create an account"
   },
   "validation": {
     "passwordMin": "Use at least 8 characters.",
@@ -592,7 +613,8 @@
     "stateRequired": "Enter state.",
     "postalCodeInvalid": "Enter a valid 6-digit PIN code.",
     "emailInvalid": "Enter a valid email address.",
-    "passwordSameAsOld": "Choose a password different from the temporary one."
+    "passwordSameAsOld": "Choose a password different from the temporary one.",
+    "termsRequired": "Accept the Privacy Policy and Terms to continue."
   },
   "otp": {
     "title": "Verify your number",
@@ -610,7 +632,13 @@
     "sessionExpired": "This verification has expired. Please start again.",
     "waitBeforeResend": "Please wait {{seconds}} seconds before requesting another code.",
     "changeNumber": "Change number",
-    "devHint": "Dev mock: the code is printed in the Metro console."
+    "devHint": "Dev mock: the code is printed in the Metro console.",
+    "send": "Send OTP",
+    "codeSent": "OTP sent",
+    "enterCode": "Enter OTP",
+    "enterAll": "Enter all 6 digits of the code.",
+    "sentTo": "Sent to {{phone}}",
+    "notReceivedIn": "Didn't get it? Resend in {{time}}"
   },
   "forgot": {
     "title": "Forgot password?",
@@ -803,13 +831,16 @@
     "pickupFrom": "Pick up from",
     "instructions": "Instructions (optional)",
     "instructionsHintDelivery": "e.g. Ring the bell, leave at the gate",
-    "instructionsHintPickup": "e.g. I will come at 6 pm",
+    "instructionsHintPickup": "e.g. My brother will collect it",
     "instructionsTooLong": "Keep it under {{max}} characters",
     "payment": "Payment",
     "toPay": "To pay",
-    "placeOrder": "Place Order",
     "retryBody": "We couldn't confirm your order because of a connection problem. Tap Try again – it is safe, you won't get a duplicate order.",
-    "priceChanged": "Prices or stock changed. Please check the new total and place the order again."
+    "priceChanged": "Prices or stock changed. Please check the new total and place the order again.",
+    "deliveryTitle": "Delivery details",
+    "pickupTitle": "Pickup details",
+    "placeOrderWith": "Place order · {{method}}",
+    "payWith": "Pay with {{method}} · {{time}}"
   },
   "orders": {
     "order": "Order",
@@ -824,19 +855,25 @@
     "viewMyOrders": "View my orders",
     "continueShopping": "Continue shopping",
     "tabs": {
-      "all": "All",
       "active": "Active",
-      "completed": "Completed",
-      "cancelled": "Cancelled"
+      "previous": "Previous"
     },
-    "emptyTitle": "No orders yet",
     "emptyBody": "Your orders will show up here.",
     "empty": {
       "active": "No active orders",
-      "completed": "No completed orders yet",
-      "cancelled": "No cancelled orders"
+      "previous": "No previous orders"
     },
-    "rejectedBy": "{{store}} couldn't take this order: {{reason}}"
+    "rejectedBy": "{{store}} couldn't take this order: {{reason}}",
+    "activeHint": "Tap an active order to see its OTP, payment and status.",
+    "paidWith": "Paid {{amount}} · {{method}}",
+    "getHelp": "Get help",
+    "reorder": {
+      "cta": "Reorder",
+      "missing": "Not available now: {{items}}. The rest is in your cart.",
+      "reduced": "Some quantities were lowered to what is in stock.",
+      "nothing": "None of these items are available right now.",
+      "storeGone": "This store is not taking orders on Apna Mart right now."
+    }
   },
   "shop": {
     "categories": {
@@ -1028,7 +1065,9 @@
       "waitingCustomer": "Ready for pickup. Hand it over when the customer arrives.",
       "partner": "Delivery partner: {{name}}",
       "collectedBy": "{{name}} collected this order and is delivering it.",
-      "deliveredBy": "{{name}} delivered this order (OTP verified)."
+      "deliveredBy": "{{name}} delivered this order (OTP verified).",
+      "customerArrived": "The customer arrived at your store ({{time}}).",
+      "arrivedShort": "Customer is at your store"
     },
     "products": {
       "title": "Products",
@@ -1179,7 +1218,7 @@
       "deliveryDescription": "Delivery note for customers",
       "deliveryDescriptionPlaceholder": "e.g. Delivered by the store",
       "pickupHint": "Customers collect from your counter.",
-      "pickupPlaceholder": "e.g. Collect at the billing counter. Show your order ID."
+      "pickupPlaceholder": "e.g. Collect at the billing counter. Show your pickup OTP."
     },
     "more": {
       "business": "Business",
@@ -1416,7 +1455,8 @@
     "toPay": "To pay",
     "placedAt": "Placed {{time}} at {{store}}",
     "map": {
-      "home": "Your address"
+      "home": "Your address",
+      "you": "Your location"
     },
     "title": {
       "placed": "Order placed",
@@ -1431,7 +1471,8 @@
       "collected": "Collected",
       "cancelled": "Order cancelled",
       "rejected": "Store couldn't take this order",
-      "pickup_verified": "Pickup verified"
+      "pickup_verified": "Pickup verified",
+      "pending_payment": "Waiting for payment"
     },
     "hint": {
       "placed": "Waiting for {{store}} to accept.",
@@ -1446,7 +1487,8 @@
       "collected": "You collected this order.",
       "cancelled": "This order was cancelled.",
       "rejected": "The store couldn't take this order.",
-      "pickup_verified": "{{store}} verified your pickup OTP. Collect your order at the counter."
+      "pickup_verified": "{{store}} verified your pickup OTP. Collect your order at the counter.",
+      "pending_payment": "Complete the payment to send this order to {{store}}."
     },
     "banner": {
       "offline": "You're offline – showing the last known status.",
@@ -1482,7 +1524,8 @@
         "orderedByMistake": "Ordered by mistake",
         "tooLong": "Taking too long",
         "other": "Other reason"
-      }
+      },
+      "bodyPaid": "You can cancel until the store accepts it. {{amount}} will be refunded to your original payment method."
     },
     "success": {
       "title": "Order Delivered Successfully!",
@@ -1495,6 +1538,23 @@
       "verified": "Pickup verified. Collect your order at the counter.",
       "triesLeft_one": "{{count}} try left for the shop",
       "triesLeft_other": "{{count}} tries left for the shop"
+    },
+    "arriving": "Arriving in ~{{count}} min",
+    "callShop": "Call shop",
+    "callPartner": "Call delivery partner",
+    "callFailed": "We couldn't open the phone app.",
+    "confirmWithOtp": "Confirm with OTP",
+    "itemStatus": "Item status",
+    "updatedByShop": "Updated by the shop and delivery partner",
+    "stage": {
+      "placed": "Placed",
+      "packing": "Packing",
+      "ready": "Ready",
+      "pickedUp": "Picked up",
+      "accepted": "Order accepted",
+      "packed": "Packed",
+      "outForDelivery": "Out for delivery",
+      "delivered": "Delivered"
     }
   },
   "notifications": {
@@ -1611,6 +1671,10 @@
     "range_request_rejected": {
       "title": "Range change not approved",
       "body": "{{reason}}"
+    },
+    "customer_arrived": {
+      "title": "Customer has arrived",
+      "body": "The customer for order {{number}} is at your store."
     }
   },
   "help": {
@@ -1622,10 +1686,6 @@
         "q": "Why do I only see some stores?",
         "a": "Each store delivers within its own service range (set with Apna Mart). You see only the stores whose range covers the location you choose. Change your location from the top of the Home screen to see other stores."
       },
-      "oneStore": {
-        "q": "Can I order from two stores at once?",
-        "a": "No. One cart holds items from one store. Adding from a different store asks before clearing your cart."
-      },
       "code": {
         "q": "What is the delivery code?",
         "a": "A 4-digit code shown on your order while it's on the way. Tell it to the delivery partner only when you have your items."
@@ -1636,7 +1696,11 @@
       },
       "payment": {
         "q": "How do I pay?",
-        "a": "Cash on delivery or at pickup for now. Online payment will come later."
+        "a": "Delivery orders: UPI, card or cash on delivery. Pickup orders: UPI only. An order paid online reaches the store only after the payment is confirmed."
+      },
+      "manyStores": {
+        "q": "Can I order from two stores at once?",
+        "a": "Yes. Your cart keeps the items of each store separately. You check out each store on its own, and each one becomes its own order."
       }
     },
     "shopkeeper": {
@@ -1670,7 +1734,9 @@
         "q": "How am I paid?",
         "a": "You earn a fixed amount for each completed delivery, shown on your Profile. Your history lists every delivery."
       }
-    }
+    },
+    "aboutOrder": "Help with order #{{number}}",
+    "aboutOrderBody": "From {{store}}. Keep this order number ready when you contact support."
   },
   "legal": {
     "draft": "Draft: this is a plain summary of how the app works, not the final legal text. The official version will replace it before launch.",
@@ -1681,7 +1747,7 @@
       },
       "location": {
         "title": "Location",
-        "body": "Your chosen location finds stores near you. Delivery partners share their location only while they're online, so customers can follow their order."
+        "body": "Your chosen location finds stores near you. For a pickup order, your position is used only while the pickup screen is open and you allow it, to show the travel time and tell the store you have arrived; only the arrival time is kept. Delivery partners share their location only while they're online, so customers can follow their order."
       },
       "use": {
         "title": "How it's used",
@@ -1689,7 +1755,7 @@
       },
       "share": {
         "title": "Who sees it",
-        "body": "The store and delivery partner for an order see what they need to fulfil it: your name, address and the items."
+        "body": "The store and delivery partner for an order see what they need to fulfil it: your name, address and the items. While an order is active, you can call the store or delivery partner from the app."
       },
       "choices": {
         "title": "Your choices",
@@ -1707,7 +1773,7 @@
       },
       "payment": {
         "title": "Payment",
-        "body": "Pay cash on delivery or at pickup. The total shown at checkout is what you pay."
+        "body": "Delivery orders are paid by UPI, card or cash on delivery; pickup orders by UPI. The total shown at checkout is what you pay. If a paid order is cancelled or rejected, the amount is refunded."
       },
       "accounts": {
         "title": "Your account",
@@ -1721,5 +1787,73 @@
     "temporary": "Temporary password",
     "wrongCurrent": "The temporary password is incorrect.",
     "done": "Password updated"
+  },
+  "pickup": {
+    "schedule": "Pickup time",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "noSlots": "This shop has no pickup times open right now. Try again later or choose delivery.",
+    "at": "Pickup {{time}}",
+    "travel": "{{distance}} · ~{{minutes}} min to reach",
+    "directions": "Directions",
+    "directionsTo": "Directions to shop",
+    "arrivalNotice": "The shop is told automatically when you arrive, while the pickup screen is open.",
+    "arrived": "You've arrived. {{store}} has been told.",
+    "share": "Share my location",
+    "shareWhy": "Share your location to see the travel time and let the shop know when you arrive. It is used only while this screen is open."
+  },
+  "payment": {
+    "title": "Payment",
+    "method": {
+      "upi": "UPI",
+      "card": "Card",
+      "cod": "Cash on Delivery"
+    },
+    "methodHint": {
+      "upi": "Pay with any UPI app",
+      "card": "Debit or credit card",
+      "cod": "Pay when your order arrives"
+    },
+    "unavailable": "Not available right now",
+    "pickupUpiOnly": "Pickup orders are paid by UPI only.",
+    "timeLeft": "Pay within {{time}}",
+    "state": {
+      "pending": "Waiting for your {{method}} payment",
+      "failed": "Payment failed",
+      "cancelled": "Payment cancelled",
+      "expired": "Payment time ran out"
+    },
+    "openPage": "Pay with {{method}}",
+    "openFailed": "We couldn't open the payment page. Please try again.",
+    "notConnected": "Online payment isn't connected yet, so this order can't be paid. Cancel it to get your items back in the cart.",
+    "test": {
+      "title": "Test payment",
+      "body": "Development build: no payment gateway is connected and no money moves. Choose the result to test.",
+      "success": "Simulate successful payment",
+      "failure": "Simulate failed payment"
+    },
+    "failedBody": "The payment did not go through and your order is not placed yet. Try again, or cancel to keep the items in your cart.",
+    "retry": "Try payment again",
+    "notSentYet": "{{store}} gets your order only after the payment is confirmed.",
+    "cancel": "Cancel payment",
+    "backInCart": "Nothing was ordered. Your items are back in your {{store}} cart.",
+    "toCart": "Back to cart",
+    "complete": "Complete payment",
+    "mode": "Payment mode",
+    "statusLabel": "Payment status",
+    "id": "Payment ID",
+    "orderId": "Order ID",
+    "status": {
+      "onDelivery": "Pay on delivery",
+      "paid": "Paid",
+      "pending": "Waiting for payment",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "expired": "Expired",
+      "refund_pending": "Refund requested",
+      "refunded": "Refunded"
+    },
+    "neverPaid": "This order was never paid, so it was not sent to the shop.",
+    "refundNote": "A refund of {{amount}} to your original payment method has been requested."
   }
 }

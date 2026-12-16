@@ -9,6 +9,7 @@ import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, hoursLabelFor,
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
 import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
+import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
 import { handleShopApplications } from './mockShopApplications';
 import { handleShopServiceRange, storeRangeFields } from './mockServiceRange';
 
@@ -106,6 +107,8 @@ function shopOrderSummary(db, o) {
     fulfilment: o.fulfilment,
     paymentStatusLabel: o.payment.label,
     pickupVerified: Boolean(o.pickupVerifiedAt),
+    pickupSlot: o.pickupSlot || null,
+    arrivedAt: o.arrivedAt || null,
   };
 }
 
@@ -207,7 +210,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
   const store = STORE[user.storeId];
   if (!store) return fail(409, 'STORE_NOT_READY', 'Your store is approved but not set up yet. Please contact support.');
   const mineInv = () => INVENTORY.filter((i) => i.storeId === store.id && !i.deleted);
-  const myOrders = () => db.orders.filter((o) => o.store.id === store.id);
+  const myOrders = () => realOrders(db).filter((o) => o.store.id === store.id);
   const saveStore = async (patch) => {
     db.storeOverrides[store.id] = { ...(db.storeOverrides[store.id] || {}), ...patch };
     await save();
@@ -465,12 +468,8 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       order.canCancel = false;
       if (action === 'reject') {
         order.rejectReason = reason;
-        order.items.forEach((it) => {
-          db.sold[it.storeProductId] = Math.max(0, (db.sold[it.storeProductId] || 0) - it.quantity);
-          syncCatalog(db);
-          const inv = INVENTORY.find((i) => i.id === it.storeProductId);
-          recordStock(db, it.storeProductId, it.quantity, 'order_cancelled', { orderNumber: order.orderNumber, balance: inv?.availableQuantity });
-        });
+        refundIfPaid(order);
+        releaseStock(db, order);
       }
       if (next === 'ready_for_pickup' && !otpRecord(db, order.id, 'pickup')) await issueOtp(db, order, { kind: 'pickup' }); // older orders
       if (action === 'mark_collected') {

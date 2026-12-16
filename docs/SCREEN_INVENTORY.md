@@ -21,9 +21,11 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 12 | Store details / shopping | customer | F4 | C tiles + L cards | store, store products, cart | ☑ |
 | 13 | Product details | customer | F5 | **R** | store product, store, more-from-store | ☑ |
 | 14 | Favourites | customer | F5 | L/C cards | favourites | ☑ |
-| 15 | Cart | customer | F6 | R action bar | cart, checkout preview | ☑ |
+| 15 | Cart (one card per shop) | customer | F6 | — | cart | ☑ |
+| 15a | Cart summary of one shop | customer | F6 | R action bar | cart, checkout preview | ☑ |
 | 16 | Address management | customer | F3 | — | addresses, eligibility | ☑ |
 | 17 | Checkout | customer | F6 | — | checkout preview, payment methods, orders | ☑ |
+| 17a | Online payment | customer | F6 | — | order payment | ☑ (test mode; no gateway yet) |
 | 18 | Order confirmation | customer | F6 | — | orders/:id | ☑ |
 | 19 | My Orders | customer | F9* | — | orders | ☑ (Track button on active orders) |
 | 20 | Order details | customer | F9 | — | orders/:id | ☑ (incl. cancel before acceptance) |

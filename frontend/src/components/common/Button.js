@@ -63,7 +63,8 @@ const SIZES = {
   lg: { height: 54, px: spacing.xl, icon: 20 },
 };
 
-export default function Button({ title, onPress, variant = 'primary', size = 'md', icon, iconRight, loading = false, disabled = false, fullWidth = true, accessibilityLabel, style, testID }) {
+/** `truncate`: for labels with a name in them – ends with … inside the button instead of running past it. */
+export default function Button({ title, onPress, variant = 'primary', size = 'md', icon, iconRight, loading = false, disabled = false, fullWidth = true, truncate = false, accessibilityLabel, style, testID }) {
   const onBrand = useOnBrand();
   // On the green header, light variants read as frosted white (e.g. "Clear" in Cart's header).
   const v = onBrand && ['ghost', 'secondary', 'outline'].includes(variant) ? ON_BRAND : VARIANTS[variant] || VARIANTS.primary;
@@ -95,9 +96,9 @@ export default function Button({ title, onPress, variant = 'primary', size = 'md
       {loading ? (
         <ActivityIndicator color={v.fg} />
       ) : (
-        <View style={styles.row}>
+        <View style={[styles.row, truncate && styles.rowFit]}>
           {icon ? <Ionicons name={icon} size={s.icon} color={v.fg} style={styles.iconLeft} /> : null}
-          <AppText variant="button" color={v.fg} numberOfLines={1}>
+          <AppText variant="button" color={v.fg} numberOfLines={1} style={truncate && styles.titleFit}>
             {title}
           </AppText>
           {iconRight ? <Ionicons name={iconRight} size={s.icon} color={v.fg} style={styles.iconRight} /> : null}
@@ -115,6 +116,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   row: { flexDirection: 'row', alignItems: 'center' },
+  rowFit: { maxWidth: '100%' },
+  titleFit: { flexShrink: 1 },
   iconLeft: { marginRight: spacing.sm },
   iconRight: { marginLeft: spacing.sm },
 });

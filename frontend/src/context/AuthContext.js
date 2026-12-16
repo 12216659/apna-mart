@@ -121,6 +121,15 @@ export function AuthProvider({ children }) {
     return data;
   }, [startSession]);
 
+  /** Sign-up with a phone OTP: creates the account and starts the session. */
+  const signUpWithOtp = useCallback(
+    async (fields) => {
+      const data = await authService.registerWithOtp(fields);
+      return startSession(data.user);
+    },
+    [startSession]
+  );
+
   const setPendingVerification = useCallback((otp, purpose) => {
     setPendingVerificationState(otp ? { ...otp, purpose, receivedAt: Date.now() } : null);
   }, []);
@@ -170,6 +179,8 @@ export function AuthProvider({ children }) {
       verifyOtp,
       refreshUser,
       register: authService.register,
+      requestPhoneOtp: authService.requestPhoneOtp,
+      signUpWithOtp,
       resendOtp: authService.resendOtp,
       forgotPassword: authService.forgotPassword,
       resetPassword: authService.resetPassword,
@@ -182,7 +193,7 @@ export function AuthProvider({ children }) {
       applicationAccess,
       setApplicationAccess,
     }),
-    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, refreshUser, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
+    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, signUpWithOtp, refreshUser, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -21,7 +21,7 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'validation.passwordRequired'),
 });
 
-// Shared by customer signup and shopkeeper registration (shopSchemas.js).
+// Shared by customer signup (phone OTP, no password) and shopkeeper registration (shopSchemas.js).
 export const signupFields = {
     fullName: z.string().trim().min(2, 'validation.nameMin').max(60, 'validation.nameMax'),
     username: z
@@ -37,7 +37,15 @@ export const signupFields = {
 };
 export const passwordsMatch = [(v) => v.password === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' }];
 
-export const signupSchema = z.object(signupFields).refine(...passwordsMatch);
+/** Customer sign-up: the phone is proved with an OTP, so there is no password to choose. */
+export const signupSchema = z.object({
+  fullName: signupFields.fullName,
+  username: signupFields.username,
+  phone,
+  acceptedTerms: z.boolean().refine((v) => v, 'validation.termsRequired'),
+});
+
+export const phoneLoginSchema = z.object({ phone });
 
 export const forgotSchema = z.object({ phone });
 

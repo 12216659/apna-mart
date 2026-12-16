@@ -20,7 +20,9 @@ import SearchScreen from '../screens/customer/search/SearchScreen';
 import ProductDetailsScreen from '../screens/customer/product/ProductDetailsScreen';
 import FavouritesScreen from '../screens/customer/favourites/FavouritesScreen';
 import CartScreen from '../screens/customer/cart/CartScreen';
+import ShopCartScreen from '../screens/customer/cart/ShopCartScreen';
 import CheckoutScreen from '../screens/customer/checkout/CheckoutScreen';
+import PaymentScreen from '../screens/customer/checkout/PaymentScreen';
 import OrderConfirmationScreen from '../screens/customer/orders/OrderConfirmationScreen';
 import MyOrdersScreen from '../screens/customer/orders/MyOrdersScreen';
 import OrderDetailsScreen from '../screens/customer/orders/OrderDetailsScreen';
@@ -38,10 +40,11 @@ const Stack = createNativeStackNavigator();
 const CART_BAR_TABS = ['HomeTab', 'StoresTab', 'FavouritesTab'];
 
 function FloatingCart({ state, navigation }) {
-  const { cart, itemCount, subtotal } = useCart();
+  const { t } = useTranslation();
+  const { shops, shopCount, itemCount, subtotal } = useCart();
   const current = state.routes[state.index]?.name;
   if (!itemCount || !CART_BAR_TABS.includes(current)) return null;
-  return <CartSummaryBar itemCount={itemCount} subtotal={subtotal} storeName={cart.store?.name} onPress={() => navigation.navigate('Cart')} />;
+  return <CartSummaryBar itemCount={itemCount} subtotal={subtotal} storeName={shopCount > 1 ? t('cart.shops', { count: shopCount }) : shops[0]?.store?.name} onPress={() => navigation.navigate('Cart')} />;
 }
 
 function CustomerTabs() {
@@ -61,15 +64,18 @@ function CustomerTabs() {
 // (Language is chosen inline on Profile; notifications/help/legal come from accountScreens.)
 const STACK_ROUTES = [['EditProfile', 'Edit profile', 'F2']];
 
-/** Customers choose a shopping location (stores are shown by service range) before anything else. */
+/**
+ * Customers confirm their location every time the app opens (stores are shown by service range):
+ * the first time on LocationSetup, later on the map with the last location already selected.
+ */
 export default function CustomerNavigator() {
   const { selected, ready } = useLocation();
   if (!ready) return null;
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={selected ? 'CustomerTabs' : 'LocationSetup'}>
+    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={selected ? 'LocationPicker' : 'LocationSetup'}>
       <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
       <Stack.Screen name="LocationSetup" component={LocationSetupScreen} />
-      <Stack.Screen name="LocationPicker" component={LocationPickerScreen} />
+      <Stack.Screen name="LocationPicker" component={LocationPickerScreen} initialParams={{ mode: 'confirm' }} />
       <Stack.Screen name="AddressList" component={AddressListScreen} />
       <Stack.Screen name="AddressForm" component={AddressFormScreen} />
       <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
@@ -77,7 +83,9 @@ export default function CustomerNavigator() {
       <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
       <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
       <Stack.Screen name="Cart" component={CartScreen} />
+      <Stack.Screen name="ShopCart" component={ShopCartScreen} />
       <Stack.Screen name="Checkout" component={CheckoutScreen} />
+      <Stack.Screen name="Payment" component={PaymentScreen} options={{ gestureEnabled: false }} />
       <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false }} />
       <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
       <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />

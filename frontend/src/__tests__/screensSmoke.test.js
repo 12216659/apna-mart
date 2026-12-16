@@ -1,7 +1,7 @@
 // F12 QA: render every screen as the right signed-in role on the dev mock, in all three languages
 // where it matters, and fail if a screen crashes, logs a React error, or shows a raw
 // translation key (e.g. "notifSettings.title") instead of real text.
-import { act, render, waitFor } from '@testing-library/react-native';
+import { render, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -17,6 +17,7 @@ import { resetMockDb } from '../services/devMocks/mockAuth';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
 import * as storage from '../services/storageService';
+import { orderPickup } from '../testing/shopping';
 import { STORAGE_KEYS } from '../config/constants';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
@@ -43,7 +44,9 @@ import AddressFormScreen from '../screens/customer/addresses/AddressFormScreen';
 import AddressListScreen from '../screens/customer/addresses/AddressListScreen';
 import CartScreen from '../screens/customer/cart/CartScreen';
 import CategoriesScreen from '../screens/customer/categories/CategoriesScreen';
+import ShopCartScreen from '../screens/customer/cart/ShopCartScreen';
 import CheckoutScreen from '../screens/customer/checkout/CheckoutScreen';
+import PaymentScreen from '../screens/customer/checkout/PaymentScreen';
 import FavouritesScreen from '../screens/customer/favourites/FavouritesScreen';
 import HomeScreen from '../screens/customer/home/HomeScreen';
 import DeliveryOtpScreen from '../screens/customer/orders/DeliveryOtpScreen';
@@ -55,6 +58,8 @@ import ProductDetailsScreen from '../screens/customer/product/ProductDetailsScre
 import ProfileScreen from '../screens/customer/profile/ProfileScreen';
 import SearchScreen from '../screens/customer/search/SearchScreen';
 import NearbyStoresScreen from '../screens/customer/stores/NearbyStoresScreen';
+import OrderTrackingScreen from '../screens/customer/orders/OrderTrackingScreen';
+import LocationPickerScreen from '../screens/location/LocationPickerScreen';
 import StoreDetailsScreen from '../screens/customer/stores/StoreDetailsScreen';
 import ActiveDeliveryScreen from '../screens/delivery/ActiveDeliveryScreen';
 import CompletionResultScreen from '../screens/delivery/CompletionResultScreen';
@@ -122,8 +127,22 @@ async function seedOrder() {
     const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'delivery', addressId: addr.id });
-  const order = await orders.placeOrder({ fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  const preview = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+  const order = await orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  // Also: a paid pickup order, an order still waiting for its payment, and a cart at another shop.
+  const fill = async (fulfilment) => {
+    for (const p of items) {
+      const c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment }, DEV_AREA);
+      if (c.subtotal >= 250) break;
+    }
+  };
+  await fill('pickup');
+  const pickup = await orderPickup(STORE);
+  await fill('delivery');
+  const again = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
+  const unpaid = await orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'card', expectedTotal: again.total }, 'k-unpaid');
+  const cartStoreId = 'st_dev1';
+  await cart.addItem({ storeId: cartStoreId, productId: (await stores.getStoreProducts(cartStoreId, DEV_AREA, { inStock: true })).items[0].productId }, DEV_AREA);
   await switchTo('shop_dev');
   for (const a of ['accept', 'start_preparing', 'mark_ready']) await shop.orderAction(order.id, a);
   const product = (await shop.getProducts({ pageSize: 5 })).items[0];
@@ -134,7 +153,7 @@ async function seedOrder() {
   await rider.acceptOffer(order.id);
   await rider.confirmPickup(order.id);
   log.mockRestore();
-  return { orderId: order.id, addressId: addr.id, productId: product.productId, shopProductId: product.id, customerId: order.userId };
+  return { orderId: order.id, addressId: addr.id, productId: product.productId, shopProductId: product.id, customerId: order.userId, pickupOrderId: pickup.id, unpaidOrderId: unpaid.id, cartStoreId };
 }
 
 const RAW_KEY = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_]+)+$/;
@@ -244,7 +263,14 @@ const byRole = {
     ['Search', SearchScreen],
     ['Favourites', FavouritesScreen],
     ['Cart', CartScreen],
-    ['Checkout', CheckoutScreen],
+    ['Shop cart', ShopCartScreen, () => ({ storeId: ids.cartStoreId })],
+    ['Checkout', CheckoutScreen, () => ({ storeId: ids.cartStoreId })],
+    ['Payment', PaymentScreen, () => ({ orderId: ids.unpaidOrderId })],
+    ['Confirm location', LocationPickerScreen, () => ({ mode: 'confirm' })],
+    ['Order tracking', OrderTrackingScreen, () => ({ orderId: ids.orderId })],
+    ['Pickup tracking', OrderTrackingScreen, () => ({ orderId: ids.pickupOrderId })],
+    ['Pickup order details', OrderDetailsScreen, () => ({ orderId: ids.pickupOrderId })],
+    ['Help about an order', HelpScreen, () => ({ orderNumber: 'AM1', storeName: 'Fresh Mart' })],
     ['My orders', MyOrdersScreen],
     ['Order confirmation', OrderConfirmationScreen, () => ({ orderId: ids.orderId })],
     ['Order details', OrderDetailsScreen, () => ({ orderId: ids.orderId })],
@@ -320,7 +346,7 @@ describe.each(Object.keys(byRole))('as %s', (who) => {
 // Every customer screen, again in Telugu and Hindi: catches keys missing from te/hi only.
 describe.each(['te', 'hi'])('customer screens in %s', (lang) => {
   beforeAll(() => switchTo('customer_dev'));
-  it.each(rows(byRole.customer_dev.filter(([n]) => ['Home', 'Profile', 'Notification settings', 'Help', 'Privacy', 'Order details', 'Cart'].includes(n))))(
+  it.each(rows(byRole.customer_dev.filter(([n]) => ['Home', 'Profile', 'Notification settings', 'Help', 'Privacy', 'Order details', 'Cart', 'Shop cart', 'Checkout', 'Payment', 'Pickup tracking', 'Confirm location', 'My orders'].includes(n))))(
     '%s renders',
     async (_n, Screen, params) => {
       await i18n.changeLanguage(lang);

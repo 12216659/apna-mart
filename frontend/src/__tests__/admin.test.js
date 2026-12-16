@@ -14,6 +14,7 @@ import * as stores from '../services/storeService';
 import { resetMockDb } from '../services/devMocks/mockAuth';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import { LocationProvider } from '../context/LocationContext';
@@ -45,8 +46,7 @@ async function placePickupOrder(storeId = 'st_dev2') {
     const c = await cart.addItem({ storeId, productId: p.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-  return orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  return orderPickup(storeId);
 }
 
 beforeEach(async () => {
@@ -125,7 +125,7 @@ describe('stores and people', () => {
     await login('admin_dev');
     await admin.setSuspended(customer.id, false);
     await switchTo('customer_dev');
-    expect(await cart.getCart()).toMatchObject({ items: [] });
+    expect(await cart.getCart()).toMatchObject({ shops: [], itemCount: 0 });
   });
 });
 
@@ -167,10 +167,11 @@ describe('orders, settings and reports', () => {
       await switchTo('customer_dev');
       return stores.getStoreProducts('st_dev2', DEV_AREA, { inStock: true }, { pageSize: 50 });
     })()).items.filter((p) => p.availableQuantity >= 5);
-    for (const p of items.slice(0, 4)) await cart.addItem({ storeId: 'st_dev2', productId: p.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
-    const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-    expect(preview.paymentMethods[0]).toMatchObject({ id: 'cod', available: false });
-    await expect(orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, 'k-cod-off')).rejects.toMatchObject({ fieldErrors: { paymentMethod: expect.any(String) } });
+    for (const p of items.slice(0, 4)) await cart.addItem({ storeId: 'st_dev2', productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
+    const preview = await orders.getCheckoutPreview({ storeId: 'st_dev2', fulfilment: 'delivery' });
+    expect(preview.paymentMethods.find((m) => m.id === 'cod')).toMatchObject({ available: false });
+    expect(preview.paymentMethods.find((m) => m.id === 'upi')).toMatchObject({ available: true });
+    await expect(orders.placeOrder({ storeId: 'st_dev2', fulfilment: 'delivery', paymentMethod: 'cod', expectedTotal: preview.total }, 'k-cod-off')).rejects.toMatchObject({ fieldErrors: { paymentMethod: expect.any(String) } });
   });
 });
 

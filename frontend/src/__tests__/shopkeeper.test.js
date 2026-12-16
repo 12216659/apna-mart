@@ -12,6 +12,7 @@ import * as stores from '../services/storeService';
 import { resetMockDb } from '../services/devMocks/mockAuth';
 import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import { LocationProvider } from '../context/LocationContext';
@@ -47,8 +48,7 @@ async function customerOrder() {
     c = await cart.addItem({ storeId: STORE, productId: p.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
     if (c.subtotal >= 250) break;
   }
-  const preview = await orders.getCheckoutPreview({ fulfilment: 'pickup' });
-  return orders.placeOrder({ fulfilment: 'pickup', paymentMethod: 'cod', expectedTotal: preview.total }, `k-${Math.random()}`);
+  return orderPickup(STORE);
 }
 
 beforeEach(async () => {
