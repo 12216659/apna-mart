@@ -72,7 +72,7 @@ Stack
 
 **DeliveryNavigator:** PendingApproval | Tabs: Dashboard · Assigned · History · Profile + stack: AssignmentDetails · Navigation · PickupConfirm · DeliveryOtpEntry · CompletionResult
 
-**AdminNavigator (responsive):** Drawer (permanent sidebar ≥ 1024 px, slide-in < 1024 px): Dashboard · Customers · Stores · Orders · Delivery · Products & Categories · Commissions · Reports · Settings + detail stacks (CustomerDetail, StoreReview, OrderDetail, PartnerDetail).
+**AdminNavigator (responsive):** Drawer (permanent sidebar ≥ 1024 px, slide-in < 1024 px): Dashboard · Banners · Products & Categories · Shopkeepers · Delivery partners · Customers · Reports · Settings + detail pages (user, store, product, application, single order).
 
 `linking.js`: `apnamart://order/:id`, `apnamart://store/:id`, `apnamart://product/:id`, web paths for admin. Push-notification taps resolve through the same linking config and are ignored if the target belongs to another role.
 
@@ -157,3 +157,11 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - **Dev artwork**: `frontend/scripts/generate-dev-art.js` draws original vector illustrations (no stock photos, brands or text) and renders them to `frontend/assets/dev-catalog/*.png` (46 files, ~200 KB). `devMocks/devImages.js` turns them into image URLs that the mock returns as `imageUrl` / `logoUrl` / `coverUrl`, the same way a real backend would. They are only referenced from the mock, so release builds don't include them. Regenerate with `npm i --no-save sharp && node scripts/generate-dev-art.js`.
 - Bottom tab bar shows every tab's label (active = green + underline).
 - **Phone map in Expo Go**: MapLibre's native engine isn't in Expo Go, so `AppMap.native.js` checks `TurboModuleRegistry.get('MLRNMapViewModule')` and, when it's missing (or the native map crashes), renders `WebViewMap` – maplibre-gl 4.7.1 (pinned, from unpkg) inside `react-native-webview`, talking back via `postMessage`. Development/release builds with the native engine use it automatically. The WebView path needs internet (as do the tiles).
+
+## Backend (`supabase/`)
+
+- **One Edge Function, `api`**, serves `/api/v1/*`. `index.ts` is the only Supabase-specific file; `app.js` and the modules beside it are plain JavaScript, so `dev/server.mjs` runs the same code on PGlite (Postgres in Node) for local work and tests.
+- **Private schema `app`**, not exposed by the Data API; RLS is on with no policies, so the function is the only way in. Every request checks the session (token hashes in `app.sessions`) and the role.
+- **`store_status.is_live`** is the single answer to "may customers see this store?": store active and owner's account active. Suspending a shopkeeper closes the store everywhere at once.
+- **Writes run in one transaction**; admin actions are kept in `admin_audit_log`, account changes in `account_status_history`.
+- **Not connected yet:** SMS gateway and payment gateway. Until then login codes can't reach a phone and online payment (so store pickup) is unavailable on a live project.

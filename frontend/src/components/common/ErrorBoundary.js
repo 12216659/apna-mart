@@ -35,7 +35,7 @@ class ErrorBoundaryBase extends Component {
         <AppText variant="body" color={colors.textSecondary} align="center" style={styles.body}>
           {t('errors.errorBoundaryBody')}
         </AppText>
-        <Button title={t('common.retry')} onPress={this.reset} fullWidth={false} />
+        <Button title={t('common.retry')} onPress={this.reset} fullWidth={false} style={styles.btn} />
       </View>
     );
   }
@@ -46,4 +46,5 @@ export default withTranslation()(ErrorBoundaryBase);
 const styles = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, backgroundColor: colors.background },
   body: { marginTop: spacing.sm, marginBottom: spacing.xxl, maxWidth: 340 },
+  btn: { alignSelf: 'center' },
 });

@@ -1,28 +1,64 @@
-// Admin dashboard (F10). Built around the admin's real job – clearing decisions – not KPI tiles:
-// 1) the approvals queue with Approve / Reject in each row, 2) the "orders right now" pipeline bar,
-// 3) today's numbers as one quiet line.
+// Admin dashboard: what the platform looks like now (live counts from the database, each opening its
+// list), then the approvals queue with Approve / Reject in each row. Live orders are deliberately not
+// here: shops and delivery partners run them; the admin opens single orders from a person or store.
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, ErrorState, Skeleton, useToast } from '../../components/common';
-import { AdminPage, AdminSection, PipelineBar, ReasonSheet, tabular } from '../../components/admin/AdminKit';
+import { AppText, ErrorState, Skeleton, useToast } from '../../components/common';
+import { AdminPage, AdminSection, ReasonSheet, tabular } from '../../components/admin/AdminKit';
 import ApplicationRow from '../../components/admin/ApplicationRow';
 import { useAdminDashboard, useAdminMutations } from '../../hooks/useAdmin';
 import { useAuth } from '../../context/AuthContext';
+import useResponsive from '../../hooks/useResponsive';
 import { errorMessage } from '../../utils/errorMessage';
-import { formatCurrency } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
-function Figure({ value, label }) {
+/** One count that opens its list. `lines`: [[label, value, isWarning]]. */
+function Stat({ icon, label, value, lines, onPress, testID }) {
+  const { isTablet } = useResponsive();
   return (
-    <View style={styles.figure}>
-      <AppText variant="h2" style={tabular}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[`${label}: ${value}`, ...lines.map(([l, v]) => `${l}: ${v}`)].join(', ')}
+      style={({ pressed, hovered }) => [styles.stat, isTablet && styles.statWide, hovered && styles.statHover, pressed && styles.statPressed]}
+      testID={testID}
+    >
+      <View style={styles.statHead}>
+        <Ionicons name={icon} size={18} color={colors.primaryDark} />
+        <AppText variant="label" color={colors.textSecondary} style={styles.flex}>
+          {label}
+        </AppText>
+      </View>
+      <AppText variant="h1" style={tabular}>
         {value}
       </AppText>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {label}
-      </AppText>
+      <View style={styles.statLines}>
+        {lines.map(([l, v, warn]) => (
+          <AppText key={l} variant="caption" color={warn && v > 0 ? colors.danger : colors.textSecondary} style={tabular}>
+            {`${v} ${l}`}
+          </AppText>
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+function Stats({ s, navigation }) {
+  const { t } = useTranslation();
+  const go = (route, params) => () => navigation.navigate(route, params);
+  const active = t('admin.dash.active');
+  const suspended = t('admin.dash.suspended');
+  return (
+    <View style={styles.stats}>
+      <Stat icon="people-outline" label={t('admin.dash.users')} value={s.users.total} lines={[[active, s.users.active], [suspended, s.users.suspended, true]]} onPress={go('AdminCustomers')} testID="stat-users" />
+      <Stat icon="person-outline" label={t('admin.shopkeepers')} value={s.shopkeepers} lines={[[t('admin.dash.registered'), s.shopkeepers]]} onPress={go('AdminStores', { tab: 'active' })} testID="stat-shopkeepers" />
+      <Stat icon="storefront-outline" label={t('admin.dash.shops')} value={s.stores.total} lines={[[active, s.stores.active], [t('admin.dash.hiddenShops'), s.stores.suspended, true]]} onPress={go('AdminStores', { tab: 'stores' })} testID="stat-stores" />
+      <Stat icon="bicycle-outline" label={t('admin.delivery')} value={s.partners.total} lines={[[active, s.partners.active]]} onPress={go('AdminDelivery', { tab: 'active' })} testID="stat-partners" />
+      <Stat icon="pricetags-outline" label={t('admin.prod.tab')} value={s.products.total} lines={[[t('admin.dash.hidden'), s.products.blocked, true]]} onPress={go('AdminProducts', { tab: 'products' })} testID="stat-products" />
+      <Stat icon="images-outline" label={t('admin.banners')} value={s.banners.total} lines={[[active, s.banners.active]]} onPress={go('AdminBanners')} testID="stat-banners" />
     </View>
   );
 }
@@ -65,7 +101,8 @@ export default function AdminDashboardScreen({ navigation }) {
         </View>
       ) : (
         <>
-          <AdminSection title={t('admin.dash.waiting')} count={d.queue.length} style={styles.first}>
+          <Stats s={d.stats} navigation={navigation} />
+          <AdminSection title={t('admin.dash.waiting')} count={d.pending.stores + d.pending.partners}>
             {d.queue.length ? (
               <View style={styles.list}>
                 {d.queue.map((app, i) => (
@@ -89,27 +126,6 @@ export default function AdminDashboardScreen({ navigation }) {
               </View>
             )}
           </AdminSection>
-
-          <AdminSection
-            title={t('admin.dash.pipeline')}
-            right={<Button title={t('admin.dash.allOrders')} variant="ghost" size="sm" fullWidth={false} onPress={() => navigation.navigate('AdminOrders')} />}
-          >
-            <View style={styles.panel}>
-              <PipelineBar stages={d.pipeline} />
-            </View>
-          </AdminSection>
-
-          <AdminSection title={t('admin.dash.today')}>
-            <View style={styles.figures}>
-              <Figure value={d.today.orders} label={t('admin.dash.orders')} />
-              <Figure value={formatCurrency(d.today.gmv)} label={t('admin.dash.sales')} />
-              <Figure value={d.today.completed} label={t('admin.dash.completed')} />
-              <Figure value={formatCurrency(d.today.commission)} label={t('admin.dash.commission')} />
-            </View>
-            <AppText variant="caption" color={colors.textMuted} style={styles.gapSm}>
-              {t('admin.dash.network', { customers: d.counts.customers, stores: d.counts.activeStores, partners: d.counts.partners, online: d.counts.partnersOnline })}
-            </AppText>
-          </AdminSection>
         </>
       )}
 
@@ -129,13 +145,16 @@ export default function AdminDashboardScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  first: { marginTop: 0 },
-  gapSm: { marginTop: spacing.sm },
+  flex: { flex: 1 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  stat: { flexGrow: 1, flexBasis: 140, minHeight: 112, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  statWide: { flexBasis: 170, padding: spacing.lg },
+  statHover: { borderColor: colors.primary },
+  statPressed: { backgroundColor: colors.surfaceMuted },
+  statHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
+  statLines: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, marginTop: 2 },
   gapLg: { marginTop: spacing.lg },
   list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   clear: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg, borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong },
-  panel: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.lg },
-  figures: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xxl, paddingVertical: spacing.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border },
-  figure: { minWidth: 110 },
 });

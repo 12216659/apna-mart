@@ -27,6 +27,52 @@
       ],
       "cwd": "frontend",
       "port": 8083
+    },
+    {
+      "name": "apna-mart-api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "cwd": "supabase",
+      "port": 54330
+    },
+    {
+      "name": "apna-mart-web-api",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8084",
+        "--clear"
+      ],
+      "cwd": "frontend",
+      "port": 8084,
+      "env": {
+        "API_URL": "http://localhost:54330/api/v1",
+        "ENABLE_DEV_MOCKS": "false"
+      }
+    },
+    {
+      "name": "apna-mart-web-live",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8085",
+        "--clear"
+      ],
+      "cwd": "frontend",
+      "port": 8085,
+      "env": {
+        "API_URL": "https://lsszglgzwmuvapqubzhs.supabase.co/functions/v1/api/v1",
+        "ENABLE_DEV_MOCKS": "false"
+      }
     }
   ]
 }

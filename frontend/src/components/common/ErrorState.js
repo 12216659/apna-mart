@@ -20,7 +20,7 @@ export default function ErrorState({ error, message, onRetry, style }) {
       <AppText variant="body" align="center" style={styles.msg}>
         {message || errorMessage(error, t)}
       </AppText>
-      {onRetry ? <Button title={t('common.retry')} icon="refresh" onPress={onRetry} variant="outline" fullWidth={false} /> : null}
+      {onRetry ? <Button title={t('common.retry')} icon="refresh" onPress={onRetry} variant="outline" fullWidth={false} style={styles.btn} /> : null}
     </View>
   );
 }
@@ -37,4 +37,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   msg: { marginBottom: spacing.xl, maxWidth: 320 },
+  btn: { alignSelf: 'center' },
 });

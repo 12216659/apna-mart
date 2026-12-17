@@ -95,7 +95,6 @@
     "dashboard": "Dashboard",
     "customers": "Customers",
     "stores": "Stores",
-    "orders": "Orders",
     "delivery": "Delivery partners",
     "products": "Products & Categories",
     "commissions": "Commissions",
@@ -105,13 +104,10 @@
     "details": "Details",
     "person": "Person",
     "recentOrders": "Recent orders",
-    "storesHint": "Approve new stores and manage the ones already selling.",
+    "storesHint": "Approve new shopkeepers, and manage their accounts, stores and service range.",
     "partnersHint": "Approve new delivery partners and manage active ones.",
     "searchStores": "Search stores or owners",
     "searchPeople": "Search by name, username or phone",
-    "searchOrders": "Search by order number, customer or store",
-    "online": "Online",
-    "offline": "Offline",
     "suspended": "Suspended",
     "ordersCount_one": "{{count}} order",
     "ordersCount_other": "{{count}} orders",
@@ -119,7 +115,6 @@
     "deliveriesCount_other": "{{count}} deliveries",
     "waitingCount_one": "{{count}} waiting",
     "waitingCount_other": "{{count}} waiting",
-    "orderLine": "{{customer}}, {{time}}, {{how}}",
     "ui": {
       "loadMore": "Load more",
       "reasonPlaceholder": "Write the reason"
@@ -127,19 +122,18 @@
     "tabs": {
       "applications": "Applications",
       "active": "Active",
-      "inactive": "Inactive",
       "suspended": "Suspended",
       "decided": "All applications",
-      "completed": "Completed",
-      "cancelled": "Cancelled",
       "all": "All",
-      "rangeRequests": "Range requests"
+      "rangeRequests": "Range requests",
+      "rejected": "Rejected"
     },
     "empty": {
       "stores": "No stores here",
       "partners": "No delivery partners here",
       "customers": "No customers here",
-      "orders": "No orders here"
+      "orders": "No orders here",
+      "shopkeepers": "No shopkeepers here"
     },
     "roles": {
       "customer": "Customer",
@@ -152,20 +146,13 @@
       "waiting": "Waiting for you",
       "allClear": "Nothing waiting for a decision",
       "allClearBody": "New store and delivery partner applications will appear here.",
-      "pipeline": "Orders right now",
-      "allOrders": "All orders",
-      "today": "Today",
-      "orders": "Orders",
-      "sales": "Sales",
-      "completed": "Completed",
-      "commission": "Commission earned",
-      "network": "{{customers}} customers, {{stores}} active stores, {{partners}} delivery partners ({{online}} online)"
-    },
-    "pipeline": {
-      "placed": "Waiting for store",
-      "accepted": "Being packed",
-      "ready": "Ready",
-      "withPartner": "With a partner"
+      "users": "Users",
+      "active": "active",
+      "suspended": "suspended",
+      "registered": "registered",
+      "shops": "Shops",
+      "hiddenShops": "suspended or hidden",
+      "hidden": "hidden"
     },
     "app": {
       "kind": {
@@ -254,7 +241,8 @@
       "other": "Other reason",
       "unsafe": "Unsafe or restricted item",
       "misleading": "Misleading listing",
-      "notAllowed": "Not allowed on Apna Mart"
+      "notAllowed": "Not allowed on Apna Mart",
+      "duplicateProduct": "Duplicate product"
     },
     "store": {
       "owner": "Owner",
@@ -271,7 +259,22 @@
       "activated": "{{name}} is active again",
       "deactivated": "{{name}} is hidden from customers",
       "inactiveNote": "Hidden from customers. Reason: {{reason}}",
-      "rangeCapped": "{{range}} (approved {{own}}, limited by the maximum)"
+      "rangeCapped": "{{range}} (approved {{own}}, limited by the maximum)",
+      "hiddenStore": "Not visible",
+      "filter": {
+        "all": "All",
+        "active": "Visible to customers",
+        "inactive": "Not visible"
+      },
+      "ownerSuspended": "Customers can’t see this store because its shopkeeper is suspended.",
+      "openProducts": "See its products",
+      "openStore": "Open store",
+      "address": "Address",
+      "availability": {
+        "open": "Open",
+        "closed": "Closed",
+        "temporarily_unavailable": "Temporarily unavailable"
+      }
     },
     "user": {
       "role": "Role",
@@ -281,13 +284,42 @@
       "suspend": "Suspend",
       "reinstate": "Reinstate",
       "suspendTitle": "Suspend {{name}}?",
-      "suspendBody": "They are signed out on every device and can't log in until you reinstate them.",
       "suspendedToast": "{{name}} is suspended",
       "reinstatedToast": "{{name}} can use Apna Mart again",
       "suspendedNote": "Suspended. Reason: {{reason}}",
       "resetAccess": "Reset access",
       "resetTitle": "Reset access for {{name}}?",
-      "resetBody": "Their current password stops working and they are signed out everywhere. A new temporary password is sent to their mobile by SMS."
+      "resetBody": "Their current password stops working and they are signed out everywhere. A new temporary password is sent to their mobile by SMS.",
+      "status": "Account",
+      "verified": "verified",
+      "email": "Email",
+      "registered": "Registered",
+      "joined": "joined {{date}}",
+      "lastLogin": "Last login",
+      "application": "Application",
+      "lastOrder": "Last order",
+      "activity": "Activity",
+      "activityLine": "{{cancelled}} cancelled orders, {{addresses}} saved addresses",
+      "availability": "Delivery status",
+      "history": "Account status history",
+      "by": "by {{name}}",
+      "openOrders": "Orders still open",
+      "openOrdersBody": {
+        "shopkeeper": "The shop accepted these before it was suspended and can’t work on them now. Cancel them (the customer is told and refunded) or reinstate the shopkeeper.",
+        "delivery": "This partner already collected the order. They can finish this one delivery, then they are signed out."
+      },
+      "suspendBody": {
+        "customer": "They are signed out on every device and can’t log in or order until you reinstate them. Orders already placed continue.",
+        "shopkeeper": "They are signed out and their store disappears for customers. Orders the shop has not accepted are cancelled and refunded; accepted ones stay open for you to decide.",
+        "delivery": "They are signed out and get no more deliveries. An order they have not collected goes to another partner; one already collected can still be delivered."
+      },
+      "reinstateTitle": "Reinstate {{name}}?",
+      "reinstateBody": {
+        "customer": "They can log in and order again.",
+        "shopkeeper": "They can log in again and their store and products are visible to customers.",
+        "delivery": "They can log in, go online and take deliveries again."
+      },
+      "reinstated": "Reinstated"
     },
     "order": {
       "people": "People",
@@ -299,7 +331,8 @@
       "cancelTitle": "Cancel order #{{number}}?",
       "cancelBody": "Stock goes back to the store and the customer sees your reason.",
       "cancelled": "Order cancelled",
-      "cancelledByAdmin": "Cancelled by Apna Mart: {{reason}}"
+      "cancelledByAdmin": "Cancelled by Apna Mart: {{reason}}",
+      "title": "Order"
     },
     "report": {
       "gmv": "Completed sales",
@@ -323,9 +356,9 @@
       "payoutHint": "Shown to partners before they accept. ₹0–₹200.",
       "payments": "Payments",
       "cod": "Cash on Delivery",
-      "codOn": "Customers can pay in cash on delivery or pickup.",
-      "codOff": "Turned off – customers can't place orders.",
-      "codWarning": "Cash on Delivery is the only payment method today. Turning it off stops all new orders.",
+      "codOn": "Customers can pay in cash for home delivery.",
+      "codOff": "Turned off. Customers have to pay online.",
+      "codWarning": "With Cash on Delivery off, customers can only order if online payment is available.",
       "rules": "Store service range",
       "save": "Save settings",
       "saved": "Settings saved",
@@ -352,13 +385,13 @@
       "hiddenToast": "{{name}} is hidden from customers",
       "newPlaceholder": "New category name",
       "add": "Add",
-      "pageHint": "Manage categories and hide any product that shouldn't be sold.",
+      "pageHint": "Every product in every store, and the categories customers browse.",
       "tab": "Categories"
     },
     "prod": {
       "blockedToast": "{{name}} is hidden from customers",
       "restoredToast": "{{name}} is visible again",
-      "search": "Search products",
+      "search": "Search by product, brand or store",
       "empty": "No products found",
       "addedBy": "Added by {{store}}",
       "inStores_one": "In {{count}} store",
@@ -373,7 +406,41 @@
       "filters": {
         "all": "All",
         "shop": "Shop-added",
-        "blocked": "Hidden"
+        "blocked": "Hidden",
+        "active": "Visible",
+        "duplicate": "Possible duplicates"
+      },
+      "allCategories": "All categories",
+      "allStores": "All stores",
+      "byCategory": "Filter by category",
+      "byStore": "Filter by store",
+      "duplicate": "Possible duplicate",
+      "duplicateNote": "Another product has the same name and pack size. Check both before removing one.",
+      "blockedNote": "Hidden from customers. Reason: {{reason}}",
+      "notFound": "This product is no longer here",
+      "edit": "Edit",
+      "editTitle": "Edit product",
+      "saved": "Product updated for every store",
+      "remove": "Remove",
+      "removeTitle": "Remove {{name}}?",
+      "removeBody": "It disappears from every store, cart and search. Past orders keep it. This can’t be undone here; to hide it for a while, use Hide.",
+      "removedToast": "{{name}} was removed",
+      "source": "Source",
+      "master": "Apna Mart catalogue",
+      "subcategory": "Subcategory",
+      "stockTotal": "Stock, all stores",
+      "added": "Added",
+      "unit": "Pack size",
+      "description": "Description",
+      "storesTitle": "Stores selling it",
+      "stockLine": "{{count}} in stock",
+      "offByShop": "Switched off by the shop",
+      "outOfStock": "Out of stock",
+      "noStores": "No store sells this product yet.",
+      "v": {
+        "name": "Enter the product name.",
+        "unit": "Enter the pack size, like 500 g.",
+        "mrp": "Enter a valid MRP."
       }
     },
     "cred": {
@@ -401,6 +468,78 @@
       "note": "Approving changes which customers see the store straight away. It can never go above the maximum range in Settings.",
       "rejectTitle": "Reject this range change?",
       "rejectBody": "The shopkeeper sees your reason. Their current range stays."
+    },
+    "banners": "Banners",
+    "shopkeepers": "Shopkeepers",
+    "customersHint": "Everyone who shops on Apna Mart, newest first.",
+    "searchShopkeepers": "Search by name, username, phone or store",
+    "orderHistory": "Order history",
+    "accountStatus": {
+      "pending": "Pending",
+      "active": "Active",
+      "suspended": "Suspended",
+      "rejected": "Rejected"
+    },
+    "deliveryState": {
+      "available": "Available",
+      "delivering": "On a delivery",
+      "offline": "Offline",
+      "not_eligible": "Can’t take deliveries"
+    },
+    "banner": {
+      "hint": "Shown at the top of the customer home page, in this order.",
+      "add": "Add banner",
+      "addTitle": "New banner",
+      "editTitle": "Edit banner",
+      "save": "Save banner",
+      "saved": "Banner saved",
+      "added": "Banner added",
+      "none": "No banners yet",
+      "noneBody": "Add one to promote a category or a store on the home page.",
+      "preview": "What customers see",
+      "title": "Title",
+      "description": "Description",
+      "promo": "Promotion label (optional)",
+      "promoPlaceholder": "e.g. 20% OFF",
+      "colour": "Colour",
+      "tones": {
+        "green": "Green",
+        "orange": "Orange (offers)"
+      },
+      "opens": "When tapped, open",
+      "opensName": "Opens {{name}}",
+      "targets": {
+        "none": "No link",
+        "category": "A category",
+        "store": "A store"
+      },
+      "choose": "Choose",
+      "storeHint": "Only customers inside this store’s service range see the banner.",
+      "from": "Show from (optional)",
+      "until": "Show until (optional)",
+      "dates": "{{from}} – {{until}}",
+      "active": "Show this banner to customers",
+      "removePhoto": "Remove photo",
+      "states": {
+        "live": "Live",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "inactive": "Off"
+      },
+      "showName": "Show {{name}}",
+      "editName": "Edit {{name}}",
+      "deleteName": "Delete {{name}}",
+      "shown": "{{name}} is on",
+      "hidden": "{{name}} is off",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{name}}”?",
+      "deleteBody": "It can’t be restored. To hide it for a while, switch it off instead.",
+      "deleted": "Banner deleted",
+      "v": {
+        "title": "Enter a title (2–60 characters).",
+        "date": "Use the format 2026-10-20.",
+        "target": "Choose what the banner opens."
+      }
     }
   },
   "store": {

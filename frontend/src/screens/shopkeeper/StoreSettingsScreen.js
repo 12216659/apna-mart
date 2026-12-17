@@ -55,7 +55,7 @@ function ToggleRow({ control, name, label, hint }) {
               </AppText>
             ) : null}
           </View>
-          <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} accessibilityLabel={label} />
+          <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} activeThumbColor={colors.surface} accessibilityLabel={label} />
         </View>
       )}
     />

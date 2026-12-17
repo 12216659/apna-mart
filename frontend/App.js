@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, createNavigationContainerRef } from '@react-navigation/native';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import NotificationBanner from './src/components/common/NotificationBanner';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans';
 import { NotoSansTelugu_400Regular, NotoSansTelugu_500Medium, NotoSansTelugu_600SemiBold, NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu';
@@ -41,6 +41,9 @@ const queryClient = new QueryClient({
     mutations: { retry: false }, // never auto-retry writes (orders use idempotency keys explicitly)
   },
 });
+
+// Phones: coming back to the app counts as focus, so stale screens reload (browsers do this by themselves).
+if (Platform.OS !== 'web') AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
 
 // Lets UI outside the navigators (notification banner) navigate.
 const navigationRef = createNavigationContainerRef();

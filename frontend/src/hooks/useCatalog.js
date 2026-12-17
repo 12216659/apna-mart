@@ -7,6 +7,7 @@ import { useLocation } from '../context/LocationContext';
 import * as catalogService from '../services/catalogService';
 import * as storeService from '../services/storeService';
 import * as searchService from '../services/searchService';
+import useRefreshOnFocus from './useRefreshOnFocus';
 import { PAGE_SIZE } from '../config/constants';
 
 export const locKey = (loc) => (loc ? [Math.round(loc.latitude * 1e5), Math.round(loc.longitude * 1e5)] : null);
@@ -20,11 +21,13 @@ export const flattenPages = (data) => data?.pages?.flatMap((p) => p.items) ?? []
 
 export function useHome() {
   const { selected } = useLocation();
-  return useQuery({
-    queryKey: ['home', locKey(selected)],
-    queryFn: ({ signal }) => catalogService.getHome(selected, { signal }),
-    enabled: Boolean(selected),
-  });
+  return useRefreshOnFocus(
+    useQuery({
+      queryKey: ['home', locKey(selected)],
+      queryFn: ({ signal }) => catalogService.getHome(selected, { signal }),
+      enabled: Boolean(selected),
+    }),
+  );
 }
 
 export function useCategories() {
@@ -33,12 +36,14 @@ export function useCategories() {
 
 export function useNearbyStores(filters) {
   const { selected } = useLocation();
-  return useInfiniteQuery({
-    queryKey: ['stores', locKey(selected), filters],
-    queryFn: ({ pageParam, signal }) => storeService.getNearbyStores(selected, filters, { page: pageParam, pageSize: PAGE_SIZE, signal }),
-    enabled: Boolean(selected),
-    ...pages,
-  });
+  return useRefreshOnFocus(
+    useInfiniteQuery({
+      queryKey: ['stores', locKey(selected), filters],
+      queryFn: ({ pageParam, signal }) => storeService.getNearbyStores(selected, filters, { page: pageParam, pageSize: PAGE_SIZE, signal }),
+      enabled: Boolean(selected),
+      ...pages,
+    }),
+  );
 }
 
 /** Stores that can serve a point which isn't the chosen location yet (map on "Confirm your location"). */

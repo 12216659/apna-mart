@@ -26,10 +26,12 @@ import { CartProvider } from '../context/CartContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ToastProvider } from '../components/common';
 
+import AdminBannersScreen from '../screens/admin/AdminBannersScreen';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
+import AdminProductScreen from '../screens/admin/AdminProductScreen';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
-import { AdminCustomersScreen, AdminOrdersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
+import { AdminCustomersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
 import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
 import DeliveryRegisterScreen from '../screens/auth/DeliveryRegisterScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
@@ -315,9 +317,14 @@ const byRole = {
     ['Admin partners', AdminPartnersScreen],
     ['Admin customers', AdminCustomersScreen],
     ['Admin customer detail', AdminUserDetailScreen, () => ({ id: ids.customerId })],
-    ['Admin orders', AdminOrdersScreen],
     ['Admin order detail', AdminOrderDetailScreen, () => ({ orderId: ids.orderId, id: ids.orderId })],
-    ['Admin catalogue', AdminCatalogueScreen],
+    ['Admin banners', AdminBannersScreen],
+    ['Admin products', AdminCatalogueScreen],
+    ['Admin store products', AdminCatalogueScreen, () => ({ tab: 'products', storeId: STORE, storeName: 'Store' })],
+    ['Admin categories', AdminCatalogueScreen, () => ({ tab: 'categories' })],
+    ['Admin product', AdminProductScreen, () => ({ id: 'p_milk' })],
+    ['Admin shopkeeper list', AdminStoresScreen, () => ({ tab: 'active' })],
+    ['Admin store list', AdminStoresScreen, () => ({ tab: 'stores' })],
     ['Admin reports', AdminReportsScreen],
     ['Admin settings', AdminSettingsScreen],
   ],

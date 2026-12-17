@@ -4,7 +4,7 @@ Hyperlocal grocery app: customers order from trusted shops within 500 m, for hom
 One app, four roles: **Customer**, **Shopkeeper**, **Delivery partner**, **Admin**.
 
 - **Stack:** Expo SDK 58 · React Native · React Navigation · TanStack Query · i18next (English / हिन्दी / తెలుగు)
-- **Backend:** not built yet. In development the app runs on a built-in **dev mock backend** (`frontend/src/services/devMocks`) that follows `docs/API_CONTRACT_DRAFT.md`. Its data is stored on the device (localStorage on web, AsyncStorage on phone).
+- **Backend:** Supabase Postgres + one Edge Function (`supabase/`). The same code also runs on your computer with no account (`npm run dev` in `supabase/`). Without any server the app can still use the built-in **offline mock** (`frontend/src/services/devMocks`), whose data stays on one device.
 
 ## Requirements
 
@@ -30,6 +30,37 @@ ENABLE_DEV_TOOLS=true
 
 Never put secrets in `.env`: everything in it ends up inside the app bundle.
 
+## Choose the backend
+
+| | `frontend/.env` | Data |
+|---|---|---|
+| Offline mock | `ENABLE_DEV_MOCKS=true` | This device only: an admin change is **not** seen on another device |
+| Local server | `ENABLE_DEV_MOCKS=false`, `API_URL=http://localhost:54330/api/v1` (on a phone use the computer's IP address) | Shared by every browser and phone using this server |
+| Supabase | `ENABLE_DEV_MOCKS=false`, `API_URL=https://<project-ref>.supabase.co/functions/v1/api/v1` | Shared, real |
+
+After changing `.env`, restart with `npx expo start --clear`; otherwise the old values stay in the bundle.
+
+**Local server**
+
+```bash
+cd supabase
+npm install
+npm run dev                # http://localhost:54330/api/v1 – login and order codes are printed here
+npm run dev -- --reset     # start again from the sample data
+```
+
+**Supabase** (once per computer: `npx supabase login`)
+
+```bash
+cd supabase
+npm run deploy             # new migrations + the API function
+npm run deploy -- --sample # also the sample catalogue and pictures (no accounts)
+npm run create-admin       # asks for name, phone, username and password in the terminal
+npm run create-admin -- --reset   # forgotten admin password: sets a new one
+```
+
+Set `SUPABASE_PROJECT_REF` to use another project. `app.platform_settings.log_sms` and `test_payments` are development switches; both stay **off** on a live project.
+
 ## Run
 
 ```bash
@@ -42,7 +73,7 @@ npm run android         # Android emulator
 
 ## Test accounts (development only)
 
-These accounts exist only in the dev mock backend. They are not real credentials.
+These accounts exist only in the offline mock and the local server, never on Supabase. They are not real credentials.
 Log in with the **username or the phone number**.
 
 **Password for every account: `Test@1234`**
@@ -54,9 +85,9 @@ Log in with the **username or the phone number**.
 | Shopkeeper (pending) | `shop_pending` | +91 90000 00003 | Waiting for admin approval |
 | Delivery partner | `rider_dev` | +91 90000 00004 | Go online to see delivery requests within 3 km |
 | Delivery partner (pending) | `rider_pending` | +91 90000 00006 | Waiting for admin approval |
-| Admin | `admin_dev` | +91 90000 00005 | Approvals, stores, people, orders, reports, settings |
+| Admin | `admin_dev` | +91 90000 00005 | Banners, products, shopkeepers, delivery partners, customers, reports, settings |
 
-Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. Only the dev mock does this; a real backend never logs codes.
+Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. The local server prints them in its own terminal. A live backend never logs codes.
 
 ## Order flows to try
 
@@ -74,8 +105,10 @@ Customers log in with **mobile number + OTP**; tap **Use username and password**
 
 ```bash
 npm test        # Jest unit / integration / screen tests
+npm run test:backend  # the same suites against the real backend code (run npm install in supabase/ first)
 npm run lint    # ESLint
 npm run qa      # i18n key parity, no raw hex colours, no duplicate testIDs
+cd ../supabase && npm test   # backend rules: access control, suspension, admin endpoints
 ```
 
 Maestro E2E flows are in `frontend/maestro/`. See `docs/TESTING.md`.
@@ -92,11 +125,16 @@ frontend/
   src/services/devMocks/  dev-only mock backend
   src/i18n/               en.json · hi.json · te.json
   src/theme/              colours, type, spacing (brand green #159447)
+supabase/
+  migrations/             database schema
+  functions/api/          the API (Edge Function)
+  seed/                   sample catalogue and local sample accounts
+  dev/  scripts/  tests/  local server · deploy and create-admin · backend tests
 ```
 
 ## Before launch
 
-- Build the real backend; switch off `ENABLE_DEV_MOCKS`.
+- Deploy the backend, create your admin, and build the app with `ENABLE_DEV_MOCKS=false`.
 - Connect an SMS gateway for OTPs and a payment gateway for UPI / card, including refunds (rules in `docs/API_CONTRACT_DRAFT.md` › Payments).
 - Replace the free development map and geocoding services (OpenFreeMap, Photon) with production providers, and add a routing provider (travel times are distance-based estimates today).
 - Add the Google OAuth client IDs and the EAS project ID; make a development build for push notifications and the native map.

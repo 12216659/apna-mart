@@ -11,7 +11,10 @@ import Button from '../common/Button';
 import Chip from '../common/Chip';
 import EmptyState from '../common/EmptyState';
 import ErrorState from '../common/ErrorState';
+import IconButton from '../common/IconButton';
+import ImageWithFallback from '../common/ImageWithFallback';
 import Input from '../common/Input';
+import SearchBar from '../common/SearchBar';
 import Skeleton from '../common/Skeleton';
 import useResponsive from '../../hooks/useResponsive';
 import { colors, radius, spacing } from '../../theme';
@@ -19,13 +22,14 @@ import { colors, radius, spacing } from '../../theme';
 export const tabular = { fontVariant: ['tabular-nums'] };
 
 /** Page frame: title row (+ actions), scrollable body capped at a readable width. */
-export function AdminPage({ title, subtitle, actions, children, refreshing, onRefresh, scroll = true }) {
+/** `detail`: a page about one thing. On phones the top bar only says "Details", so its name is shown here too. */
+export function AdminPage({ title, subtitle, actions, detail = false, children, refreshing, onRefresh, scroll = true }) {
   const { isDesktop } = useResponsive();
   const head = (
     <View style={[styles.pageHead, !isDesktop && styles.pageHeadMobile]}>
-      <View style={styles.flex}>
-        {isDesktop ? (
-          <AppText variant="h1" accessibilityRole="header">
+      <View style={styles.headText}>
+        {isDesktop || detail ? (
+          <AppText variant={isDesktop ? 'h1' : 'h2'} accessibilityRole="header">
             {title}
           </AppText>
         ) : null}
@@ -78,14 +82,19 @@ export function AdminSection({ title, count, right, children, style }) {
   );
 }
 
-/** One ledger row. `meta` sits right-aligned (numbers, dates); `right` holds actions. */
-export function AdminRow({ title, subtitle, meta, pill, right, onPress, waiting = false, testID }) {
-  const body = (
-    <View style={styles.rowInner}>
+/**
+ * One ledger row. `left` is a picture, `meta` sits right-aligned (numbers, dates), `right` holds actions.
+ * On phones the meta moves under the subtitle and the actions get their own line, so names stay readable.
+ */
+export function AdminRow({ title, subtitle, meta, pill, left, right, onPress, waiting = false, testID }) {
+  const { isTablet } = useResponsive();
+  const main = (
+    <View style={[styles.rowInner, styles.flex]}>
       {waiting ? <View style={styles.waitMark} accessibilityLabel="Waiting for a decision" /> : null}
+      {left}
       <View style={styles.flex}>
         <View style={styles.titleLine}>
-          <AppText variant="bodyMedium" numberOfLines={1} style={styles.shrink}>
+          <AppText variant="bodyMedium" numberOfLines={isTablet ? 1 : 2} style={styles.shrink}>
             {title}
           </AppText>
           {pill}
@@ -95,21 +104,32 @@ export function AdminRow({ title, subtitle, meta, pill, right, onPress, waiting 
             {subtitle}
           </AppText>
         ) : null}
+        {meta != null && !isTablet ? (
+          <AppText variant="caption" style={[styles.gapXs, tabular]}>
+            {meta}
+          </AppText>
+        ) : null}
       </View>
-      {meta != null ? (
+      {meta != null && isTablet ? (
         <AppText variant="bodyMedium" style={[styles.meta, tabular]} numberOfLines={1}>
           {meta}
         </AppText>
       ) : null}
-      {right}
       {onPress && !right ? <Ionicons name="chevron-forward" size={16} color={colors.textMuted} /> : null}
     </View>
   );
-  if (!onPress) return <View style={styles.row} testID={testID}>{body}</View>;
+  // The tappable part and the action buttons are siblings: a button inside a button is invalid on web.
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      {body}
-    </Pressable>
+    <View style={[styles.rowOuter, right && !isTablet && styles.rowStacked]} testID={onPress ? undefined : testID}>
+      {onPress ? (
+        <Pressable onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [styles.row, styles.flexAuto, pressed && styles.pressed]}>
+          {main}
+        </Pressable>
+      ) : (
+        <View style={[styles.row, styles.flexAuto]}>{main}</View>
+      )}
+      {right ? <View style={[styles.right, !isTablet && styles.rightStacked]}>{right}</View> : null}
+    </View>
   );
 }
 
@@ -212,41 +232,47 @@ export function ReasonSheet({ visible, title, body, confirmLabel, presets = [], 
   );
 }
 
-/**
- * The dashboard's signature element: one segmented bar showing how many open orders sit at each
- * stage, so a pile-up is visible at a glance. Segment widths are proportional; labels below.
- */
-export function PipelineBar({ stages }) {
-  const { t } = useTranslation();
-  const total = stages.reduce((n, s) => n + s.count, 0);
-  const shades = [colors.accent, colors.primarySoft, colors.primary, colors.headerBottom];
+/** Small product / banner picture for a ledger row. */
+export function Thumb({ uri, wide = false, icon = 'image-outline' }) {
   return (
-    <View accessible accessibilityLabel={stages.map((s) => `${t(`admin.pipeline.${s.key}`)}: ${s.count}`).join(', ')}>
-      <View style={styles.bar}>
-        {total === 0 ? (
-          <View style={[styles.seg, styles.segEmpty]} />
-        ) : (
-          stages.map((s, i) =>
-            s.count > 0 ? <View key={s.key} style={[styles.seg, { flex: s.count, backgroundColor: shades[i % shades.length] }]} /> : null
-          )
-        )}
-      </View>
-      <View style={styles.legend}>
-        {stages.map((s, i) => (
-          <View key={s.key} style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: shades[i % shades.length] }]} />
-            <View>
-              <AppText variant="h2" style={tabular}>
-                {s.count}
-              </AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {t(`admin.pipeline.${s.key}`)}
-              </AppText>
-            </View>
-          </View>
-        ))}
-      </View>
+    <View style={[styles.thumb, wide && styles.thumbWide]}>
+      <ImageWithFallback uri={uri} style={styles.thumbImg} contentFit={wide ? 'cover' : 'contain'} fallbackIcon={icon} iconSize={18} />
     </View>
+  );
+}
+
+/** Up / down buttons that change a row's place in a customer-facing list. */
+export function MoveButtons({ name, first, last, busy, onMove, testID }) {
+  const { t } = useTranslation();
+  return (
+    <View>
+      <IconButton icon="chevron-up" variant="plain" size={32} disabled={first || busy} onPress={() => onMove('up')} accessibilityLabel={t('admin.cat.moveUp', { name })} testID={testID && `${testID}-up`} />
+      <IconButton icon="chevron-down" variant="plain" size={32} disabled={last || busy} onPress={() => onMove('down')} accessibilityLabel={t('admin.cat.moveDown', { name })} testID={testID && `${testID}-down`} />
+    </View>
+  );
+}
+
+/** Choose one option from a list in a sheet. options: [{ id, name }]; `search` is optional ({ value, onChange }). */
+export function PickerSheet({ visible, title, options, value, onSelect, onClose, search, loading, testID = 'pick' }) {
+  const { t } = useTranslation();
+  return (
+    <BottomSheet visible={visible} onClose={onClose} title={title}>
+      {search ? <SearchBar value={search.value} onChangeText={search.onChange} placeholder={t('common.search')} testID={`${testID}-search`} /> : null}
+      {loading ? <Busy /> : null}
+      <View style={styles.options} accessibilityRole="radiogroup">
+        {options.map((o) => {
+          const on = (value ?? null) === (o.id ?? null);
+          return (
+            <Pressable key={o.id ?? 'none'} onPress={() => onSelect(o)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={({ pressed }) => [styles.option, pressed && styles.pressed]} testID={`${testID}-${o.id ?? 'none'}`}>
+              <AppText variant="bodyMedium" color={on ? colors.primaryDark : colors.textPrimary} style={styles.flex}>
+                {o.name}
+              </AppText>
+              {on ? <Ionicons name="checkmark" size={18} color={colors.primary} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -262,8 +288,9 @@ const styles = StyleSheet.create({
   gapXs: { marginTop: 2 },
   page: { padding: spacing.screen, paddingBottom: spacing.xxxl, width: '100%', maxWidth: 1120 },
   pageDesktop: { paddingHorizontal: 40, paddingTop: 32 },
-  pageHead: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginBottom: spacing.lg },
-  pageHeadMobile: { marginBottom: spacing.sm, flexWrap: 'wrap' },
+  pageHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: spacing.md, marginBottom: spacing.lg },
+  pageHeadMobile: { marginBottom: spacing.sm },
+  headText: { flexGrow: 1, flexShrink: 1, flexBasis: 260 }, // long names wrap above the buttons instead of being squeezed
   actionsMobile: { width: '100%' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   section: { marginTop: spacing.xl },
@@ -273,7 +300,17 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   pressed: { backgroundColor: colors.surfaceMuted },
   rowInner: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  rowOuter: { flexDirection: 'row', alignItems: 'center' },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  flexAuto: { flexGrow: 1, flexShrink: 1 },
+  right: { paddingRight: spacing.lg },
+  rightStacked: { flexDirection: 'row', justifyContent: 'flex-end', paddingBottom: spacing.sm },
+  thumb: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.imageWell, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumbWide: { width: 88, height: 56 },
+  thumbImg: { width: '100%', height: '100%' },
+  options: { marginTop: spacing.md },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  titleLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   waitMark: { width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colors.accent, marginLeft: -spacing.sm },
   meta: { textAlign: 'right', minWidth: 64 },
   skel: { margin: spacing.md },
@@ -283,11 +320,5 @@ const styles = StyleSheet.create({
   tabOn: { borderBottomColor: colors.primary },
   tabBadge: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.lg },
-  bar: { flexDirection: 'row', height: 28, borderRadius: radius.sm, overflow: 'hidden', gap: 2, backgroundColor: colors.surface },
-  seg: { height: '100%' },
-  segEmpty: { flex: 1, backgroundColor: colors.surfaceMuted },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xl, marginTop: spacing.md },
-  legendItem: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, minWidth: 120 },
-  swatch: { width: 10, height: 10, borderRadius: 2, marginTop: 7 },
   busy: { marginVertical: spacing.lg },
 });

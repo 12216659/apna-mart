@@ -114,7 +114,7 @@ describe('products', () => {
     await asShop();
     await expect(shop.uploadProductImage({ contentType: 'image/gif', base64: PNG })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     const { imageUrl } = await shop.uploadProductImage({ contentType: 'image/png', base64: PNG });
-    expect(imageUrl).toMatch(/^data:image\/png;base64,/);
+    expect(imageUrl).toMatch(/^(data:image\/png;base64,|https?:\/\/)/);
     const created = await shop.createProduct({ name: 'Village Ghee', unitLabel: '500 ml', categoryId: 'cat_oil', subcategory: 'Desi ghee', imageUrl, price: 320, mrp: 350, stock: 6 });
     expect(created).toMatchObject({ subcategory: 'Desi ghee', imageUrl });
     await expect(shop.createProduct({ name: 'Too Long', unitLabel: '1 kg', categoryId: 'cat_oil', subcategory: 'x'.repeat(41), price: 10, stock: 1 })).rejects.toMatchObject({

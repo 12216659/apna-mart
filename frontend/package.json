@@ -59,6 +59,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "jest",
+    "test:backend": "jest --config jest.backend.config.js --forceExit",
     "test:watch": "jest --watch",
     "qa": "node scripts/qa-checks.js",
     "doctor": "npx expo-doctor",

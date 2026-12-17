@@ -1,16 +1,18 @@
-// Admin catalogue (F10b): categories (rename, show/hide, "New" tag, order, add) and product
-// moderation (search the master catalogue + shop-added products, hide one everywhere with a reason).
-import { useState } from 'react';
+// Admin catalogue: categories (rename, show/hide, "New" tag, order, add) and every product in every store
+// (search, filter by category, store and state, open one to edit, hide or remove it).
+// route.params: { tab, storeId, storeName } – opened from a dashboard card or a store.
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Chip, ErrorState, IconButton, Input, SearchBar, Skeleton, useToast } from '../../components/common';
-import { AdminList, AdminPage, AdminRow, AdminTabs, ReasonSheet } from '../../components/admin/AdminKit';
+import { AppText, Button, Chip, ErrorState, Input, SearchBar, Skeleton, useToast } from '../../components/common';
+import { AdminList, AdminPage, AdminRow, AdminTabs, MoveButtons, PickerSheet, ReasonSheet, Thumb } from '../../components/admin/AdminKit';
 import { flattenPages } from '../../hooks/useCatalog';
 import useDebounce from '../../hooks/useDebounce';
 import { useAdminCategories, useAdminList, useAdminMutations } from '../../hooks/useAdmin';
 import { SEARCH_DEBOUNCE_MS } from '../../config/constants';
 import { errorMessage } from '../../utils/errorMessage';
+import { formatCurrency } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
 function CategoryRow({ c, first, last, onMove, onToggle, onToggleNew, onRename, busy }) {
@@ -19,11 +21,8 @@ function CategoryRow({ c, first, last, onMove, onToggle, onToggleNew, onRename, 
   const [name, setName] = useState(c.name);
   return (
     <View style={styles.catRow} testID={`cat-${c.id}`}>
-      <View style={styles.moves}>
-        <IconButton icon="chevron-up" variant="plain" size={30} disabled={first || busy} onPress={() => onMove('up')} accessibilityLabel={t('admin.cat.moveUp', { name: c.name })} />
-        <IconButton icon="chevron-down" variant="plain" size={30} disabled={last || busy} onPress={() => onMove('down')} accessibilityLabel={t('admin.cat.moveDown', { name: c.name })} />
-      </View>
-      <View style={styles.flex}>
+      <MoveButtons name={c.name} first={first} last={last} busy={busy} onMove={onMove} testID={`cat-${c.id}`} />
+      <View style={styles.catText}>
         {editing ? (
           <View style={styles.editRow}>
             <View style={styles.flex}>
@@ -60,7 +59,7 @@ function CategoryRow({ c, first, last, onMove, onToggle, onToggleNew, onRename, 
         onValueChange={onToggle}
         disabled={busy}
         trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={colors.surface}
+        thumbColor={colors.surface} activeThumbColor={colors.surface}
         accessibilityLabel={t('admin.cat.visible', { name: c.name })}
         testID={`cat-visible-${c.id}`}
       />
@@ -130,13 +129,26 @@ function Categories() {
   );
 }
 
-function Products() {
+const FILTERS = ['all', 'active', 'blocked', 'shop', 'duplicate'];
+const priceLabel = (p) => (p.minPrice == null ? null : p.minPrice === p.maxPrice ? formatCurrency(p.minPrice) : `${formatCurrency(p.minPrice)} – ${formatCurrency(p.maxPrice)}`);
+
+function Products({ navigation, initialStore }) {
   const { t } = useTranslation();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
   const [text, setText] = useState('');
   const q = useDebounce(text.trim(), SEARCH_DEBOUNCE_MS);
-  const filters = { q: q || undefined, source: filter === 'shop' ? 'shop' : undefined, status: filter === 'blocked' ? 'blocked' : undefined };
+  const [category, setCategory] = useState(null);
+  const [store, setStore] = useState(initialStore);
+  const [picking, setPicking] = useState(null); // 'category' | 'store'
+  const [storeText, setStoreText] = useState('');
+  const storeQ = useDebounce(storeText.trim(), SEARCH_DEBOUNCE_MS);
+  const categories = useAdminCategories();
+  const stores = useAdminList('stores', { q: storeQ || undefined }, { enabled: picking === 'store' });
+  useEffect(() => {
+    if (initialStore) Promise.resolve().then(() => setStore(initialStore)); // opened again for another store
+  }, [initialStore]);
+  const filters = { q: q || undefined, categoryId: category?.id, storeId: store?.id, source: filter === 'shop' ? 'shop' : undefined, status: ['active', 'blocked', 'duplicate'].includes(filter) ? filter : undefined };
   const list = useAdminList('products', filters);
   const { setProductBlocked } = useAdminMutations();
   const [blocking, setBlocking] = useState(null);
@@ -155,9 +167,13 @@ function Products() {
   return (
     <>
       <View style={styles.filters}>
-        {['all', 'shop', 'blocked'].map((k) => (
+        {FILTERS.map((k) => (
           <Chip key={k} label={t(`admin.prod.filters.${k}`)} selected={filter === k} onPress={() => setFilter(k)} testID={`prod-filter-${k}`} />
         ))}
+      </View>
+      <View style={styles.filters}>
+        <Button title={category?.name ?? t('admin.prod.allCategories')} variant="outline" size="sm" fullWidth={false} iconRight="chevron-down" onPress={() => setPicking('category')} testID="prod-by-category" />
+        <Button title={store?.name ?? t('admin.prod.allStores')} variant="outline" size="sm" fullWidth={false} iconRight="chevron-down" onPress={() => setPicking('store')} testID="prod-by-store" />
       </View>
       <View style={styles.search}>
         <SearchBar value={text} onChangeText={setText} placeholder={t('admin.prod.search')} testID="admin-product-search" />
@@ -170,7 +186,11 @@ function Products() {
           <AdminRow
             title={p.name}
             subtitle={[p.brand, p.unitLabel, p.categoryName, p.isCustom ? t('admin.prod.addedBy', { store: p.storeName }) : t('admin.prod.inStores', { count: p.storesCount })].filter(Boolean).join(', ')}
-            pill={p.blocked ? <Chip label={t('admin.prod.hidden')} tone="danger" /> : p.isCustom ? <Chip label={t('admin.prod.shopAdded')} tone="accent" /> : null}
+            left={<Thumb uri={p.imageUrl} />}
+            pill={p.blocked ? <Chip label={t('admin.prod.hidden')} tone="danger" /> : p.possibleDuplicate ? <Chip label={t('admin.prod.duplicate')} tone="accent" /> : p.isCustom ? <Chip label={t('admin.prod.shopAdded')} tone="neutral" /> : null}
+            meta={priceLabel(p)}
+            onPress={() => navigation.navigate('AdminProductDetail', { id: p.productId })}
+            testID={`product-${p.productId}`}
             right={
               p.blocked ? (
                 <Button title={t('admin.prod.restore')} size="sm" variant="outline" fullWidth={false} loading={setProductBlocked.isPending && setProductBlocked.variables?.productId === p.productId} onPress={() => set(p, false)} testID={`restore-${p.productId}`} />
@@ -192,24 +212,55 @@ function Products() {
         onClose={() => setBlocking(null)}
         testID="hide-product"
       />
+      <PickerSheet
+        visible={picking === 'category'}
+        title={t('admin.prod.byCategory')}
+        options={[{ id: null, name: t('admin.prod.allCategories') }, ...(categories.data || [])]}
+        value={category?.id}
+        onSelect={(o) => {
+          setCategory(o.id ? o : null);
+          setPicking(null);
+        }}
+        onClose={() => setPicking(null)}
+        testID="pick-category"
+      />
+      <PickerSheet
+        visible={picking === 'store'}
+        title={t('admin.prod.byStore')}
+        options={[...(storeQ ? [] : [{ id: null, name: t('admin.prod.allStores') }]), ...flattenPages(stores.data)]}
+        value={store?.id}
+        loading={stores.isLoading}
+        search={{ value: storeText, onChange: setStoreText }}
+        onSelect={(o) => {
+          setStore(o.id ? { id: o.id, name: o.name } : null);
+          setPicking(null);
+        }}
+        onClose={() => setPicking(null)}
+        testID="pick-store"
+      />
     </>
   );
 }
 
-export default function AdminCatalogueScreen() {
+export default function AdminCatalogueScreen({ navigation, route }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState('categories');
+  const { tab: wanted, storeId, storeName } = route?.params || {};
+  const [tab, setTab] = useState(wanted ?? 'products');
+  const initialStore = useMemo(() => (storeId ? { id: storeId, name: storeName || storeId } : null), [storeId, storeName]);
+  useEffect(() => {
+    if (wanted) Promise.resolve().then(() => setTab(wanted));
+  }, [wanted, route?.params]);
   return (
     <AdminPage title={t('admin.products')} subtitle={t('admin.cat.pageHint')}>
       <AdminTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: 'categories', label: t('admin.cat.tab') },
           { key: 'products', label: t('admin.prod.tab') },
+          { key: 'categories', label: t('admin.cat.tab') },
         ]}
       />
-      {tab === 'categories' ? <Categories /> : <Products />}
+      {tab === 'categories' ? <Categories /> : <Products navigation={navigation} initialStore={initialStore} />}
     </AdminPage>
   );
 }
@@ -220,10 +271,10 @@ const styles = StyleSheet.create({
   list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, flexWrap: 'wrap' },
-  moves: { flexDirection: 'column' },
+  catText: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   addRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, marginTop: spacing.lg, maxWidth: 560 },
-  filters: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   search: { marginBottom: spacing.md, maxWidth: 520 },
 });

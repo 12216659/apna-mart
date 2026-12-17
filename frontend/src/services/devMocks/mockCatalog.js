@@ -15,6 +15,7 @@ const SEED_INVENTORY_IDS = new Set(INVENTORY.map((i) => i.id));
 
 export const PRODUCT = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.id, p]));
 export const STORE = Object.fromEntries(SEED_STORES.map((s) => [s.id, s]));
+const BASE_PRODUCT = JSON.parse(JSON.stringify(PRODUCT)); // admin edits (db.productEdits) are layered on top
 const BASE_STORE = JSON.parse(JSON.stringify(STORE)); // seed values; shop edits are layered on top
 
 /** Platform settings an admin can change (F10). Values here are dev defaults. */
@@ -52,6 +53,7 @@ export function syncCatalog(db) {
   db.categoryOverrides = db.categoryOverrides || {};
   db.extraCategories = db.extraCategories || [];
   db.productBlocks = db.productBlocks || {};
+  db.productEdits = db.productEdits || {};
   db.extraCategories.forEach((c) => {
     if (!BASE_CATEGORY[c.id]) BASE_CATEGORY[c.id] = { ...c };
   });
@@ -64,12 +66,17 @@ export function syncCatalog(db) {
     PRODUCT[sp.product.id] = sp.product;
     INVENTORY.push({ id: sp.id, storeId: sp.storeId, productId: sp.product.id, price: sp.price, baseQuantity: 0, availableQuantity: 0 });
   });
+  Object.keys(PRODUCT).forEach((id) => {
+    const edit = db.productEdits[id];
+    if (BASE_PRODUCT[id]) PRODUCT[id] = { ...BASE_PRODUCT[id], ...(edit || {}) };
+    else if (edit) PRODUCT[id] = { ...PRODUCT[id], ...edit };
+  });
   INVENTORY.forEach((i) => {
     const o = db.productOverrides[i.id] || {};
     if (i.basePrice === undefined) i.basePrice = i.price;
     i.price = o.price ?? i.basePrice;
     i.mrp = o.mrp; // undefined → product MRP
-    i.deleted = Boolean(o.deleted); // removed by the shop (soft delete: past orders keep their lines)
+    i.deleted = Boolean(o.deleted || PRODUCT[i.productId].removed); // removed by the shop or an admin (soft delete: past orders keep their lines)
     i.isActive = o.isActive !== false && !i.deleted;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
     i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
@@ -93,8 +100,10 @@ export function syncCatalog(db) {
     const s = STORE[id];
     s.availability = o?.availability ?? (s.isOpen ? 'open' : 'closed');
     s.isOpen = s.availability === 'open';
+    s.isActive = (o?.isActive ?? BASE_STORE[id].isActive) !== false;
+    // A suspended shopkeeper's store is not live, whatever its own switches say.
+    if (db.users.some((u) => u.storeId === id && u.suspended)) Object.assign(s, { isActive: false, isOpen: false, availability: 'temporarily_unavailable' });
     // Service range: the store's own (approved) radius, capped by the platform maximum.
-    // (Recomputed every sync: Object.assign above never removes a value a previous override left.)
     s.serviceRadiusMetres = o?.serviceRadiusMetres ?? BASE_STORE[id].serviceRadiusMetres ?? DEFAULT_SERVICE_RADIUS_M;
     s.radiusMetres = effectiveRadius(s, cap);
   });
@@ -268,6 +277,12 @@ export function checkQuantity(inv, quantity) {
   return null;
 }
 
+/** The admin's banner list (db.banners), in display order; starts as the sample banners. */
+export function homeBanners(db) {
+  db.banners = db.banners || SEED_BANNERS.map((b) => ({ ...b, isActive: true }));
+  return db.banners;
+}
+
 export async function handleCatalog(method, path, { body = {}, query = {}, headers = {} }) {
   const isCatalog = /^\/(home|categories|stores|search|cart)(\/|$)/.test(path);
   if (!isCatalog) return null;
@@ -276,7 +291,13 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   const at = point(query);
 
   const categories = () => categoryList().map(({ sortOrder: _s, isActive: _a, ...c }) => ({ ...c, imageUrl: devImage(c.id) }));
-  const banners = () => SEED_BANNERS.map((b) => ({ ...b, imageUrl: devImage(b.id) }));
+  const now = Date.now();
+  // Live banners whose link leads somewhere this customer can go.
+  const banners = () =>
+    homeBanners(db)
+      .filter((b) => b.isActive !== false && !(b.startsAt && Date.parse(b.startsAt) > now) && !(b.endsAt && Date.parse(b.endsAt) <= now))
+      .filter((b) => !b.target || (b.target.type === 'store' ? storesServing(at).some((s) => s.id === b.target.id) : CATEGORY[b.target.id]?.isActive !== false))
+      .map((b) => ({ id: b.id, title: b.title, subtitle: b.subtitle || '', promoLabel: b.promoLabel || null, imageUrl: b.imageUrl || devImage(b.id), tone: b.tone, target: b.target || null }));
 
   if (method === 'GET' && path === '/categories') return ok(categories());
 

@@ -164,7 +164,7 @@ export default function DeliveryDashboardScreen({ navigation }) {
               disabled={setOnline.isPending || goingOnline}
               onValueChange={(v) => (v ? setExplain(true) : goOffline())}
               trackColor={{ true: colors.primary, false: colors.border }}
-              thumbColor={colors.surface}
+              thumbColor={colors.surface} activeThumbColor={colors.surface}
               accessibilityLabel={t('rider.online.switch')}
               testID="rider-online-switch"
             />
@@ -180,7 +180,7 @@ export default function DeliveryDashboardScreen({ navigation }) {
           {d.active ? (
             <>
               <SectionHeader title={t('rider.active.title')} />
-              <Card elevated onPress={() => navigation.navigate('Assigned')} testID="rider-active-card">
+              <Card elevated testID="rider-active-card">
                 <AppText variant="h3">{d.active.step === 'to_store' ? t('rider.steps.to_store') : t('rider.steps.to_customer')}</AppText>
                 <AppText variant="bodySm" color={colors.textSecondary}>
                   {`#${d.active.orderNumber} · ${d.active.step === 'to_store' ? d.active.store.name : d.active.customer.name}`}

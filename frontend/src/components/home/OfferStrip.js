@@ -16,7 +16,7 @@ export default function OfferStrip({ banners = [], onPress }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {banners.map((b) => (
-        <PressableScale key={b.id} onPress={() => onPress?.(b)} accessibilityRole="button" accessibilityLabel={[b.title, b.subtitle].filter(Boolean).join('. ')} style={styles.chip}>
+        <PressableScale key={b.id} onPress={b.target ? () => onPress?.(b) : undefined} disabled={!b.target} accessibilityRole={b.target ? 'button' : 'text'} accessibilityLabel={[b.promoLabel, b.title, b.subtitle].filter(Boolean).join('. ')} style={styles.chip}>
           <View style={styles.thumb}>
             <ImageWithFallback uri={b.imageUrl} style={styles.thumbImg} fallbackIcon="pricetag" iconColor={colors.accentText} iconSize={18} />
           </View>
@@ -24,13 +24,13 @@ export default function OfferStrip({ banners = [], onPress }) {
             <AppText variant="label" numberOfLines={1}>
               {b.title}
             </AppText>
-            {b.subtitle ? (
+            {b.promoLabel || b.subtitle ? (
               <AppText variant="micro" weight="semibold" color={colors.accentText} numberOfLines={1}>
-                {b.subtitle}
+                {b.promoLabel || b.subtitle}
               </AppText>
             ) : null}
           </View>
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          {b.target ? <Ionicons name="chevron-forward" size={14} color={colors.textMuted} /> : null}
           <View style={[styles.notch, styles.notchLeft]} />
           <View style={[styles.notch, styles.notchRight]} />
         </PressableScale>

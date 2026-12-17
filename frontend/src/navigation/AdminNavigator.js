@@ -13,10 +13,12 @@ import { useAdminDashboard } from '../hooks/useAdmin';
 import { colors, fontFamilyFor, radius, spacing } from '../theme';
 import { useLanguage } from '../context/LanguageContext';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
-import { AdminCustomersScreen, AdminOrdersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
+import { AdminCustomersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
 import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
 import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
+import AdminBannersScreen from '../screens/admin/AdminBannersScreen';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
+import AdminProductScreen from '../screens/admin/AdminProductScreen';
 import AdminApplicationScreen from '../screens/admin/AdminApplicationScreen';
 
 const Drawer = createDrawerNavigator();
@@ -24,19 +26,21 @@ const Drawer = createDrawerNavigator();
 // [route, i18n key, icon, component, pendingKey]
 const MENU = [
   ['AdminDashboard', 'dashboard', 'grid-outline', AdminDashboardScreen],
-  ['AdminStores', 'stores', 'storefront-outline', AdminStoresScreen, 'stores'],
+  ['AdminBanners', 'banners', 'images-outline', AdminBannersScreen],
+  ['AdminProducts', 'products', 'pricetags-outline', AdminCatalogueScreen],
+  ['AdminStores', 'shopkeepers', 'storefront-outline', AdminStoresScreen, 'stores'],
   ['AdminDelivery', 'delivery', 'bicycle-outline', AdminPartnersScreen, 'partners'],
   ['AdminCustomers', 'customers', 'people-outline', AdminCustomersScreen],
-  ['AdminOrders', 'orders', 'receipt-outline', AdminOrdersScreen],
   ['AdminReports', 'reports', 'bar-chart-outline', AdminReportsScreen],
-  ['AdminProducts', 'products', 'pricetags-outline', AdminCatalogueScreen],
   ['AdminSettings', 'settings', 'settings-outline', AdminSettingsScreen],
 ];
+// [route, component, menu entry that stays highlighted]. People and orders are reached from several lists.
 const DETAILS = [
-  ['AdminStoreDetail', AdminStoreDetailScreen, 'stores'],
-  ['AdminApplicationDetail', AdminApplicationScreen, 'stores'],
-  ['AdminUserDetail', AdminUserDetailScreen, 'customers'],
-  ['AdminOrderDetail', AdminOrderDetailScreen, 'orders'],
+  ['AdminStoreDetail', AdminStoreDetailScreen, 'AdminStores'],
+  ['AdminApplicationDetail', AdminApplicationScreen, 'AdminStores'],
+  ['AdminProductDetail', AdminProductScreen, 'AdminProducts'],
+  ['AdminUserDetail', AdminUserDetailScreen],
+  ['AdminOrderDetail', AdminOrderDetailScreen],
 ];
 
 function Sidebar({ state, navigation }) {
@@ -57,7 +61,7 @@ function Sidebar({ state, navigation }) {
       </View>
       <View style={styles.items} accessibilityRole="menu">
         {MENU.map(([name, key, icon, , pendingKey]) => {
-          const on = current === name || DETAILS.some(([d, , parent]) => d === current && `Admin${parent[0].toUpperCase()}${parent.slice(1)}` === name);
+          const on = current === name || DETAILS.some(([d, , parent]) => d === current && parent === name);
           // Stores also waits on service-range change requests (Stores → Range requests tab).
           const count = pendingKey ? (pending[pendingKey] || 0) + (pendingKey === 'stores' ? pending.rangeRequests || 0 : 0) : 0;
           return (

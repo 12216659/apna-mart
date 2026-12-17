@@ -547,17 +547,17 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 
 | Method & path | Body / query | Success `data` |
 |---|---|---|
-| `GET /admin/dashboard` | – | `{ queue: Application[] (pending, ≤10, newest first), pending: { stores, partners }, pipeline: [{ key: placed|accepted|ready|withPartner, count }], today: { orders, gmv, commission, completed }, counts: { customers, activeStores, partners, partnersOnline } }` |
+| `GET /admin/dashboard` | – | `{ stats: { users: { total, active, suspended }, customers, shopkeepers, stores: { total, active, suspended }, partners: { total, active }, products: { total, blocked }, banners: { total, active } }, pending: { stores, partners, rangeRequests }, queue: Application[] (≤10) }`. No live orders: the admin panel doesn't run them |
 | `GET /admin/applications` | `type=store|partner, status=pending|approved|rejected, page, pageSize` | Page<Application> |
 | `POST /admin/applications/:id/approve` | – | Application. A **store** approval creates the store (closed, pickup only, 9–9 hours) linked to the owner; the shop finishes setup in Store settings. 409 `ALREADY_DECIDED` |
 | `POST /admin/applications/:id/reject` | `{ reason }` (3–300; shown to the applicant on Pending approval) | Application. 400 · 409 |
-| `GET /admin/stores` | `q, status=active|inactive, page` | Page<`{ id, name, category, address, isActive, isOpen, owner: { id, name, phoneMasked, suspended } | null, orders, gmv, products }`> |
+| `GET /admin/stores` | `q, status=active|inactive, page` | Page<`{ id, name, category, address, isActive (admin switch), isLive (active **and** owner not suspended), isOpen, availability, effectiveRadiusMetres, owner: { id, name, phoneMasked, suspended } | null, orders, gmv, products }`>; `status` filters on `isLive` |
 | `GET /admin/stores/:id` | – | store row + `latitude, longitude, hoursLabel, deactivateReason, recentOrders` |
 | `POST /admin/stores/:id/status` | `{ active, reason? }` (reason required to deactivate) | store row. **Inactive stores are hidden from customers** (lists, search, store/product pages, cart) |
-| `GET /admin/customers` · `GET /admin/partners` | `q, status=active|suspended|pending, page` | Page<`{ id, name, username, phoneMasked, role, approvalStatus, suspended, suspendReason, orders, spent, vehicle, online, deliveries }`> |
-| `GET /admin/users/:id` | – | person row + `recentOrders` |
-| `POST /admin/users/:id/suspend` | `{ suspended, reason? }` (reason required to suspend) | person row. Suspending **signs the user out everywhere** (sessions revoked) and takes partners offline; login returns 403 `ACCOUNT_SUSPENDED`. Admins can't be suspended here. |
-| `GET /admin/orders` | `status=active|completed|cancelled, q (order no. / customer / store), storeId, page` | Page<`{ id, orderNumber, status, fulfilment, placedAt, total, itemCount, storeId, storeName, customerName, partnerName }`> |
+| `GET /admin/customers` · `/admin/shopkeepers` · `/admin/partners` | `q (name, username, phone, store), status=pending|active|suspended|rejected, sort=newest, page` | Page<`{ id, name, username, phoneMasked, role, status, approvalStatus, suspended, suspendReason, createdAt, orders, spent, vehicle, online, deliveries, deliveryState: available|delivering|offline|not_eligible, store: {…} | null }`> |
+| `GET /admin/users/:id` | – | person row + `phone, phoneVerified, email, lastLoginAt, statusReason, statusChangedAt, activity (customers), application, history: [{ from, to, reason, at, by }], recentOrders, openOrders` |
+| `GET /admin/users/:id/orders` | `page, pageSize` | Page<order row>: everything the person placed, sold or delivered |
+| `POST /admin/users/:id/suspend` | `{ suspended, reason? }` (reason required to suspend) | person detail. Sessions are revoked at once; login returns 403 `ACCOUNT_SUSPENDED`; the change is kept in the history. **Shopkeeper:** store and products hidden, orders not yet accepted are cancelled and refunded, accepted ones are listed in `openOrders`. **Partner:** an order not yet collected returns to the offers; a collected one may still be delivered, then they are signed out. **Customer:** placed orders continue. 409 `INVALID_STATUS` unless active / suspended; 403 for admins |
 | `GET /admin/orders/:id` | – | Order + `customer: { id, name, phoneMasked }`, `canAdminCancel` |
 | `POST /admin/orders/:id/cancel` | `{ reason }` | Order (`cancelledBy: "admin"`); stock restored; delivery code withdrawn. 409 `CANNOT_CANCEL` once picked up / delivered / closed |
 | `GET /admin/settings` · `PATCH /admin/settings` | `{ commissionRate (0–0.3), partnerPay (₹0–200 per delivery), codEnabled }` | settings + `serviceRadiusMetres: 500` (fixed rule, display only) |
@@ -580,8 +580,14 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 | `POST /admin/categories` | `{ name }` (2–40, unique) | 201 category. 409 `DUPLICATE` |
 | `PATCH /admin/categories/:id` | `{ name?, isActive?, isNew? }` | full category list |
 | `POST /admin/categories/:id/move` | `{ direction: "up" | "down" }` | full category list (new order) |
-| `GET /admin/products` | `q, source=catalogue|shop, status=blocked, page` | Page<`{ productId, name, brand, unitLabel, categoryId, categoryName, isCustom, storeName, storesCount, blocked, blockReason }`> |
-| `POST /admin/products/:productId/block` | `{ blocked, reason? }` (reason required to block) | `{ productId, blocked, blockReason }` |
+| `GET /admin/products` | `q, categoryId, storeId, source=catalogue|shop, status=active|blocked|duplicate, page` | Page<`{ productId, name, brand, unitLabel, imageUrl, mrp, categoryId, categoryName, isCustom, storeName, storesCount, minPrice, maxPrice, stock, possibleDuplicate, blocked, blockReason }`> |
+| `GET /admin/products/:id` | – | row + `description, subcategory, createdAt, stores: [{ storeId, storeName, storeIsLive, price, mrp, stock, stockStatus, isActive }]` |
+| `PATCH /admin/products/:id` | any of `name, brand, unitLabel, categoryId, description, subcategory, imageUrl, mrp` | product detail |
+| `POST /admin/products/:id/remove` | `{ reason }` | `{ productId, removed: true }`. Gone from every store and cart; past orders keep it |
+| `POST /admin/products/:id/block` | `{ blocked, reason? }` (reason required to block) | product detail |
+| `GET /admin/banners` · `POST /admin/banners` · `PATCH`, `DELETE /admin/banners/:id` | `{ title (2–60), description (≤120), promoLabel (≤24), imageUrl, tone: green|orange, target: { type: none|category|store, id }, startsAt, endsAt, isActive }` | banner + `state: live|scheduled|ended|inactive, sortOrder`. `GET /home` returns live banners in this order; one linked to a store only where that store serves |
+| `POST /admin/banners/:id/move` | `{ direction: "up" | "down" }` | full banner list |
+| `POST /admin/uploads/image` | `{ base64, contentType: image/jpeg|png|webp, folder: banners|products }` (≤ 1 MB) | 201 `{ imageUrl }` |
 
 - `GET /categories` (customers, shops) returns only **active** categories in admin order. Products in a **hidden category** disappear for customers.
 - A **blocked** product is hidden for customers in every store (lists, search, product page, cart add). Shops see it as `isBlocked: true`, inactive; trying to switch it back on returns 409 `PRODUCT_BLOCKED`.

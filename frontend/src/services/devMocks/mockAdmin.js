@@ -6,7 +6,8 @@
 // commission and partner payout used everywhere else.
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, platformSettings, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, homeBanners, platformSettings, syncCatalog } from './mockCatalog';
+import { handleAdminCatalogue } from './mockAdminCatalogue';
 import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
 import { deliveryView } from './mockOrders';
 import { adminStoreApplication, handleAdminStoreApplications } from './mockShopApplications';
@@ -17,17 +18,9 @@ const GROUPS = {
   completed: ['delivered', 'collected'],
   cancelled: ['cancelled', 'rejected'],
 };
-// The pipeline buckets shown on the dashboard, in flow order.
-const PIPELINE = [
-  ['placed', ['placed']],
-  ['accepted', ['confirmed', 'preparing']],
-  ['ready', ['ready', 'ready_for_pickup']],
-  ['withPartner', ['assigned', 'picked_up', 'out_for_delivery']],
-];
 const ADMIN_CANCELLABLE = ['placed', 'confirmed', 'preparing', 'ready', 'ready_for_pickup', 'assigned'];
 const OPEN_APPLICATION = ['pending', 'under_review'];
 
-const sameDay = (iso, d) => new Date(iso).toDateString() === d.toDateString();
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const paginate = (list, q) => {
   const page = Math.max(1, Number(q.page) || 1);
@@ -94,7 +87,8 @@ function storeRow(db, s) {
     name: s.name,
     category: s.category,
     address: s.address,
-    isActive: s.isActive !== false,
+    isActive: db.storeOverrides?.[s.id]?.isActive !== false, // the admin's own switch
+    isLive: s.isActive !== false, // … and the shopkeeper is not suspended
     isOpen: Boolean(s.isOpen),
     availability: s.availability,
     serviceRadiusMetres: s.serviceRadiusMetres,
@@ -102,29 +96,86 @@ function storeRow(db, s) {
     owner: owner ? { id: owner.id, name: owner.fullName, phoneMasked: maskPhone(owner.phone), suspended: Boolean(owner.suspended) } : null,
     orders: orders.length,
     gmv: orders.filter((o) => GROUPS.completed.includes(o.status)).reduce((n, o) => n + o.total, 0),
-    products: INVENTORY.filter((i) => i.storeId === s.id).length,
+    products: INVENTORY.filter((i) => i.storeId === s.id && !i.deleted).length,
   };
 }
 
+const statusOf = (u) => (u.suspended ? 'suspended' : u.approvalStatus === 'approved' || !u.approvalStatus ? 'active' : u.approvalStatus);
+/** The orders a person took part in: placed, sold or delivered. */
+const ordersOf = (db, u) => realOrders(db).filter((o) => (u.role === 'delivery' ? o.delivery?.partnerId === u.id : u.role === 'shopkeeper' ? o.store.id === u.storeId : o.userId === u.id));
+
 function personRow(db, u) {
-  const orders = realOrders(db).filter((o) => o.userId === u.id);
+  const orders = ordersOf(db, u);
   const p = (db.partners || {})[u.id];
-  const deliveries = realOrders(db).filter((o) => o.delivery?.partnerId === u.id && o.status === 'delivered');
+  const st = u.role === 'shopkeeper' && STORE[u.storeId] ? storeRow(db, STORE[u.storeId]) : null;
+  const busy = u.role === 'delivery' && orders.some((o) => ['assigned', 'picked_up', 'out_for_delivery'].includes(o.status));
   return {
     id: u.id,
     name: u.fullName,
     username: u.username,
     phoneMasked: maskPhone(u.phone),
     role: u.role,
+    status: statusOf(u),
     approvalStatus: u.approvalStatus,
     suspended: Boolean(u.suspended),
     suspendReason: u.suspendReason ?? null,
+    createdAt: u.createdAt ?? null,
     orders: orders.length,
     spent: orders.filter((o) => GROUPS.completed.includes(o.status)).reduce((n, o) => n + o.total, 0),
     vehicle: p?.vehicle ?? null,
     online: p ? Boolean(p.online) : null,
-    deliveries: deliveries.length,
+    deliveries: orders.filter((o) => o.status === 'delivered').length,
+    deliveryState: u.role !== 'delivery' ? null : statusOf(u) !== 'active' ? 'not_eligible' : busy ? 'delivering' : p?.online && p.location ? 'available' : 'offline',
+    store: st && { ...st, hoursLabel: STORE[u.storeId].hoursLabel, sales: st.gmv },
   };
+}
+
+function personDetail(db, u) {
+  const orders = ordersOf(db, u);
+  return {
+    ...personRow(db, u),
+    phone: u.phone,
+    phoneVerified: Boolean(u.phoneVerified),
+    email: u.email ?? null,
+    lastLoginAt: u.lastLoginAt ?? null,
+    statusReason: u.suspendReason ?? null,
+    activity: u.role === 'customer' ? { lastOrderAt: orders[0]?.placedAt ?? null, cancelledOrders: orders.filter((o) => o.status === 'cancelled').length, savedAddresses: (db.addresses || []).filter((x) => x.userId === u.id).length } : null,
+    application: null,
+    history: (db.statusHistory || []).filter((h) => h.userId === u.id),
+    recentOrders: orders.slice(0, 10).map((o) => orderRow(db, o)),
+    openOrders: u.suspended && u.role !== 'customer' ? orders.filter((o) => GROUPS.active.includes(o.status)).map((o) => orderRow(db, o)) : [],
+  };
+}
+
+function cancelByAdmin(db, o, reason) {
+  o.status = 'cancelled';
+  o.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() });
+  o.cancelReason = reason;
+  o.cancelledBy = 'admin';
+  o.canCancel = false;
+  notify(db, o.userId, 'order_cancelled_admin', { title: 'Order cancelled', body: reason, params: { number: o.orderNumber, reason }, data: { orderId: o.id } });
+  if (db.deliveryOtps) delete db.deliveryOtps[o.id];
+  if (db.pickupOtps) delete db.pickupOtps[o.id];
+  refundIfPaid(o);
+  releaseStock(db, o);
+}
+
+/** What suspending does besides signing the person out (the backend's rules, see accounts.js there). */
+function applySuspension(db, u) {
+  if (u.role === 'shopkeeper') {
+    ordersOf(db, u)
+      .filter((o) => o.status === 'placed')
+      .forEach((o) => cancelByAdmin(db, o, 'The store is not available on Apna Mart right now.'));
+  }
+  if (u.role === 'delivery') {
+    const waiting = ordersOf(db, u).find((o) => o.status === 'assigned');
+    if (waiting) {
+      delete waiting.delivery;
+      waiting.status = 'ready'; // back to the offer pool
+      waiting.statusHistory.push({ status: 'ready', at: new Date().toISOString() });
+    }
+    if (db.partners?.[u.id]) Object.assign(db.partners[u.id], { online: false, location: null });
+  }
 }
 
 export async function handleAdmin(method, path, { body = {}, query = {}, headers = {} }) {
@@ -140,26 +191,25 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
 
   // ---- dashboard ----
   if (method === 'GET' && path === '/admin/dashboard') {
-    const today = new Date();
-    const todays = realOrders(db).filter((o) => sameDay(o.placedAt, today) && !GROUPS.cancelled.includes(o.status));
-    const completedToday = realOrders(db).filter((o) => GROUPS.completed.includes(o.status) && o.completedAt && sameDay(o.completedAt, today));
     const queue = applications(db).filter((a) => OPEN_APPLICATION.includes(a.status));
+    const people = db.users.filter((u) => u.role !== 'admin');
+    const accounts = (role, ...statuses) => people.filter((u) => u.role === role && (!statuses.length || statuses.includes(statusOf(u)))).length;
+    const stores = Object.values(STORE).map((s) => storeRow(db, s));
+    const liveStores = stores.filter((s) => s.isLive).length;
+    const products = Object.values(PRODUCT).filter((p) => !p.removed);
+    const banners = homeBanners(db);
     return ok({
-      queue: queue.slice(0, 10),
+      stats: {
+        users: { total: people.length, active: people.filter((u) => statusOf(u) === 'active').length, suspended: people.filter((u) => u.suspended).length },
+        customers: accounts('customer'),
+        shopkeepers: accounts('shopkeeper', 'active', 'suspended'),
+        stores: { total: stores.length, active: liveStores, suspended: stores.length - liveStores },
+        partners: { total: accounts('delivery', 'active', 'suspended'), active: accounts('delivery', 'active') },
+        products: { total: products.length, blocked: products.filter((p) => db.productBlocks[p.id]).length },
+        banners: { total: banners.length, active: banners.filter((b) => b.isActive !== false).length },
+      },
       pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db) },
-      pipeline: PIPELINE.map(([key, statuses]) => ({ key, count: realOrders(db).filter((o) => statuses.includes(o.status)).length })),
-      today: {
-        orders: todays.length,
-        gmv: todays.reduce((n, o) => n + o.total, 0),
-        commission: completedToday.reduce((n, o) => n + Math.round(o.total * settings.commissionRate), 0),
-        completed: completedToday.length,
-      },
-      counts: {
-        customers: db.users.filter((u) => u.role === 'customer').length,
-        activeStores: Object.values(STORE).filter((s) => s.isActive !== false).length,
-        partners: db.users.filter((u) => u.role === 'delivery' && u.approvalStatus === 'approved' && !u.suspended).length,
-        partnersOnline: Object.entries(db.partners || {}).filter(([, p]) => p.online).length,
-      },
+      queue: queue.slice(0, 10),
     });
   }
 
@@ -216,8 +266,8 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
   // ---- stores ----
   if (method === 'GET' && path === '/admin/stores') {
     let list = Object.values(STORE).map((s) => storeRow(db, s));
-    if (query.status === 'active') list = list.filter((s) => s.isActive);
-    if (query.status === 'inactive') list = list.filter((s) => !s.isActive);
+    if (query.status === 'active') list = list.filter((s) => s.isLive);
+    if (query.status === 'inactive') list = list.filter((s) => !s.isLive);
     list = list.filter((s) => matches(query.q, s.name, s.address, s.owner?.name)).sort((a, b) => a.name.localeCompare(b.name));
     return ok(paginate(list, query));
   }
@@ -242,48 +292,46 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
   }
 
   // ---- people (customers, partners) ----
-  if (method === 'GET' && (path === '/admin/customers' || path === '/admin/partners')) {
-    const role = path === '/admin/customers' ? 'customer' : 'delivery';
-    let list = db.users.filter((u) => u.role === role).map((u) => personRow(db, u));
-    if (query.status === 'suspended') list = list.filter((p) => p.suspended);
-    if (query.status === 'pending') list = list.filter((p) => p.approvalStatus === 'pending');
-    if (query.status === 'active') list = list.filter((p) => !p.suspended && p.approvalStatus === 'approved');
-    list = list.filter((p) => matches(query.q, p.name, p.username, p.phoneMasked)).sort((a, b) => a.name.localeCompare(b.name));
+  const role = { '/admin/customers': 'customer', '/admin/partners': 'delivery', '/admin/shopkeepers': 'shopkeeper' }[path];
+  if (method === 'GET' && role) {
+    const digits = String(query.q || '').replace(/\D/g, '');
+    const list = db.users
+      .filter((u) => u.role === role && (!query.status || statusOf(u) === query.status))
+      .filter((u) => matches(query.q, u.fullName, u.username, STORE[u.storeId]?.name) || (digits.length >= 3 && u.phone.includes(digits)))
+      .map((u) => personRow(db, u))
+      .sort((a, b) => (query.sort === 'newest' ? String(b.createdAt || '').localeCompare(String(a.createdAt || '')) : 0) || a.name.localeCompare(b.name));
     return ok(paginate(list, query));
   }
-  m = /^\/admin\/users\/([^/]+)(\/suspend)?$/.exec(path);
+  m = /^\/admin\/users\/([^/]+)(?:\/(suspend|orders))?$/.exec(path);
   if (m) {
     const u = db.users.find((x) => x.id === decodeURIComponent(m[1]));
     if (!u) return fail(404, 'NOT_FOUND', 'User not found.');
-    if (method === 'GET' && !m[2]) {
-      const recent = realOrders(db).filter((o) => o.userId === u.id || o.delivery?.partnerId === u.id).slice(0, 10).map((o) => orderRow(db, o));
-      return ok({ ...personRow(db, u), recentOrders: recent });
-    }
-    if (method === 'POST' && m[2]) {
+    if (method === 'GET' && !m[2]) return ok(personDetail(db, u));
+    if (method === 'GET' && m[2] === 'orders') return ok(paginate(ordersOf(db, u).map((o) => orderRow(db, o)), query));
+    if (method === 'POST' && m[2] === 'suspend') {
       if (u.role === 'admin') return fail(403, 'FORBIDDEN', 'Admin accounts can’t be suspended here.');
       const suspend = Boolean(body.suspended);
+      const before = statusOf(u);
+      if (before === (suspend ? 'suspended' : 'active')) return ok(personDetail(db, u));
+      if (!['active', 'suspended'].includes(before)) return fail(409, 'INVALID_STATUS', 'Only approved accounts can be suspended or reactivated. Decide the application first.');
       const reason = String(body.reason || '').trim();
       if (suspend && reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Give a reason (3–300 characters).', { fieldErrors: { reason: 'Give a reason (3–300 characters).' } });
       u.suspended = suspend;
       u.suspendReason = suspend ? reason : null;
+      db.statusHistory = db.statusHistory || [];
+      db.statusHistory.unshift({ id: `h${db.statusHistory.length + 1}`, userId: u.id, from: before, to: statusOf(u), reason: reason || null, at: new Date().toISOString(), by: user.fullName });
       if (suspend) {
         revokeSessions(db, u.id);
-        if (db.partners?.[u.id]) db.partners[u.id].online = false;
+        applySuspension(db, u);
       }
+      syncCatalog(db);
       await save();
-      return ok(personRow(db, u));
+      return ok(personDetail(db, u));
     }
     return null;
   }
 
-  // ---- orders ----
-  if (method === 'GET' && path === '/admin/orders') {
-    let list = realOrders(db);
-    if (query.status && GROUPS[query.status]) list = list.filter((o) => GROUPS[query.status].includes(o.status));
-    if (query.storeId) list = list.filter((o) => o.store.id === query.storeId);
-    list = list.map((o) => orderRow(db, o)).filter((o) => matches(query.q, o.orderNumber, o.customerName, o.storeName));
-    return ok(paginate(list, query));
-  }
+  // ---- one order (the live list was removed from the admin panel) ----
   m = /^\/admin\/orders\/([^/]+)(\/cancel)?$/.exec(path);
   if (m) {
     const o = db.orders.find((x) => x.id === decodeURIComponent(m[1]));
@@ -293,16 +341,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
       if (!ADMIN_CANCELLABLE.includes(o.status)) return fail(409, 'CANNOT_CANCEL', 'Orders already picked up, delivered or closed can’t be cancelled.');
       const reason = String(body.reason || '').trim();
       if (reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Give a reason (3–300 characters).', { fieldErrors: { reason: 'Give a reason (3–300 characters).' } });
-      o.status = 'cancelled';
-      o.statusHistory.push({ status: 'cancelled', at: new Date().toISOString() });
-      o.cancelReason = reason;
-      o.cancelledBy = 'admin';
-      notify(db, o.userId, 'order_cancelled_admin', { title: 'Order cancelled', body: reason, params: { number: o.orderNumber, reason }, data: { orderId: o.id } });
-      o.canCancel = false;
-      if (db.deliveryOtps) delete db.deliveryOtps[o.id];
-      if (db.pickupOtps) delete db.pickupOtps[o.id];
-      refundIfPaid(o);
-      releaseStock(db, o);
+      cancelByAdmin(db, o, reason);
       await save();
       return ok(orderDetail(db, o));
     }
@@ -317,7 +356,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     isActive: c.isActive !== false,
     isNew: Boolean(c.isNew),
     sortOrder: c.sortOrder,
-    productCount: Object.values(PRODUCT).filter((p) => p.categoryId === c.id).length,
+    productCount: Object.values(PRODUCT).filter((p) => p.categoryId === c.id && !p.removed).length,
   });
   if (method === 'GET' && path === '/admin/categories') return ok(categoryList({ all: true }).map(categoryRow));
   if (method === 'POST' && path === '/admin/categories') {
@@ -359,42 +398,8 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     return ok(categoryList({ all: true }).map(categoryRow));
   }
 
-  if (method === 'GET' && path === '/admin/products') {
-    let list = Object.values(PRODUCT).map((p) => {
-      const invs = INVENTORY.filter((i) => i.productId === p.id);
-      const block = (db.productBlocks || {})[p.id];
-      return {
-        productId: p.id,
-        name: p.name,
-        brand: p.brand,
-        unitLabel: p.unitLabel,
-        categoryId: p.categoryId,
-        categoryName: CATEGORY[p.categoryId]?.name ?? '—',
-        isCustom: Boolean(p.isCustom),
-        storeName: p.isCustom ? STORE[invs[0]?.storeId]?.name ?? null : null,
-        storesCount: invs.length,
-        blocked: Boolean(block),
-        blockReason: block?.reason ?? null,
-      };
-    });
-    if (query.source === 'shop') list = list.filter((p) => p.isCustom);
-    if (query.source === 'catalogue') list = list.filter((p) => !p.isCustom);
-    if (query.status === 'blocked') list = list.filter((p) => p.blocked);
-    list = list.filter((p) => matches(query.q, p.name, p.brand, p.storeName)).sort((a, b) => Number(b.isCustom) - Number(a.isCustom) || a.name.localeCompare(b.name));
-    return ok(paginate(list, query));
-  }
-  const pm = /^\/admin\/products\/([^/]+)\/block$/.exec(path);
-  if (method === 'POST' && pm) {
-    const p = PRODUCT[decodeURIComponent(pm[1])];
-    if (!p) return fail(404, 'NOT_FOUND', 'Product not found.');
-    const reason = String(body.reason || '').trim();
-    if (body.blocked && reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Give a reason (3–300 characters).', { fieldErrors: { reason: 'Give a reason (3–300 characters).' } });
-    if (body.blocked) db.productBlocks[p.id] = { reason, at: new Date().toISOString(), by: user.id };
-    else delete db.productBlocks[p.id];
-    await save();
-    syncCatalog(db);
-    return ok({ productId: p.id, blocked: Boolean(body.blocked), blockReason: body.blocked ? reason : null });
-  }
+  const catalogue = await handleAdminCatalogue(user, method, path, { body, query }, paginate);
+  if (catalogue) return catalogue;
 
   // ---- settings & reports ----
   if (method === 'GET' && path === '/admin/settings') return ok({ ...settings, serviceRangeOptions: SERVICE_RANGE_OPTIONS });

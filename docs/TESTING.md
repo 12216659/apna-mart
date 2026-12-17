@@ -83,3 +83,9 @@ needs; each flow ends by logging out so the next one can assume the Login screen
   Jest mocks these out; only Maestro on a real dev build exercises the real native modules, and
   that hasn't been run yet (see above).
 - **Load/performance testing** — out of scope for this app's size so far.
+
+## Against the real backend
+
+- `cd frontend && npm run test:backend` starts `supabase/dev/server.mjs --test` (in memory, port 54331) and runs the app's API and screen suites on it instead of the mock. Output appears at the end (about 7 minutes).
+- `cd supabase && npm test` covers the backend's own rules: role checks on every admin endpoint, suspension effects, validation, audit trail.
+- `adminPanel.test.js` checks that admin changes reach customers, shops and partners; it runs in both modes.

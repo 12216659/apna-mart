@@ -25,7 +25,7 @@ function PrefRow({ prefKey, value, onChange, disabled }) {
         disabled={disabled}
         onValueChange={onChange}
         trackColor={{ true: colors.primary, false: colors.border }}
-        thumbColor={colors.surface}
+        thumbColor={colors.surface} activeThumbColor={colors.surface}
         accessibilityLabel={t(`notifSettings.keys.${prefKey}.title`)}
         testID={`pref-${prefKey}`}
       />

@@ -135,7 +135,10 @@ export default function HomeScreen({ navigation }) {
       productId: p.productId,
     });
   const openCategory = (c) => navigation.navigate('StoresTab', { categoryId: c.id });
-  const openBanner = (b) => (b.target?.type === 'category' ? openCategory({ id: b.target.id }) : navigation.navigate('StoresTab'));
+  const openBanner = ({ target }) => {
+    if (target?.type === 'store') openStore(target.id);
+    else if (target?.type === 'category') openCategory({ id: target.id });
+  };
 
   return (
     <View style={styles.root}>

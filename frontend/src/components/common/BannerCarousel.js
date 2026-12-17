@@ -46,13 +46,21 @@ export default function BannerCarousel({ banners = [], onPress }) {
         const tone = TONES[item.tone] || TONES.green;
         return (
           <PressableScale
-            onPress={() => onPress?.(item)}
-            accessibilityRole="button"
-            accessibilityLabel={[item.title, item.subtitle].filter(Boolean).join('. ')}
+            onPress={item.target ? () => onPress?.(item) : undefined}
+            disabled={!item.target}
+            accessibilityRole={item.target ? 'button' : 'text'}
+            accessibilityLabel={[item.promoLabel, item.title, item.subtitle].filter(Boolean).join('. ')}
             scaleTo={0.98}
             style={[styles.card, { width: cardWidth, backgroundColor: tone.bg }]}
           >
             <View style={styles.text}>
+              {item.promoLabel ? (
+                <View style={styles.promo}>
+                  <AppText variant="micro" weight="semibold" color={colors.dark} numberOfLines={1}>
+                    {item.promoLabel}
+                  </AppText>
+                </View>
+              ) : null}
               <AppText variant="h2" color={tone.fg} numberOfLines={2}>
                 {item.title}
               </AppText>
@@ -61,11 +69,13 @@ export default function BannerCarousel({ banners = [], onPress }) {
                   {item.subtitle}
                 </AppText>
               ) : null}
-              <View style={styles.cta}>
-                <AppText variant="label" color={colors.textOnPrimary}>
-                  {t('home.shopNow')}
-                </AppText>
-              </View>
+              {item.target ? (
+                <View style={styles.cta}>
+                  <AppText variant="label" color={colors.textOnPrimary}>
+                    {t('home.shopNow')}
+                  </AppText>
+                </View>
+              ) : null}
             </View>
             {item.imageUrl ? (
               <ImageWithFallback uri={item.imageUrl} style={styles.art} fallbackIcon={tone.icon} iconColor={tone.fg} />
@@ -92,10 +102,11 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   text: { flex: 1 },
+  promo: { alignSelf: 'flex-start', marginBottom: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.accent },
   sub: { marginTop: spacing.xs },
   cta: {
     alignSelf: 'flex-start',
-    marginTop: spacing.md,
+    marginTop: spacing.sm,
     backgroundColor: colors.dark,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,

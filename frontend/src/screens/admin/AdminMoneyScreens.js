@@ -197,7 +197,7 @@ export function AdminSettingsScreen() {
                 value={form.codEnabled}
                 onValueChange={(v) => setForm((f) => ({ ...f, codEnabled: v }))}
                 trackColor={{ true: colors.primary, false: colors.border }}
-                thumbColor={colors.surface}
+                thumbColor={colors.surface} activeThumbColor={colors.surface}
                 accessibilityLabel={t('admin.config.cod')}
                 testID="settings-cod"
               />

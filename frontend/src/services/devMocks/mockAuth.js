@@ -123,6 +123,7 @@ export async function load() {
   for (const seed of SEED_USERS) {
     const u = db.users.find((x) => x.username === seed.username);
     if (u && seed.storeId && !u.storeId) u.storeId = seed.storeId;
+    if (u && !u.createdAt) u.createdAt = '2026-01-05T09:00:00.000Z'; // a fixed sample registration date
     if (!u) db.users.push({ ...seed, id: `usr_${seed.username}`, passwordHash: await hash(DEV_PASSWORD), phoneVerified: true, email: null, avatarUrl: null });
   }
   return db;

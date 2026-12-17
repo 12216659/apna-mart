@@ -298,11 +298,13 @@ export default function CheckoutScreen({ navigation, route }) {
 
       <SafeAreaView edges={['bottom']} style={styles.barWrap}>
         <View style={styles.bar}>
-          <View style={styles.flex}>
+          <View style={styles.barTotal}>
             <AppText variant="caption" color={colors.textSecondary}>
               {t('checkout.toPay')}
             </AppText>
-            <AppText variant="h2">{formatCurrency(p.total)}</AppText>
+            <AppText variant="h2" numberOfLines={1}>
+              {formatCurrency(p.total)}
+            </AppText>
           </View>
           <Button
             title={failure?.kind === 'retry' ? t('common.retry') : cta}
@@ -322,6 +324,8 @@ export default function CheckoutScreen({ navigation, route }) {
                     expectedTotal: p.total,
                   })
             }
+            style={styles.barButton}
+            truncate
             testID="checkout-place"
           />
         </View>
@@ -370,6 +374,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.screen,
     backgroundColor: colors.background,
   },
+  barTotal: { flexGrow: 1, flexShrink: 0 }, // the amount never wraps; a long button label does
+  barButton: { flexShrink: 1 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

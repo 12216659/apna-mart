@@ -1,6 +1,6 @@
 // Notifications (F11): unread count for the bell badge, de-duplication (push + polling can both
 // deliver the same item), and an in-app banner when something new arrives while the app is open.
-// The server list is polled every 30 s while signed in; on a development build, Expo push also
+// The server list is polled every 30 s while signed in (not for admins: nothing there is time-critical); on a development build, Expo push also
 // delivers when the app is closed (see notificationService.enablePush).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
@@ -29,6 +29,7 @@ export function NotificationProvider({ children }) {
   const seenIds = useRef(new Set());
   const primed = useRef(false);
   const userId = user?.id;
+  const polls = user?.role !== 'admin';
 
   // Returns false for a notification id we've already handled (push + polling can both deliver it).
   const markSeen = useCallback((id) => {
@@ -58,13 +59,13 @@ export function NotificationProvider({ children }) {
       return undefined;
     }
     Promise.resolve().then(check);
-    const id = setInterval(check, POLL_MS);
+    const id = polls ? setInterval(check, POLL_MS) : null;
     const sub = AppState.addEventListener?.('change', (s) => s === 'active' && check());
     return () => {
       clearInterval(id);
       sub?.remove?.();
     };
-  }, [userId, check]);
+  }, [userId, polls, check]);
 
   const dismissLatest = useCallback(() => setLatest(null), []);
   const value = useMemo(() => ({ unreadCount, setUnreadCount, markSeen, refresh: check, latest, dismissLatest }), [unreadCount, markSeen, check, latest, dismissLatest]);

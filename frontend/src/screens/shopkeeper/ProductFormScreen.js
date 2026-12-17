@@ -5,7 +5,6 @@
 // the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useForm, Controller, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Screen, Skeleton, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
 import { useCategories } from '../../hooks/useCatalog';
+import useImageUpload from '../../hooks/useImageUpload';
 import { useShopMutations, useShopProduct } from '../../hooks/useShop';
 import * as shopService from '../../services/shopService';
 import { productSchema } from '../../validation/shopSchemas';
@@ -63,8 +63,6 @@ export default function ProductFormScreen({ navigation, route }) {
   const categories = useCategories();
   const { saveProduct, deleteProduct, adjustStock } = useShopMutations();
   const [formError, setFormError] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [imageError, setImageError] = useState('');
   const [confirm, setConfirm] = useState(null); // 'delete' | 'outOfStock'
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
@@ -77,34 +75,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const categoryId = useWatch({ control, name: 'categoryId' });
   const imageUrl = useWatch({ control, name: 'imageUrl' });
 
-  const pickImage = async (fromCamera) => {
-    setImageError('');
-    try {
-      const perm = fromCamera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        setImageError(t('shop.form.photoPermission'));
-        return;
-      }
-      const opts = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.5, base64: true };
-      const res = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-      if (res.canceled || !res.assets?.length) return;
-      const a = res.assets[0];
-      const dataUri = /^data:([^;]+);base64,(.*)$/.exec(a.uri || '');
-      const base64 = a.base64 || dataUri?.[2];
-      const contentType = a.mimeType || dataUri?.[1] || 'image/jpeg';
-      if (!base64) {
-        setImageError(t('shop.form.photoUnreadable'));
-        return;
-      }
-      setUploading(true);
-      const { imageUrl: url } = await shopService.uploadProductImage({ base64, contentType });
-      setValue('imageUrl', url, { shouldDirty: true });
-    } catch (e) {
-      setImageError(e?.fieldErrors?.image || errorMessage(e, t));
-    } finally {
-      setUploading(false);
-    }
-  };
+  const { pickImage, uploading, imageError } = useImageUpload(shopService.uploadProductImage, (url) => setValue('imageUrl', url, { shouldDirty: true }));
 
   const doDelete = async () => {
     try {
@@ -250,7 +221,7 @@ export default function ProductFormScreen({ navigation, route }) {
                 {value ? t('shop.form.visibleOn') : t('shop.form.visibleOff')}
               </AppText>
             </View>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} accessibilityLabel={t('shop.form.visible')} />
+            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} activeThumbColor={colors.surface} accessibilityLabel={t('shop.form.visible')} />
           </Card>
         )}
       />

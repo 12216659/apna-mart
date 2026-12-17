@@ -19,11 +19,13 @@ import { formatCurrency, formatDateTime } from '../../../utils/format';
 import { colors, radius, spacing } from '../../../theme';
 
 export default function OrderConfirmationScreen({ navigation, route }) {
-  const { orderId, justPlaced = false } = route.params || {};
+  const { orderId, justPlaced: fromCheckout = false } = route.params || {};
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const order = useOrder(orderId);
   const o = order.data;
+  // Cancelled while this page is open (by the shop or Apna Mart): show the order, not "Order placed!".
+  const justPlaced = fromCheckout && !['cancelled', 'rejected'].includes(o?.status);
 
   const goHome = () => navigation.navigate('CustomerTabs', { screen: 'HomeTab' });
   const goOrders = () => navigation.navigate('CustomerTabs', { screen: 'OrdersTab' });
@@ -52,6 +54,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
   }
 
   const isPickup = o.fulfilment === 'pickup';
+  const wasPaid = ['paid', 'refund_pending', 'refunded'].includes(o.payment?.status);
 
   return (
     <Screen padded={false}>
@@ -88,8 +91,8 @@ export default function OrderConfirmationScreen({ navigation, route }) {
             <View style={[styles.row, styles.gapMd]}>
               <Ionicons name="cash-outline" size={18} color={colors.primary} />
               <AppText variant="bodySm" style={styles.flex}>
-                {t(o.payment?.status === 'paid' ? 'orders.paidWith' : 'orders.payOnArrival', {
-                  amount: formatCurrency(o.payment?.status === 'paid' ? o.total : (o.payment?.amountDue ?? o.total)),
+                {t(wasPaid ? 'orders.paidWith' : 'orders.payOnArrival', {
+                  amount: formatCurrency(wasPaid ? o.total : (o.payment?.amountDue ?? o.total)),
                   method: t(`payment.method.${o.payment?.method}`, { defaultValue: o.payment?.label ?? '' }),
                 })}
               </AppText>

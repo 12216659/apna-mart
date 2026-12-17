@@ -49,11 +49,11 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 38 | Delivery completion + OTP entry | delivery | F8 | — | verify-otp | ☑ |
 | 39 | Delivery history | delivery | F8 | — | history | ☑ |
 | 40 | Admin login | admin | F10 | — | auth | ◐ (shared login; web httpOnly cookie = Q7) |
-| 41 | Admin dashboard | admin | F10 | — | admin/dashboard | ☑ (approvals queue + orders pipeline) |
+| 41 | Admin dashboard | admin | F10 | — | admin/dashboard | ☑ (counts + approvals queue) |
 | 42 | Customers | admin | F10 | — | admin/customers | ☑ |
-| 43 | Store approval | admin | F10 | — | admin/stores | ☑ |
-| 44 | Products & categories | admin | F10b | — | admin/products, categories | ☐ (F10b) |
-| 45 | Orders | admin | F10 | — | admin/orders | ☑ (incl. admin cancel) |
+| 43 | Shopkeepers & stores | admin | F10 | — | admin/shopkeepers, stores, applications | ☑ |
+| 44 | Products & categories | admin | F10b | — | admin/products, categories | ☑ (edit, hide, remove) |
+| 45 | Banners | admin | F10 | — | admin/banners | ☑ (the live orders list was removed; single orders open from a person or store) |
 | 46 | Delivery | admin | F10 | — | admin/delivery | ☑ |
 | 47 | Commissions | admin | F10 | — | admin/commissions | ☑ (in Settings + Reports) |
 | 48 | Reports | admin | F10 | — | reports | ☑ |

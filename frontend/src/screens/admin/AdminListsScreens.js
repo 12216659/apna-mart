@@ -1,26 +1,43 @@
-// Admin list pages (F10): Stores, Delivery partners, Customers, Orders. Each is a ledger with
-// quiet tabs + search; Stores and Partners start on their applications tab when any are pending.
-import { useState } from 'react';
+// Admin list pages: Shopkeepers (with their stores), Delivery partners, Customers. Each is a ledger with
+// quiet tabs + search; the first two start on their applications tab when any are pending.
+// route.params.tab opens a tab directly (dashboard cards).
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Chip, SearchBar, useToast } from '../../components/common';
 import { AdminList, AdminPage, AdminRow, AdminTabs, ReasonSheet } from '../../components/admin/AdminKit';
 import ApplicationRow from '../../components/admin/ApplicationRow';
-import StatusBadge from '../../components/order/StatusBadge';
 import { flattenPages } from '../../hooks/useCatalog';
 import useDebounce from '../../hooks/useDebounce';
 import { useAdminDashboard, useAdminList, useAdminMutations } from '../../hooks/useAdmin';
 import { useLanguage } from '../../context/LanguageContext';
 import { SEARCH_DEBOUNCE_MS } from '../../config/constants';
 import { errorMessage } from '../../utils/errorMessage';
-import { formatCurrency, formatDateTime, formatRange } from '../../utils/format';
+import { formatCurrency, formatDate, formatDateTime, formatRange } from '../../utils/format';
 import { colors, spacing } from '../../theme';
 
 function useSearch() {
   const [text, setText] = useState('');
   const q = useDebounce(text.trim(), SEARCH_DEBOUNCE_MS);
   return { text, setText, q: q || undefined };
+}
+
+/** The selected tab; a new `tab` param (from a dashboard card) wins over an earlier choice. */
+function useTab(route) {
+  const wanted = route?.params?.tab;
+  const [tab, setTab] = useState(wanted ?? null);
+  useEffect(() => {
+    if (wanted) Promise.resolve().then(() => setTab(wanted));
+  }, [wanted, route?.params]);
+  return [tab, setTab];
+}
+
+const ACCOUNT_TONE = { active: 'primary', pending: 'accent', suspended: 'danger', rejected: 'neutral' };
+/** Pending / Active / Suspended / Rejected. */
+export function AccountStatus({ status }) {
+  const { t } = useTranslation();
+  return <Chip label={t(`admin.accountStatus.${status}`)} tone={ACCOUNT_TONE[status] || 'neutral'} />;
 }
 
 // Store application filters (the backend derives `new` = pending and never opened, `suspended` =
@@ -168,27 +185,88 @@ function RangeRequests() {
   );
 }
 
-export function AdminStoresScreen({ navigation }) {
+/** Shopkeeper accounts with the state of their store. */
+function Shopkeepers({ status, navigation }) {
+  const { t } = useTranslation();
+  const s = useSearch();
+  const list = useAdminList('shopkeepers', { status, q: s.q });
+  return (
+    <>
+      <View style={styles.search}>
+        <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchShopkeepers')} testID="admin-shopkeeper-search" />
+      </View>
+      <AdminList
+        query={list}
+        items={flattenPages(list.data)}
+        empty={{ icon: 'person-outline', title: t('admin.empty.shopkeepers') }}
+        renderRow={(p) => (
+          <AdminRow
+            title={p.name}
+            subtitle={[p.store?.name, `@${p.username}`, p.phoneMasked].filter(Boolean).join(' · ')}
+            pill={<AccountStatus status={p.status} />}
+            meta={p.store ? [formatRange(p.store.effectiveRadiusMetres), t('admin.cat.products', { count: p.store.products })].join(' · ') : null}
+            onPress={() => navigation.navigate('AdminUserDetail', { id: p.id })}
+            testID={`shopkeeper-${p.id}`}
+          />
+        )}
+      />
+    </>
+  );
+}
+
+function Stores({ navigation }) {
+  const { t } = useTranslation();
+  const [filter, setFilter] = useState('all');
+  const s = useSearch();
+  const list = useAdminList('stores', { status: filter === 'all' ? undefined : filter, q: s.q });
+  return (
+    <>
+      <View style={styles.filters}>
+        {['all', 'active', 'inactive'].map((f) => (
+          <Chip key={f} label={t(`admin.store.filter.${f}`)} selected={filter === f} onPress={() => setFilter(f)} testID={`store-filter-${f}`} />
+        ))}
+      </View>
+      <View style={styles.search}>
+        <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchStores')} testID="admin-store-search" />
+      </View>
+      <AdminList
+        query={list}
+        items={flattenPages(list.data)}
+        empty={{ icon: 'storefront-outline', title: t('admin.empty.stores') }}
+        renderRow={(st) => (
+          <AdminRow
+            title={st.name}
+            subtitle={[st.owner?.name, st.category, st.address].filter(Boolean).join(', ')}
+            pill={<Chip label={!st.isLive ? t('admin.store.hiddenStore') : st.isOpen ? t('store.open') : t('store.closed')} tone={!st.isLive ? 'danger' : st.isOpen ? 'primary' : 'neutral'} />}
+            meta={[st.effectiveRadiusMetres ? formatRange(st.effectiveRadiusMetres) : null, t('admin.ordersCount', { count: st.orders })].filter(Boolean).join(' · ')}
+            onPress={() => navigation.navigate('AdminStoreDetail', { id: st.id })}
+            testID={`store-${st.id}`}
+          />
+        )}
+      />
+    </>
+  );
+}
+
+export function AdminStoresScreen({ navigation, route }) {
   const { t } = useTranslation();
   const dash = useAdminDashboard();
   const pending = dash.data?.pending?.stores ?? 0;
   const rangePending = dash.data?.pending?.rangeRequests ?? 0;
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useTab(route);
   const current = tab ?? (pending ? 'applications' : rangePending ? 'range' : 'active');
   const [appFilter, setAppFilter] = useState('open');
-  const s = useSearch();
-  const list = useAdminList('stores', { status: current === 'inactive' ? 'inactive' : 'active', q: s.q });
-  const items = flattenPages(list.data);
   return (
-    <AdminPage title={t('admin.stores')} subtitle={t('admin.storesHint')}>
+    <AdminPage title={t('admin.shopkeepers')} subtitle={t('admin.storesHint')} refreshing={dash.isRefetching} onRefresh={dash.refetch}>
       <AdminTabs
         value={current}
         onChange={setTab}
         tabs={[
           { key: 'applications', label: t('admin.tabs.applications'), badge: pending || null },
-          { key: 'range', label: t('admin.tabs.rangeRequests'), badge: rangePending || null },
           { key: 'active', label: t('admin.tabs.active') },
-          { key: 'inactive', label: t('admin.tabs.inactive') },
+          { key: 'suspended', label: t('admin.tabs.suspended') },
+          { key: 'stores', label: t('admin.stores') },
+          { key: 'range', label: t('admin.tabs.rangeRequests'), badge: rangePending || null },
         ]}
       />
       {current === 'range' ? (
@@ -202,40 +280,25 @@ export function AdminStoresScreen({ navigation }) {
           </View>
           <Applications type="store" status={appFilter} onOpen={(app) => navigation.navigate('AdminApplicationDetail', { id: app.id })} />
         </>
+      ) : current === 'stores' ? (
+        <Stores navigation={navigation} />
       ) : (
-        <>
-          <View style={styles.search}>
-            <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchStores')} testID="admin-store-search" />
-          </View>
-          <AdminList
-            query={list}
-            items={items}
-            empty={{ icon: 'storefront-outline', title: t('admin.empty.stores') }}
-            renderRow={(st) => (
-              <AdminRow
-                title={st.name}
-                subtitle={[st.owner?.name, st.category, st.address].filter(Boolean).join(', ')}
-                pill={<Chip label={st.isOpen ? t('store.open') : t('store.closed')} tone={st.isOpen ? 'primary' : 'neutral'} />}
-                meta={[st.effectiveRadiusMetres ? formatRange(st.effectiveRadiusMetres) : null, t('admin.ordersCount', { count: st.orders })].filter(Boolean).join(' · ')}
-                onPress={() => navigation.navigate('AdminStoreDetail', { id: st.id })}
-                testID={`store-${st.id}`}
-              />
-            )}
-          />
-        </>
+        <Shopkeepers key={current} status={current} navigation={navigation} />
       )}
     </AdminPage>
   );
 }
 
-export function AdminPartnersScreen({ navigation }) {
+const DELIVERY_TONE = { available: 'primary', delivering: 'accent', offline: 'neutral', not_eligible: 'danger' };
+
+export function AdminPartnersScreen({ navigation, route }) {
   const { t } = useTranslation();
   const dash = useAdminDashboard();
   const pending = dash.data?.pending?.partners ?? 0;
-  const [tab, setTab] = useState(null);
+  const [tab, setTab] = useTab(route);
   const current = tab ?? (pending ? 'applications' : 'active');
   const s = useSearch();
-  const list = useAdminList('partners', { status: current === 'suspended' ? 'suspended' : 'active', q: s.q });
+  const list = useAdminList('partners', { status: ['suspended', 'rejected'].includes(current) ? current : 'active', q: s.q });
   const items = flattenPages(list.data);
   return (
     <AdminPage title={t('admin.delivery')} subtitle={t('admin.partnersHint')}>
@@ -246,6 +309,7 @@ export function AdminPartnersScreen({ navigation }) {
           { key: 'applications', label: t('admin.tabs.applications'), badge: pending || null },
           { key: 'active', label: t('admin.tabs.active') },
           { key: 'suspended', label: t('admin.tabs.suspended') },
+          { key: 'rejected', label: t('admin.tabs.rejected') },
           { key: 'decided', label: t('admin.tabs.decided') },
         ]}
       />
@@ -254,7 +318,7 @@ export function AdminPartnersScreen({ navigation }) {
       ) : (
         <>
           <View style={styles.search}>
-            <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchPeople')} />
+            <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchPeople')} testID="admin-partner-search" />
           </View>
           <AdminList
             query={list}
@@ -263,10 +327,11 @@ export function AdminPartnersScreen({ navigation }) {
             renderRow={(p) => (
               <AdminRow
                 title={p.name}
-                subtitle={[p.phoneMasked, p.vehicle ? `${t(`rider.vehicles.${p.vehicle.type}`)} ${p.vehicle.number || ''}`.trim() : null].filter(Boolean).join(', ')}
-                pill={p.suspended ? <Chip label={t('admin.suspended')} tone="danger" /> : <Chip label={p.online ? t('admin.online') : t('admin.offline')} tone={p.online ? 'primary' : 'neutral'} />}
+                subtitle={[`@${p.username}`, p.phoneMasked, p.vehicle ? `${t(`rider.vehicles.${p.vehicle.type}`)} ${p.vehicle.number || ''}`.trim() : null].filter(Boolean).join(' · ')}
+                pill={p.status === 'active' ? <Chip label={t(`admin.deliveryState.${p.deliveryState}`)} tone={DELIVERY_TONE[p.deliveryState]} /> : <AccountStatus status={p.status} />}
                 meta={t('admin.deliveriesCount', { count: p.deliveries })}
                 onPress={() => navigation.navigate('AdminUserDetail', { id: p.id })}
+                testID={`partner-${p.id}`}
               />
             )}
           />
@@ -278,16 +343,18 @@ export function AdminPartnersScreen({ navigation }) {
 
 export function AdminCustomersScreen({ navigation }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState('active');
+  const { lang } = useLanguage();
+  const [tab, setTab] = useState('all');
   const s = useSearch();
-  const list = useAdminList('customers', { status: tab, q: s.q });
+  const list = useAdminList('customers', { status: tab === 'all' ? undefined : tab, q: s.q, sort: 'newest' });
   const items = flattenPages(list.data);
   return (
-    <AdminPage title={t('admin.customers')}>
+    <AdminPage title={t('admin.customers')} subtitle={t('admin.customersHint')}>
       <AdminTabs
         value={tab}
         onChange={setTab}
         tabs={[
+          { key: 'all', label: t('admin.tabs.all') },
           { key: 'active', label: t('admin.tabs.active') },
           { key: 'suspended', label: t('admin.tabs.suspended') },
         ]}
@@ -302,47 +369,11 @@ export function AdminCustomersScreen({ navigation }) {
         renderRow={(c) => (
           <AdminRow
             title={c.name}
-            subtitle={[`@${c.username}`, c.phoneMasked].join(', ')}
-            pill={c.suspended ? <Chip label={t('admin.suspended')} tone="danger" /> : null}
-            meta={formatCurrency(c.spent)}
+            subtitle={[`@${c.username}`, c.phoneMasked, t('admin.user.joined', { date: formatDate(c.createdAt, lang) })].join(' · ')}
+            pill={c.status === 'active' ? null : <AccountStatus status={c.status} />}
+            meta={`${t('admin.ordersCount', { count: c.orders })} · ${formatCurrency(c.spent)}`}
             onPress={() => navigation.navigate('AdminUserDetail', { id: c.id })}
             testID={`customer-${c.id}`}
-          />
-        )}
-      />
-    </AdminPage>
-  );
-}
-
-export function AdminOrdersScreen({ navigation }) {
-  const { t } = useTranslation();
-  const { lang } = useLanguage();
-  const [tab, setTab] = useState('active');
-  const s = useSearch();
-  const list = useAdminList('orders', { status: tab === 'all' ? undefined : tab, q: s.q });
-  const items = flattenPages(list.data);
-  return (
-    <AdminPage title={t('admin.orders')}>
-      <AdminTabs
-        value={tab}
-        onChange={setTab}
-        tabs={['active', 'completed', 'cancelled', 'all'].map((k) => ({ key: k, label: t(`admin.tabs.${k}`) }))}
-      />
-      <View style={styles.search}>
-        <SearchBar value={s.text} onChangeText={s.setText} placeholder={t('admin.searchOrders')} testID="admin-order-search" />
-      </View>
-      <AdminList
-        query={list}
-        items={items}
-        empty={{ icon: 'receipt-outline', title: t('admin.empty.orders') }}
-        renderRow={(o) => (
-          <AdminRow
-            title={`#${o.orderNumber}  ${o.storeName}`}
-            subtitle={t('admin.orderLine', { customer: o.customerName, time: formatDateTime(o.placedAt, lang), how: t(`shop.fulfilment.${o.fulfilment}`) })}
-            pill={<StatusBadge status={o.status} />}
-            meta={formatCurrency(o.total)}
-            onPress={() => navigation.navigate('AdminOrderDetail', { id: o.id })}
-            testID={`order-${o.id}`}
           />
         )}
       />

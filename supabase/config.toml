@@ -1,0 +1,5 @@
+project_id = "apna-mart"
+
+# The app uses its own sessions, checked against the database on every request (functions/api/session.js).
+[functions.api]
+verify_jwt = false

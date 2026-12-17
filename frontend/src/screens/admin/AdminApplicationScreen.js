@@ -113,7 +113,7 @@ export default function AdminApplicationScreen({ navigation, route }) {
   if (q.isLoading) return <Loading title={t('admin.app.title')} back={back} />;
   if (q.error || !a)
     return (
-      <AdminPage title={t('admin.app.title')} actions={back}>
+      <AdminPage detail title={t('admin.app.title')} actions={back}>
         {q.error?.code === 'NOT_FOUND' ? <EmptyState icon="document-text-outline" title={t('admin.app.notFound')} body="" /> : <ErrorState error={q.error} onRetry={q.refetch} />}
       </AdminPage>
     );
@@ -146,7 +146,7 @@ export default function AdminApplicationScreen({ navigation, route }) {
   const mapUrl = `https://www.openstreetmap.org/?mlat=${a.store.latitude}&mlon=${a.store.longitude}#map=18/${a.store.latitude}/${a.store.longitude}`;
 
   return (
-    <AdminPage
+    <AdminPage detail
       title={a.store.name}
       subtitle={t('admin.app.subtitle', { ref: a.reference, time: a.submittedAt ? formatDateTime(a.submittedAt, lang) : '—' })}
       actions={

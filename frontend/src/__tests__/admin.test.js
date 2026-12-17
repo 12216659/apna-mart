@@ -61,7 +61,8 @@ describe('access', () => {
     await switchTo('admin_dev');
     const d = await admin.getDashboard();
     expect(d.pending).toEqual({ stores: 1, partners: 1, rangeRequests: 0 }); // seeded shop_pending + rider_pending
-    expect(d.pipeline.map((p) => p.key)).toEqual(['placed', 'accepted', 'ready', 'withPartner']);
+    expect(d.stats).toMatchObject({ users: { suspended: 0 }, stores: { total: 4, active: 4, suspended: 0 }, partners: { total: 1, active: 1 }, products: { blocked: 0 }, banners: { total: 2, active: 2 } });
+    expect(d).not.toHaveProperty('pipeline'); // live orders are not part of the admin panel
   });
 });
 
@@ -210,6 +211,9 @@ describe('AdminDashboardScreen', () => {
     await render(<AdminDashboardScreen navigation={{ navigate }} />, { wrapper: providers });
     expect(await settleUntil(() => screen.queryByText('Corner Kirana (dev sample)'))).toBeTruthy();
     expect(screen.getByText('Pending Rider')).toBeTruthy();
+    expect(screen.queryByText('Orders right now')).toBeNull();
+    fireEvent.press(screen.getByTestId('stat-stores'));
+    expect(navigate).toHaveBeenCalledWith('AdminStores', { tab: 'stores' });
     expect(screen.queryByTestId('approve-app_seed_store')).toBeNull(); // a store needs a username → detail page
     fireEvent.press(screen.getByTestId('view-app_seed_store'));
     expect(navigate).toHaveBeenCalledWith('AdminApplicationDetail', { id: 'app_seed_store' });

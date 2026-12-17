@@ -150,7 +150,7 @@ export default function ShopProductsScreen({ navigation }) {
                     onValueChange={() => toggle(item)}
                     disabled={saveProduct.isPending || item.isBlocked}
                     trackColor={{ true: colors.primary, false: colors.border }}
-                    thumbColor={colors.surface}
+                    thumbColor={colors.surface} activeThumbColor={colors.surface}
                     accessibilityLabel={t('shop.products.visibleNamed', { name: item.name })}
                   />
                   <AppText variant="micro" color={colors.textSecondary}>
