@@ -78,6 +78,7 @@ export const publicUser = (u) => ({
   approvalNote: u.status === 'rejected' ? u.status_reason : null,
   suspended: u.status === 'suspended',
   mustChangePassword: u.must_change_password,
+  hasPassword: Boolean(u.password_hash),
   createdAt: iso(u.created_at),
 });
 

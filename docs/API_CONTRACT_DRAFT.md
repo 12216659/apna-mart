@@ -294,7 +294,7 @@ Every `/shopkeeper/*` endpoint except `register` needs a session whose user has 
 `GET /shopkeeper/store` → `{ id, name, category, address, latitude, longitude, phone, isOpen, hours: [{ day: "mon".."sun", open: "HH:MM", close: "HH:MM", closed }] (always 7, Mon first), hoursLabel, minOrderAmount, serviceRadiusMetres, delivery: { available, fee, feeLabel, description }, pickup: { available, instructions } }`.
 `PATCH /shopkeeper/store` — any of `name` (2–60), `phone`, `availability` (`open|closed|temporarily_unavailable`; `isOpen: true|false` still accepted and maps to open/closed), `minOrderAmount` (0–5000, integer ₹), `hours` (all 7 days; open < close), `delivery: { available, fee (0–200), description (≤120) }`, `pickup: { available, instructions (≤200) }`. At least one of delivery/pickup must stay available. Address and map location are **not** editable here (moving a store needs admin re-approval because it changes who the store serves). `serviceRadiusMetres` is refused here (400, `fieldErrors.serviceRadiusMetres`): range changes go through `POST /shopkeeper/store/service-range`. 400 `VALIDATION_ERROR` with `fieldErrors` (`name`, `phone`, `minOrderAmount`, `hours`, `deliveryFee`, `deliveryDescription`, `pickupInstructions`, `pickup`).
 
-### Products & inventory
+### Products & stock
 ```json
 // ShopProduct = StoreProduct + 
 { "isActive": true, "lowStockThreshold": 5, "isLowStock": false, "isCustom": false, "subcategory": null, "imageUrl": "https://…" }
@@ -315,6 +315,17 @@ Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: t
 History reasons also include `initial` (opening stock), `order` (−qty when a customer order is placed), `order_cancelled` (+qty when the shop rejects an order) and `deleted`.
 
 **Stock filters:** `in` = stock > 0 · `low` = 0 < stock ≤ threshold (subset of `in`) · `out` = stock 0. "Mark out of stock" in the app is a stock change of `−availableQuantity` with reason `correction`, so it stays in the history. "Add stock" / "Refill" is the same endpoint with reason `restock`.
+
+#### Products in several sizes
+Only products a shop adds itself. Each size is a product of its own (own `productId`, price, MRP, stock, stock history), linked to the others; name, brand, category, description, subcategory and photo are shared. 2–10 sizes, names unique within the product (case ignored).
+
+- **Create:** `POST /shopkeeper/products` with `sizes: [{ unitLabel, price, mrp?, stock, lowStockThreshold?, isActive? }]` instead of `unitLabel, price, mrp, stock`.
+- **Change:** `PATCH /shopkeeper/products/:id` with shared details and/or `sizes`. An entry with an `id` changes that size (send only what changes; stock goes through `/stock`), one without an `id` adds a size. Sizes left out stay as they are. All or nothing. Also turns a one-size product into several. Without `sizes`, the number fields and `unitLabel` change only that size; shared details change every size.
+- **Remove:** `DELETE /shopkeeper/products/:id` removes that size; `?sizes=all` removes the product.
+- **Errors:** `fieldErrors` keys are `sizes` (count, removed meanwhile, catalogue product) or `sizes.<index>.<field>`.
+- **ShopProduct** gains `sizes: [{ id, productId, unitLabel, price, mrp, availableQuantity, stockStatus, lowStockThreshold, isLowStock, isActive }]` (hidden ones included; `[]` = one size). The shop's list has one row per product; a filter matches when any size does. Dashboard `totals.products` / `activeProducts` count products; `lowStock` and `outOfStock` count sizes.
+- **StoreProduct** gains `variants: [{ id, productId, unitLabel, price, mrp, stockStatus, availableQuantity }]` (sizes on sale, this one included; `[]` = one size). Home, store and search lists have one entry per product: the cheapest size in stock (on Home, the size with the best deal or most stock). Cart and orders use the chosen size's `productId`; the limit per order applies to each size.
+- **Admin:** one row per product with `sizesCount` (0 = one size); detail adds `sizes`. `unitLabel` and `mrp` edits apply to that size, other edits to all; block and remove cover every size, and a size added later inherits a block.
 
 **Delete:** soft delete (`store_products.deleted_at`): hidden from the shop list and customers, dropped from carts at checkout, kept for past orders and history. Every product route filters `store_id = user.storeId`, so a shop can never read, edit, stock or delete another store's product (404).
 
@@ -614,3 +625,30 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 
 ## Later phases
 Store, product, cart, order, delivery, shopkeeper and admin endpoints are listed in `ARCHITECTURE.md` §5 and will be detailed here as each phase is built.
+
+## Customer account, support and ratings
+
+Customers only, unless noted. Codes are 6 digits by SMS, last 5 minutes, allow 5 tries and work once; at most 10 per number per hour (429 `RATE_LIMITED`). "User" is the user object above, which also has `hasPassword`.
+
+| Method & path | Body | Success `data` | Errors |
+|---|---|---|---|
+| `PATCH /users/me` | `{ fullName?, username? }` | User | 409 `USERNAME_TAKEN` · 409 `USERNAME_CHANGE_TOO_SOON` (once per 30 days) |
+| `POST /users/me/avatar` | `{ base64, contentType }` (≤ 1 MB) | User | 400 · 413 `FILE_TOO_LARGE` |
+| `DELETE /users/me/avatar` | – | User | |
+| `POST /users/me/phone` | `{ phone }` | OTP object (sent to the **new** number) | 429 `OTP_RESEND_TOO_SOON` |
+| `POST /users/me/phone/confirm` | `{ verificationId, code }` | new tokens + `user`; all other sessions end | 409 `PHONE_EXISTS` (only after the code is right) |
+| `POST /users/me/code` | `{ purpose: "set_password" \| "delete_account" }` | OTP object (sent to the account's number) | 409 `ACTIVE_ORDERS` |
+| `POST /users/me/password` | `{ newPassword, verificationId, code }` | new tokens + `user` | 409 `PASSWORD_EXISTS` (then use `/auth/password/change`) |
+| `POST /users/me/delete` | `{ verificationId, code }` | `{ deleted: true }` | 409 `ACTIVE_ORDERS` |
+| `POST /orders/:id/review` | `{ rating: 1–5 }` | the order, with `rating` and `canReview` | 409 `ORDER_NOT_COMPLETED` · 409 `REVIEW_CLOSED` (30 days after completion) |
+| `GET /support` (anyone) | – | `{ phone, email, hours }`, null when not set | |
+| `GET /support/requests` (any signed-in role) | – | own requests with replies, paged | |
+| `POST /support/requests` (any signed-in role) | `{ topic: "order" \| "payment" \| "account" \| "feedback" \| "other", message, orderId? }` | the request (201) | 404 (not your order) · 429 (10 per day) |
+
+Admins: `GET /admin/support?status=open|answered|closed|all`, `GET /admin/support/:id`, `POST /admin/support/:id/reply` `{ reply }`, `POST /admin/support/:id/close`. `PATCH /admin/settings` also takes `supportPhone`, `supportEmail` and `supportHours`. The Admin Panel has no screens for these yet.
+
+Deleting an account removes the profile, addresses, carts, favourites, notifications and support requests. Orders stay for the shops' records without the name, exact address or instructions.
+
+## Live updates
+
+`GET /notifications/live` → `{ url, key, topic }` for Supabase Realtime (broadcast event `changed`, empty payload), or `topic: null` where it isn't available (local server, mock). The message only means "ask the API again": no data travels over Realtime. The app keeps polling as a fallback. The project's Realtime settings must allow public channels (the default).

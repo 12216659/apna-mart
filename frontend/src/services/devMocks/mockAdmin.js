@@ -6,8 +6,8 @@
 // commission and partner payout used everywhere else.
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, homeBanners, platformSettings, syncCatalog } from './mockCatalog';
-import { handleAdminCatalogue } from './mockAdminCatalogue';
+import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, homeBanners, onePerProduct, platformSettings, syncCatalog } from './mockCatalog';
+import { handleAdminCatalogue, isFirstSize } from './mockAdminCatalogue';
 import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
 import { deliveryView } from './mockOrders';
 import { adminStoreApplication, handleAdminStoreApplications } from './mockShopApplications';
@@ -96,7 +96,7 @@ function storeRow(db, s) {
     owner: owner ? { id: owner.id, name: owner.fullName, phoneMasked: maskPhone(owner.phone), suspended: Boolean(owner.suspended) } : null,
     orders: orders.length,
     gmv: orders.filter((o) => GROUPS.completed.includes(o.status)).reduce((n, o) => n + o.total, 0),
-    products: INVENTORY.filter((i) => i.storeId === s.id && !i.deleted).length,
+    products: onePerProduct(INVENTORY.filter((i) => i.storeId === s.id && !i.deleted)).length,
   };
 }
 
@@ -196,7 +196,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const accounts = (role, ...statuses) => people.filter((u) => u.role === role && (!statuses.length || statuses.includes(statusOf(u)))).length;
     const stores = Object.values(STORE).map((s) => storeRow(db, s));
     const liveStores = stores.filter((s) => s.isLive).length;
-    const products = Object.values(PRODUCT).filter((p) => !p.removed);
+    const products = Object.values(PRODUCT).filter((p) => !p.removed && isFirstSize(p));
     const banners = homeBanners(db);
     return ok({
       stats: {
@@ -356,7 +356,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     isActive: c.isActive !== false,
     isNew: Boolean(c.isNew),
     sortOrder: c.sortOrder,
-    productCount: Object.values(PRODUCT).filter((p) => p.categoryId === c.id && !p.removed).length,
+    productCount: Object.values(PRODUCT).filter((p) => p.categoryId === c.id && !p.removed && isFirstSize(p)).length,
   });
   if (method === 'GET' && path === '/admin/categories') return ok(categoryList({ all: true }).map(categoryRow));
   if (method === 'POST' && path === '/admin/categories') {

@@ -135,6 +135,27 @@ export function categoryList({ all = false } = {}) {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
+// ---- products sold in several sizes: each size is its own product, linked by variantGroupId ----
+/** The same for every size of one product. */
+export const familyOf = (productId) => PRODUCT[productId]?.variantGroupId || productId;
+/** The sizes of a product among `list`, in order; empty when there is only one. */
+export function sizesOf(productId, list) {
+  if (!PRODUCT[productId]?.variantGroupId) return [];
+  const sizes = list.filter((i) => familyOf(i.productId) === familyOf(productId)).sort((a, b) => PRODUCT[a.productId].variantPosition - PRODUCT[b.productId].variantPosition);
+  return sizes.length > 1 ? sizes : [];
+}
+const positionOf = (i) => PRODUCT[i.productId].variantPosition || 0;
+const shownSize = (a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0) || a.price - b.price || positionOf(a) - positionOf(b);
+/** One size stands for its product in a list: in stock first, then the cheapest. */
+export function onePerProduct(list, better = shownSize) {
+  const key = (i) => `${i.storeId}|${familyOf(i.productId)}`;
+  const best = new Map();
+  list.forEach((i) => {
+    if (!best.has(key(i)) || better(i, best.get(key(i))) < 0) best.set(key(i), i);
+  });
+  return list.filter((i) => best.get(key(i)) === i);
+}
+
 const point = (q) => {
   const latitude = Number(q.lat);
   const longitude = Number(q.lng);
@@ -199,6 +220,15 @@ export function storeProduct(inv) {
     stockStatus: stockStatus(inv.availableQuantity),
     availableQuantity: inv.availableQuantity,
     maxPerOrder: 10,
+    variants: sizesOf(inv.productId, liveInventory()).map((i) => ({
+      id: i.id,
+      productId: i.productId,
+      unitLabel: PRODUCT[i.productId].unitLabel,
+      price: i.price,
+      mrp: i.mrp ?? PRODUCT[i.productId].mrp,
+      stockStatus: stockStatus(i.availableQuantity),
+      availableQuantity: i.availableQuantity,
+    })),
   };
 }
 
@@ -307,7 +337,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
     const popular = liveInventory().filter((i) => ids.has(i.storeId) && i.availableQuantity > 0)
       .sort((a, b) => b.availableQuantity - a.availableQuantity)
-      .filter((i, idx, arr) => arr.findIndex((x) => x.productId === i.productId) === idx)
+      .filter((i, idx, arr) => arr.findIndex((x) => familyOf(x.productId) === familyOf(i.productId)) === idx)
       .slice(0, 10)
       .map(storeProduct);
     // Top deals of the last 5 days (contract). The mock has no price history, so it ranks the
@@ -317,7 +347,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
       .map(storeProduct)
       .filter((sp) => off(sp) > 0)
       .sort((a, b) => off(b) - off(a))
-      .filter((sp, idx, arr) => arr.findIndex((x) => x.productId === sp.productId) === idx)
+      .filter((sp, idx, arr) => arr.findIndex((x) => familyOf(x.productId) === familyOf(sp.productId)) === idx)
       .slice(0, 5);
     return ok({
       banners: stores.length ? banners() : [],
@@ -356,6 +386,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
     if (query.q) list = list.filter((i) => matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`, query.q));
     if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
+    list = onePerProduct(list);
     const inStockFirst = (a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0);
     if (query.sort === 'price_asc') list = list.sort((a, b) => inStockFirst(a, b) || a.price - b.price);
     else if (query.sort === 'price_desc') list = list.sort((a, b) => inStockFirst(a, b) || b.price - a.price);
@@ -380,7 +411,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     const ids = new Set(stores.filter((s) => s.isOpen).map((s) => s.id));
     let list = liveInventory().filter((i) => ids.has(i.storeId) && matches(`${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''} ${CATEGORY[PRODUCT[i.productId].categoryId].name}`, q));
     if (truthy(query.inStock)) list = list.filter((i) => i.availableQuantity > 0);
-    let items = list.map((i) => ({ ...storeProduct(i), distanceMetres: Math.round(distanceMetres(at, STORE[i.storeId])) }));
+    let items = onePerProduct(list).map((i) => ({ ...storeProduct(i), distanceMetres: Math.round(distanceMetres(at, STORE[i.storeId])) }));
     if (query.sort === 'price_asc') items = items.sort((a, b) => a.price - b.price);
     else if (query.sort === 'price_desc') items = items.sort((a, b) => b.price - a.price);
     else if (query.sort === 'distance') items = items.sort((a, b) => a.distanceMetres - b.distanceMetres);

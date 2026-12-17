@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react-native';
 import { LanguageProvider } from '../context/LanguageContext';
 
 import '../i18n';
+import api from '../services/apiClient';
 import * as auth from '../services/authService';
 import * as shop from '../services/shopService';
 import * as cart from '../services/cartService';
@@ -26,6 +27,11 @@ jest.setTimeout(30000);
 
 const STORE = 'st_dev2'; // owned by shop_dev
 const OTHER_STORE = 'st_dev1';
+// The app has no stock history screen; the backend still records every change.
+const stockHistory = async (id) => {
+  const res = await api.get(`/shopkeeper/products/${id}/stock-history`);
+  return (res.data ?? res).items;
+};
 const asCustomer = () => auth.login({ identifier: 'customer_dev', password: DEV_PASSWORD });
 const asShop = () => auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
 const switchTo = async (login) => {
@@ -105,7 +111,7 @@ describe('products', () => {
     const p = (await shop.getProducts({ stock: 'in', pageSize: 1 })).items[0];
     const after = await shop.adjustStock(p.id, { change: -p.availableQuantity, reason: 'correction', note: 'Marked out of stock' });
     expect(after.availableQuantity).toBe(0);
-    expect((await shop.getStockHistory(p.id)).items[0]).toMatchObject({ change: -p.availableQuantity, reason: 'correction', balance: 0 });
+    expect((await stockHistory(p.id))[0]).toMatchObject({ change: -p.availableQuantity, reason: 'correction', balance: 0 });
     await switchTo(asCustomer);
     expect((await stores.getStoreProduct(STORE, p.productId, DEV_AREA)).availableQuantity).toBe(0);
   });

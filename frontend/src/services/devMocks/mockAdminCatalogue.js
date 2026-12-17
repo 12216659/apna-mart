@@ -1,7 +1,7 @@
 // DEV-ONLY fake admin endpoints for banners, products and photo uploads (docs/API_CONTRACT_DRAFT.md).
 // The real ones are in supabase/functions/api/admin.js; both run the same contract suites.
 import { fail, load, ok, save } from './mockAuth';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, homeBanners, stockStatus, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, familyOf, homeBanners, stockStatus, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 
 const invalid = (fieldErrors) => fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
@@ -76,8 +76,18 @@ async function handleBanners(db, method, path, body) {
 const live = () => Object.values(PRODUCT).filter((p) => !p.removed);
 const sameAs = (p) => live().some((x) => x.id !== p.id && x.name.toLowerCase() === p.name.toLowerCase() && x.unitLabel.toLowerCase() === p.unitLabel.toLowerCase());
 
+/** Every size of a product, in order (just the product itself when it has one size). */
+const familyIds = (p) =>
+  live()
+    .filter((x) => familyOf(x.id) === familyOf(p.id))
+    .sort((a, b) => (a.variantPosition || 0) - (b.variantPosition || 0))
+    .map((x) => x.id);
+/** A product sold in several sizes is listed once, as its first size. */
+export const isFirstSize = (p) => !p.variantGroupId || familyIds(p)[0] === p.id;
+
 function productRow(db, p, storeId) {
-  const invs = INVENTORY.filter((i) => i.productId === p.id && !i.deleted && (!storeId || i.storeId === storeId));
+  const ids = familyIds(p);
+  const invs = INVENTORY.filter((i) => ids.includes(i.productId) && !i.deleted && (!storeId || i.storeId === storeId));
   const owner = p.isCustom ? INVENTORY.find((i) => i.productId === p.id)?.storeId : null;
   const prices = invs.map((i) => i.price);
   const block = db.productBlocks[p.id];
@@ -92,7 +102,8 @@ function productRow(db, p, storeId) {
     categoryName: CATEGORY[p.categoryId]?.name ?? '—',
     isCustom: Boolean(p.isCustom),
     storeName: STORE[owner]?.name ?? null,
-    storesCount: invs.length,
+    sizesCount: new Set(invs.map((i) => i.productId)).size > 1 ? new Set(invs.map((i) => i.productId)).size : 0, // 0 = sold in one size
+    storesCount: new Set(invs.map((i) => i.storeId)).size,
     minPrice: prices.length ? Math.min(...prices) : null,
     maxPrice: prices.length ? Math.max(...prices) : null,
     stock: invs.reduce((n, i) => n + i.availableQuantity, 0),
@@ -101,26 +112,40 @@ function productRow(db, p, storeId) {
     blockReason: block?.reason ?? null,
   };
 }
-const productDetail = (db, p) => ({
+const productDetail = (db, p) => {
+  const ids = familyIds(p);
+  const invs = INVENTORY.filter((i) => ids.includes(i.productId) && !i.deleted).sort((a, b) => ids.indexOf(a.productId) - ids.indexOf(b.productId));
+  const stores = invs.filter((i, n) => invs.findIndex((x) => x.storeId === i.storeId) === n);
+  return {
   ...productRow(db, p),
   description: p.description || '',
   subcategory: p.subcategory ?? null,
   createdAt: null,
-  stores: INVENTORY.filter((i) => i.productId === p.id && !i.deleted).map((i) => ({
-    storeId: i.storeId,
-    storeName: STORE[i.storeId].name,
-    storeIsLive: STORE[i.storeId].isActive !== false,
-    price: i.price,
-    mrp: i.mrp ?? p.mrp,
-    stock: i.availableQuantity,
-    stockStatus: stockStatus(i.availableQuantity),
-    isActive: i.isActive,
-  })),
-});
+  stores: stores.map((i) => {
+    const own = invs.filter((x) => x.storeId === i.storeId);
+    const stock = own.reduce((n, x) => n + x.availableQuantity, 0);
+    return {
+      storeId: i.storeId,
+      storeName: STORE[i.storeId].name,
+      storeIsLive: STORE[i.storeId].isActive !== false,
+      price: Math.min(...own.map((x) => x.price)),
+      mrp: i.mrp ?? p.mrp,
+      stock,
+      stockStatus: stockStatus(stock),
+      isActive: own.some((x) => x.isActive),
+    };
+  }),
+  sizes:
+    ids.length > 1
+      ? invs.map((i) => ({ productId: i.productId, unitLabel: PRODUCT[i.productId].unitLabel, price: i.price, mrp: i.mrp ?? PRODUCT[i.productId].mrp, stock: i.availableQuantity, stockStatus: stockStatus(i.availableQuantity), isActive: i.isActive }))
+      : [],
+  };
+};
 
 async function handleProducts(db, user, method, path, body, query, paginate) {
   if (method === 'GET' && path === '/admin/products') {
     const list = live()
+      .filter(isFirstSize)
       .map((p) => productRow(db, p, query.storeId))
       .filter((p) => (!query.storeId || p.storesCount) && (!query.categoryId || p.categoryId === query.categoryId))
       .filter((p) => !query.source || p.isCustom === (query.source === 'shop'))
@@ -142,15 +167,24 @@ async function handleProducts(db, user, method, path, body, query, paginate) {
     if ('categoryId' in body && !CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
     if ('mrp' in body && !(body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
     if (body.imageUrl && !validImage(body.imageUrl)) e.imageUrl = 'Upload the photo first.';
+    if (!e.unitLabel && 'unitLabel' in body && familyIds(p).some((id) => id !== p.id && PRODUCT[id].unitLabel.toLowerCase() === String(body.unitLabel).trim().toLowerCase())) e.unitLabel = 'Each size needs a different name.';
     if (Object.keys(e).length) return invalid(e);
-    const edit = (db.productEdits[p.id] = { ...(db.productEdits[p.id] || {}) });
-    ['name', 'brand', 'unitLabel', 'categoryId', 'description', 'subcategory', 'imageUrl', 'mrp'].forEach((k) => k in body && (edit[k] = body[k]));
+    // A shop-added product is sold by one shop, so the correction replaces the MRP that shop typed.
+    if (p.isCustom && 'mrp' in body) INVENTORY.filter((i) => i.productId === p.id).forEach((i) => db.productOverrides[i.id] && delete db.productOverrides[i.id].mrp);
+    // Pack size and MRP belong to the size itself, the rest to every size.
+    familyIds(p).forEach((id) => {
+      const edit = (db.productEdits[id] = { ...(db.productEdits[id] || {}) });
+      ['name', 'brand', 'categoryId', 'description', 'subcategory', 'imageUrl', ...(id === p.id ? ['unitLabel', 'mrp'] : [])].forEach((k) => k in body && (edit[k] = body[k]));
+    });
   } else if (method === 'POST' && m[2]) {
     const reason = String(body.reason || '').trim();
     if ((m[2] === 'remove' || body.blocked) && reason.length < 3) return fail(400, 'VALIDATION_ERROR', 'Give a reason (3–300 characters).', { fieldErrors: { reason: 'Give a reason (3–300 characters).' } });
-    if (m[2] === 'remove') db.productEdits[p.id] = { ...(db.productEdits[p.id] || {}), removed: true, removedReason: reason };
-    else if (body.blocked) db.productBlocks[p.id] = { reason, at: new Date().toISOString(), by: user.id };
-    else delete db.productBlocks[p.id];
+    // Hiding or removing a product covers all its sizes.
+    familyIds(p).forEach((id) => {
+      if (m[2] === 'remove') db.productEdits[id] = { ...(db.productEdits[id] || {}), removed: true, removedReason: reason };
+      else if (body.blocked) db.productBlocks[id] = { reason, at: new Date().toISOString(), by: user.id };
+      else delete db.productBlocks[id];
+    });
   } else return null;
   syncCatalog(db);
   await save();

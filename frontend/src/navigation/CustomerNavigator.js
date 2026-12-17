@@ -3,8 +3,11 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 
 import { TabBar } from '../components/common';
+import SizePickerProvider from '../components/product/SizePickerProvider';
 import ComponentGalleryScreen from '../screens/dev/ComponentGalleryScreen';
 import ProfileScreen from '../screens/customer/profile/ProfileScreen';
+import EditProfileScreen from '../screens/customer/profile/EditProfileScreen';
+import { AccountPasswordScreen, ChangePhoneScreen, DeleteAccountScreen } from '../screens/customer/profile/AccountSecurityScreens';
 import LocationSetupScreen from '../screens/location/LocationSetupScreen';
 import LocationPickerScreen from '../screens/location/LocationPickerScreen';
 import AddressListScreen from '../screens/customer/addresses/AddressListScreen';
@@ -30,7 +33,6 @@ import OrderTrackingScreen from '../screens/customer/orders/OrderTrackingScreen'
 import DeliverySuccessScreen from '../screens/customer/orders/DeliverySuccessScreen';
 import DeliveryOtpScreen from '../screens/customer/orders/DeliveryOtpScreen';
 import env from '../config/env';
-import { placeholder } from './placeholder';
 import { accountScreens } from './accountScreens';
 
 const Tab = createBottomTabNavigator();
@@ -60,9 +62,8 @@ function CustomerTabs() {
   );
 }
 
-// Screens pushed above the tabs (shared across tabs so the cart/back stack behaves consistently).
+// Screens pushed above the tabs are shared across tabs so the cart/back stack behaves consistently.
 // (Language is chosen inline on Profile; notifications/help/legal come from accountScreens.)
-const STACK_ROUTES = [['EditProfile', 'Edit profile', 'F2']];
 
 /**
  * Customers confirm their location every time the app opens (stores are shown by service range):
@@ -72,30 +73,33 @@ export default function CustomerNavigator() {
   const { selected, ready } = useLocation();
   if (!ready) return null;
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={selected ? 'LocationPicker' : 'LocationSetup'}>
-      <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
-      <Stack.Screen name="LocationSetup" component={LocationSetupScreen} />
-      <Stack.Screen name="LocationPicker" component={LocationPickerScreen} initialParams={{ mode: 'confirm' }} />
-      <Stack.Screen name="AddressList" component={AddressListScreen} />
-      <Stack.Screen name="AddressForm" component={AddressFormScreen} />
-      <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
-      <Stack.Screen name="Categories" component={CategoriesScreen} />
-      <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
-      <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
-      <Stack.Screen name="Cart" component={CartScreen} />
-      <Stack.Screen name="ShopCart" component={ShopCartScreen} />
-      <Stack.Screen name="Checkout" component={CheckoutScreen} />
-      <Stack.Screen name="Payment" component={PaymentScreen} options={{ gestureEnabled: false }} />
-      <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false }} />
-      <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
-      <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />
-      <Stack.Screen name="DeliveryOtp" component={DeliveryOtpScreen} />
-      <Stack.Screen name="DeliverySuccess" component={DeliverySuccessScreen} options={{ gestureEnabled: false }} />
-      {STACK_ROUTES.map(([name, title, phase]) => (
-        <Stack.Screen key={name} name={name} component={placeholder(name, title, phase, { back: true })} />
-      ))}
-      {accountScreens(Stack)}
-      {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
-    </Stack.Navigator>
+    <SizePickerProvider>
+      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName={selected ? 'LocationPicker' : 'LocationSetup'}>
+        <Stack.Screen name="CustomerTabs" component={CustomerTabs} />
+        <Stack.Screen name="LocationSetup" component={LocationSetupScreen} />
+        <Stack.Screen name="LocationPicker" component={LocationPickerScreen} initialParams={{ mode: 'confirm' }} />
+        <Stack.Screen name="AddressList" component={AddressListScreen} />
+        <Stack.Screen name="AddressForm" component={AddressFormScreen} />
+        <Stack.Screen name="Search" component={SearchScreen} options={{ animation: 'fade' }} />
+        <Stack.Screen name="Categories" component={CategoriesScreen} />
+        <Stack.Screen name="StoreDetails" component={StoreDetailsScreen} />
+        <Stack.Screen name="ProductDetails" component={ProductDetailsScreen} />
+        <Stack.Screen name="Cart" component={CartScreen} />
+        <Stack.Screen name="ShopCart" component={ShopCartScreen} />
+        <Stack.Screen name="Checkout" component={CheckoutScreen} />
+        <Stack.Screen name="Payment" component={PaymentScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="OrderConfirmation" component={OrderConfirmationScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="OrderDetails" component={OrderDetailsScreen} />
+        <Stack.Screen name="OrderTracking" component={OrderTrackingScreen} />
+        <Stack.Screen name="DeliveryOtp" component={DeliveryOtpScreen} />
+        <Stack.Screen name="DeliverySuccess" component={DeliverySuccessScreen} options={{ gestureEnabled: false }} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+        <Stack.Screen name="ChangePhone" component={ChangePhoneScreen} />
+        <Stack.Screen name="AccountPassword" component={AccountPasswordScreen} />
+        <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
+        {accountScreens(Stack)}
+        {env.enableDevTools ? <Stack.Screen name="DevGallery" component={ComponentGalleryScreen} /> : null}
+      </Stack.Navigator>
+    </SizePickerProvider>
   );
 }

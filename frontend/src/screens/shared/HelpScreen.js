@@ -1,11 +1,11 @@
-// Help & support (F11): common questions for the signed-in role. Answers describe how the app
-// actually works today. Support contact details aren't decided yet, so none are shown.
+// Help & support (F11): common questions for the signed-in role, then ways to reach Apna Mart.
+// Answers describe how the app actually works today.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, Header, InlineAlert, Screen, SectionHeader } from '../../components/common';
+import { AppText, Card, Header, Screen, SectionHeader, SupportSection } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing } from '../../theme';
 
@@ -34,9 +34,9 @@ function Question({ q, a }) {
   );
 }
 
-/** params (optional): { orderNumber, storeName } when opened from an order. */
+/** params (optional): { orderId, orderNumber, storeName } when opened from an order. */
 export default function HelpScreen({ route }) {
-  const { orderNumber, storeName } = route?.params || {};
+  const { orderId, orderNumber, storeName } = route?.params || {};
   const { t } = useTranslation();
   const { user } = useAuth();
   const role = FAQ[user?.role] ? user.role : 'customer';
@@ -58,8 +58,7 @@ export default function HelpScreen({ route }) {
           <Question key={k} q={t(`help.${role}.${k}.q`)} a={t(`help.${role}.${k}.a`)} />
         ))}
       </Card>
-      <SectionHeader title={t('help.contact')} />
-      <InlineAlert tone="info" message={t('help.contactSoon')} />
+      <SupportSection orderId={orderId} />
     </Screen>
   );
 }

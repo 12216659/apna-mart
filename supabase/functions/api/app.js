@@ -7,20 +7,35 @@ import { handleAuth } from './auth.js';
 import { handleCatalog } from './catalog.js';
 import { handleCustomer } from './customer.js';
 import { handleDelivery } from './delivery.js';
-import { handleNotifications } from './notifications.js';
+import { signalAll } from './live.js';
+import { handleNotifications, pushAll } from './notifications.js';
 import { expirePayments, handleOrders } from './orders.js';
+import { handleProfile } from './profile.js';
 import { handleShop } from './shop.js';
+import { handleSupport } from './support.js';
 
-const HANDLERS = [handleAuth, handleCatalog, handleCustomer, handleOrders, handleApplications, handleShop, handleDelivery, handleAdmin, handleNotifications];
+const HANDLERS = [handleAuth, handleProfile, handleCatalog, handleCustomer, handleOrders, handleApplications, handleShop, handleDelivery, handleAdmin, handleNotifications, handleSupport];
 const MAX_BODY = 1.6 * 1024 * 1024; // a 1 MB photo as base64, plus the JSON around it
 
 /**
- * db: { q(text, values) → rows, tx(fn) }    storage: { put(path, bytes, type) → url }
+ * db: { q(text, values) → rows, tx(fn) }    storage: { put(path, bytes, type) → url, remove(url) }
  * config: { otpKey }                        log: (text) → void
+ * live: { url, key, publish(topics) }, optional: Supabase Realtime (live.js)
+ * push: async (messages) → void, optional: sends Expo push messages
  */
-export function createApp({ db, storage, config, log = /** @type {(text: string) => void} */ (() => {}) }) {
+export function createApp({ db, storage, config, live = /** @type {{ url: string, key: string, publish: (topics: string[]) => Promise<void> } | null} */ (null), push = /** @type {((messages: any[]) => Promise<void>) | null} */ (null), log = /** @type {(text: string) => void} */ (() => {}) }) {
   const wrap = (d) => ({ q: (text, values = []) => d.q(text, values.map((v) => (v === undefined ? null : v))), one: async (text, values = []) => (await d.q(text, values.map((v) => (v === undefined ? null : v))))[0] ?? null });
-  const root = { ...wrap(db), tx: (fn) => db.tx((t) => fn(wrap(t))) };
+  const root = {
+    ...wrap(db),
+    async tx(fn) {
+      const outbox = [];
+      const touched = new Set(); // ids of the users this change concerns
+      const result = await db.tx((t) => fn({ ...wrap(t), outbox, touched }));
+      await signalAll(live, config, touched, log);
+      await pushAll(root, push, outbox, log);
+      return result;
+    },
+  };
 
   async function route(c) {
     for (const handle of HANDLERS) {
@@ -42,7 +57,7 @@ export function createApp({ db, storage, config, log = /** @type {(text: string)
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'INVALID_JSON', 'The request body must be a JSON object.');
       if (/^\/(cart|checkout|orders|shopkeeper|admin\/products)/.test(path)) await expirePayments(root);
-      const c = { method, path, query, headers, body, storage, config, log, db: root };
+      const c = { method, path, query, headers, body, storage, config, live, log, db: root };
       // Every change is one transaction. A returned error keeps what was written (wrong-code counters); a thrown one rolls back.
       return method === 'GET' ? await route(c) : await root.tx((t) => route({ ...c, db: t }));
     } catch (error) {

@@ -37,7 +37,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 26 | Shop dashboard | shopkeeper | F7 | — | shopkeeper/dashboard | ☑ |
 | 27 | Store management | shopkeeper | F7 | — | shopkeeper/store | ☑ (in Store settings) |
 | 28 | Product management | shopkeeper | F7 | L cards | shopkeeper/products | ☑ |
-| 29 | Inventory | shopkeeper | F7 | — | inventory | ☑ |
+| 29 | ~~Inventory~~ | shopkeeper | F7 | — | — | Removed: stock is changed from Products, Edit product and the Dashboard |
 | 30 | Shop orders | shopkeeper | F7 | — | shopkeeper/orders | ☑ |
 | 31 | Earnings | shopkeeper | F7 | — | earnings | ☑ |
 | 32 | Store settings | shopkeeper | F7 | — | store, preferences | ☑ (notification prefs: More → Notification settings) |

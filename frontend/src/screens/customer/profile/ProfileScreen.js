@@ -63,6 +63,7 @@ export default function ProfileScreen({ navigation }) {
 
       <SectionHeader title={t('profile.account')} />
       <Card padded={false}>
+        <Row icon="person-outline" label={t('account.edit')} onPress={() => navigation.navigate('EditProfile')} testID="profile-edit" />
         <Row icon="receipt-outline" label={t('profile.orders')} onPress={() => navigation.navigate('OrdersTab')} />
         <Row icon="location-outline" label={t('profile.addresses')} onPress={() => navigation.navigate('AddressList')} />
         <Row icon="heart-outline" label={t('profile.favourites')} onPress={() => navigation.navigate('FavouritesTab')} />

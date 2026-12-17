@@ -7,11 +7,37 @@ const url = Deno.env.get('SUPABASE_URL')!;
 // Newer projects provide secret keys as JSON; older ones the service_role key. Server-side only.
 const secretKeys = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}');
 const serviceKey: string = secretKeys.default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+// Safe to hand to the app: it only opens the Realtime connection.
+const publicKey: string = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}').default || Deno.env.get('SUPABASE_ANON_KEY') || '';
 const BUCKET = 'images';
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 });
 // deno-lint-ignore no-explicit-any
 const adapter = (s: any) => ({ q: (text: string, values: unknown[]) => s.unsafe(text, values) });
+
+/** Expo's push service takes up to 100 messages per request. Runs after the response is sent. */
+// deno-lint-ignore no-explicit-any
+async function sendPush(messages: any[]) {
+  const send = async () => {
+    for (let i = 0; i < messages.length; i += 100) {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(messages.slice(i, i + 100)) });
+      if (!res.ok) console.log(`Expo push: ${res.status}`);
+    }
+  };
+  afterResponse(send().catch((e) => console.log(`Expo push: ${e?.message}`)));
+}
+
+// deno-lint-ignore no-explicit-any
+const afterResponse = (work: Promise<unknown>) => (globalThis as any).EdgeRuntime.waitUntil(work);
+
+async function publish(topics: string[]) {
+  const send = fetch(`${url}/realtime/v1/api/broadcast`, {
+    method: 'POST',
+    headers: { apikey: serviceKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: topics.map((topic) => ({ topic, event: 'changed', payload: {} })) }),
+  });
+  afterResponse(send.then((r) => r.ok || console.log(`Realtime: ${r.status}`), (e) => console.log(`Realtime: ${e?.message}`)));
+}
 
 const handle = createApp({
   // deno-lint-ignore no-explicit-any
@@ -26,8 +52,18 @@ const handle = createApp({
       if (!res.ok) throw new Error(`Storage upload failed: ${res.status} ${await res.text()}`);
       return `${url}/storage/v1/object/public/${BUCKET}/${path}`;
     },
+    /** Deletes one of our own uploads. Best effort: a leftover picture must not undo the change it belongs to. */
+    async remove(publicUrl: string) {
+      const path = publicUrl.split(`${url}/storage/v1/object/public/${BUCKET}/`)[1];
+      if (!path) return;
+      const res = await fetch(`${url}/storage/v1/object/${BUCKET}/${path}`, { method: 'DELETE', headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey } }).catch(() => null);
+      if (!res?.ok) console.log(`Could not delete ${path} from storage.`);
+    },
   },
   config: { otpKey: Deno.env.get('OTP_SEAL_KEY') || serviceKey },
+  live: publicKey ? { url, key: publicKey, publish } : null,
+  // Off until `supabase secrets set EXPO_PUSH_ENABLED=true`: needs a build with push credentials.
+  push: Deno.env.get('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
   log: (text: string) => console.log(text),
 });
 

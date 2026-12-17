@@ -57,6 +57,8 @@ import MyOrdersScreen from '../screens/customer/orders/MyOrdersScreen';
 import OrderConfirmationScreen from '../screens/customer/orders/OrderConfirmationScreen';
 import OrderDetailsScreen from '../screens/customer/orders/OrderDetailsScreen';
 import ProductDetailsScreen from '../screens/customer/product/ProductDetailsScreen';
+import { AccountPasswordScreen, ChangePhoneScreen, DeleteAccountScreen } from '../screens/customer/profile/AccountSecurityScreens';
+import EditProfileScreen from '../screens/customer/profile/EditProfileScreen';
 import ProfileScreen from '../screens/customer/profile/ProfileScreen';
 import SearchScreen from '../screens/customer/search/SearchScreen';
 import NearbyStoresScreen from '../screens/customer/stores/NearbyStoresScreen';
@@ -75,12 +77,10 @@ import NotificationsScreen from '../screens/shared/NotificationsScreen';
 import EarningsScreen from '../screens/shopkeeper/EarningsScreen';
 import ProductFormScreen from '../screens/shopkeeper/ProductFormScreen';
 import ShopDashboardScreen from '../screens/shopkeeper/ShopDashboardScreen';
-import ShopInventoryScreen from '../screens/shopkeeper/ShopInventoryScreen';
 import ShopMoreScreen from '../screens/shopkeeper/ShopMoreScreen';
 import ShopOrderDetailsScreen from '../screens/shopkeeper/ShopOrderDetailsScreen';
 import ShopOrdersScreen from '../screens/shopkeeper/ShopOrdersScreen';
 import ShopProductsScreen from '../screens/shopkeeper/ShopProductsScreen';
-import StockHistoryScreen from '../screens/shopkeeper/StockHistoryScreen';
 import StoreSettingsScreen from '../screens/shopkeeper/StoreSettingsScreen';
 
 jest.mock('expo-constants', () => ({
@@ -281,6 +281,10 @@ const byRole = {
     ['Addresses', AddressListScreen],
     ['Address form', AddressFormScreen, () => ({ id: ids.addressId })],
     ['Profile', ProfileScreen],
+    ['Edit profile', EditProfileScreen],
+    ['Change phone', ChangePhoneScreen],
+    ['Account password', AccountPasswordScreen],
+    ['Delete account', DeleteAccountScreen],
     ['Notifications', NotificationsScreen],
     ['Notification settings', NotificationSettingsScreen],
     ['Help', HelpScreen],
@@ -294,8 +298,6 @@ const byRole = {
     ['Shop products', ShopProductsScreen],
     ['Product form (edit)', ProductFormScreen, () => ({ id: ids.shopProductId })],
     ['Product form (new)', ProductFormScreen],
-    ['Inventory', ShopInventoryScreen],
-    ['Stock history', StockHistoryScreen, () => ({ id: ids.shopProductId })],
     ['Earnings', EarningsScreen],
     ['Store settings', StoreSettingsScreen],
     ['Shop more', ShopMoreScreen],
@@ -353,7 +355,7 @@ describe.each(Object.keys(byRole))('as %s', (who) => {
 // Every customer screen, again in Telugu and Hindi: catches keys missing from te/hi only.
 describe.each(['te', 'hi'])('customer screens in %s', (lang) => {
   beforeAll(() => switchTo('customer_dev'));
-  it.each(rows(byRole.customer_dev.filter(([n]) => ['Home', 'Profile', 'Notification settings', 'Help', 'Privacy', 'Order details', 'Cart', 'Shop cart', 'Checkout', 'Payment', 'Pickup tracking', 'Confirm location', 'My orders'].includes(n))))(
+  it.each(rows(byRole.customer_dev.filter(([n]) => ['Home', 'Profile', 'Edit profile', 'Change phone', 'Account password', 'Delete account', 'Notification settings', 'Help', 'Privacy', 'Order details', 'Cart', 'Shop cart', 'Checkout', 'Payment', 'Pickup tracking', 'Confirm location', 'My orders'].includes(n))))(
     '%s renders',
     async (_n, Screen, params) => {
       await i18n.changeLanguage(lang);

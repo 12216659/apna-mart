@@ -1,4 +1,4 @@
-// "Adjust stock" sheet (add or remove, reason, note) shared by Inventory and Manage Products.
+// "Adjust stock" sheet (add or remove, reason, note) shared by Products, Edit product and the Dashboard.
 // The backend refuses anything that would make stock negative and records every change.
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -16,11 +16,17 @@ import { colors, spacing } from '../../theme';
 /** Signed change sent to the backend. */
 export const signedChange = ({ amount, direction }) => (direction === 'remove' ? -amount : amount);
 
-export default function StockAdjustSheet({ product, onClose }) {
+/** `askSize`: the product is sold in several sizes and the shopkeeper still has to pick one. */
+export default function StockAdjustSheet({ product: given, askSize = false, onClose }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { adjustStock } = useShopMutations();
   const [formError, setFormError] = useState('');
+  const [size, setSize] = useState(null);
+  const choose = askSize && given.sizes?.length > 0;
+  const product = choose ? { ...size, name: given.name } : given;
+  const ready = !choose || Boolean(size);
+  const label = given.sizes?.length ? `${given.name} (${product.unitLabel})` : given.name;
   const { control, handleSubmit, setError, setValue, formState } = useForm({
     resolver: zodResolver(stockAdjustSchema),
     defaultValues: { amount: '', direction: 'add', reason: 'restock', note: '' },
@@ -38,7 +44,7 @@ export default function StockAdjustSheet({ product, onClose }) {
     setFormError('');
     try {
       const updated = await adjustStock.mutateAsync({ id: product.id, change: signedChange(v), reason: v.reason, note: v.note });
-      toast.show(t('shop.inv.updated', { name: product.name, count: updated.availableQuantity }), 'success');
+      toast.show(t('shop.inv.updated', { name: label, count: updated.availableQuantity }), 'success');
       onClose();
     } catch (e) {
       if (e?.code === 'STOCK_NEGATIVE') setError('amount', { type: 'server', message: t('shop.inv.negative', { count: e.details?.available ?? product.availableQuantity }) });
@@ -51,12 +57,26 @@ export default function StockAdjustSheet({ product, onClose }) {
       visible
       onClose={onClose}
       title={t('shop.inv.adjustTitle')}
-      footer={<Button title={t('shop.inv.save')} onPress={onSubmit} loading={formState.isSubmitting} testID="adjust-save" />}
+      footer={<Button title={t('shop.inv.save')} onPress={onSubmit} loading={formState.isSubmitting} disabled={!ready} testID="adjust-save" />}
     >
       <AppText variant="bodyMedium">{product.name}</AppText>
-      <AppText variant="caption" color={colors.textSecondary}>
-        {t('shop.inv.current', { count: product.availableQuantity, unit: product.unitLabel })}
-      </AppText>
+      {choose ? (
+        <>
+          <AppText variant="label" style={styles.label}>
+            {t('shop.sizes.which')}
+          </AppText>
+          <View style={styles.chips}>
+            {given.sizes.map((s) => (
+              <Chip key={s.id} label={s.unitLabel} selected={size?.id === s.id} onPress={() => setSize(s)} testID={`adjust-size-${s.id}`} />
+            ))}
+          </View>
+        </>
+      ) : null}
+      {ready ? (
+        <AppText variant="caption" color={colors.textSecondary}>
+          {t('shop.inv.current', { count: product.availableQuantity, unit: product.unitLabel })}
+        </AppText>
+      ) : null}
       <InlineAlert message={formError} style={styles.gapMd} />
       <AppText variant="label" style={styles.label}>
         {t('shop.inv.reason')}

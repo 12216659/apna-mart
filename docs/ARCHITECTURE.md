@@ -68,7 +68,7 @@ Stack
      Cart · Checkout · OrderConfirmation · OrderDetails · OrderTracking · DeliveryOtp ·
      DeliverySuccess · Notifications
 ```
-**ShopkeeperNavigator:** PendingApproval (if not approved) | Tabs: Dashboard · Orders · Products · Inventory · More(Earnings, StoreSettings) + stack: OrderDetails · ProductForm · StockHistory · StoreProfileEdit · Hours · DeliveryConfig
+**ShopkeeperNavigator:** PendingApproval (if not approved) | Tabs: Dashboard · Orders · Products · More(Earnings, StoreSettings) + stack: OrderDetails · ProductForm · StoreProfileEdit · Hours · DeliveryConfig
 
 **DeliveryNavigator:** PendingApproval | Tabs: Dashboard · Assigned · History · Profile + stack: AssignmentDetails · Navigation · PickupConfirm · DeliveryOtpEntry · CompletionResult
 
@@ -109,7 +109,7 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 | paymentService | GET `/payments/:orderId` (gateway hooks later) |
 | deliveryService | PATCH `/delivery/status` (online) · GET `/delivery/assignments` · GET `/delivery/assignments/:id` · POST `.../pickup` · POST `.../verify-otp` · POST `/delivery/location` · GET `/delivery/history` |
 | notificationService | GET `/notifications` · POST `/notifications/:id/read` · POST `/notifications/push-token` |
-| shopkeeperService | POST `/shopkeeper/register` · GET/PATCH `/shopkeeper/store` · products CRUD · inventory + history · GET/PATCH `/shopkeeper/orders` · GET `/shopkeeper/earnings` |
+| shopkeeperService | POST `/shopkeeper/register` · GET/PATCH `/shopkeeper/store` · products CRUD · stock changes · GET/PATCH `/shopkeeper/orders` · GET `/shopkeeper/earnings` |
 | adminService | dashboard, customers, stores (approve/reject/activate), orders, delivery, products/categories, commissions, settings |
 | reportService | GET `/admin/reports/:type?from&to` |
 | socket events | `order:status`, `order:location`, `assignment:new`, `assignment:update` (rooms: `user:<id>`, `order:<id>`) |

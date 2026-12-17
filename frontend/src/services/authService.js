@@ -6,7 +6,7 @@ import * as storage from './storageService';
 const unwrap = (res) => res?.data ?? res;
 const noAuth = { auth: false };
 
-async function persistSession(data) {
+export async function persistSession(data) {
   if (!data?.accessToken) throw new Error('Auth response missing accessToken');
   await storage.setTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
   return data;

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
+import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import { useShopDashboard, useShopMutations } from '../../hooks/useShop';
 import { useAuth } from '../../context/AuthContext';
 import { errorMessage } from '../../utils/errorMessage';
@@ -47,6 +48,7 @@ export default function ShopDashboardScreen({ navigation }) {
   const dash = useShopDashboard();
   const { updateStore } = useShopMutations();
   const [confirmStatus, setConfirmStatus] = useState(null); // 'closed' | 'temporarily_unavailable' awaiting confirmation
+  const [stockFor, setStockFor] = useState(null); // product whose stock is being adjusted
   const d = dash.data;
   const availability = availabilityOf(d?.store);
 
@@ -65,8 +67,10 @@ export default function ShopDashboardScreen({ navigation }) {
     else setConfirmStatus(next);
   };
   const worstLow = d?.lowStock?.[0]; // backend sorts lowest stock first
+  const worstName = worstLow?.sizes?.length ? `${worstLow.name} (${worstLow.unitLabel})` : worstLow?.name;
 
   const openOrders = (tab) => navigation.navigate('ShopOrders', { tab });
+  const openLowStock = () => navigation.navigate('ShopProducts', { filter: 'lowOrOut' });
 
   return (
     <Screen scroll={false} edges={['top', 'left', 'right']}>
@@ -97,8 +101,8 @@ export default function ShopDashboardScreen({ navigation }) {
           </Card>
 
           {worstLow ? (
-            <InlineAlert tone="warning" message={worstLow.availableQuantity === 0 ? t('shop.dash.alertOut', { name: worstLow.name }) : t('shop.dash.alertLow', { count: worstLow.availableQuantity, name: worstLow.name })} style={styles.alert}>
-              <Button title={t('shop.dash.refill')} size="sm" fullWidth={false} icon="add" onPress={() => navigation.navigate('ShopInventory', { adjust: worstLow.id })} style={styles.refill} testID="shop-refill" />
+            <InlineAlert tone="warning" message={worstLow.availableQuantity === 0 ? t('shop.dash.alertOut', { name: worstName }) : t('shop.dash.alertLow', { count: worstLow.availableQuantity, name: worstName })} style={styles.alert}>
+              <Button title={t('shop.dash.refill')} size="sm" fullWidth={false} icon="add" onPress={() => setStockFor(worstLow)} style={styles.refill} testID="shop-refill" />
             </InlineAlert>
           ) : null}
 
@@ -122,7 +126,7 @@ export default function ShopDashboardScreen({ navigation }) {
           <View style={[styles.stats, styles.gapSm]}>
             <Stat icon="notifications-outline" tone={colors.accent} label={t('shop.dash.newOrders')} value={d.newOrders} onPress={() => openOrders('new')} testID="stat-new" />
             <Stat icon="time-outline" label={t('shop.dash.activeOrders')} value={d.activeOrders} onPress={() => openOrders('active')} />
-            <Stat icon="alert-circle-outline" tone={colors.danger} label={t('shop.dash.lowStock')} value={d.lowStockCount} onPress={() => navigation.navigate('ShopInventory', { lowStock: true })} />
+            <Stat icon="alert-circle-outline" tone={colors.danger} label={t('shop.dash.lowStock')} value={d.lowStockCount} onPress={openLowStock} testID="stat-low-stock" />
           </View>
 
           <SectionHeader title={t('shop.dash.newToAccept')} actionLabel={d.newOrders ? t('common.seeAll') : undefined} onAction={d.newOrders ? () => openOrders('new') : undefined} />
@@ -145,13 +149,13 @@ export default function ShopDashboardScreen({ navigation }) {
             <EmptyState icon="checkmark-circle-outline" title={t('shop.dash.noNew')} body={availability === 'open' ? t('shop.dash.noNewBody') : t(`shop.dash.statusHint.${availability}`)} style={styles.empty} />
           )}
 
-          <SectionHeader title={t('shop.dash.lowStock')} actionLabel={d.lowStockCount ? t('common.seeAll') : undefined} onAction={d.lowStockCount ? () => navigation.navigate('ShopInventory', { lowStock: true }) : undefined} />
+          <SectionHeader title={t('shop.dash.lowStock')} actionLabel={d.lowStockCount ? t('common.seeAll') : undefined} onAction={d.lowStockCount ? openLowStock : undefined} />
           {d.lowStock.length ? (
             <Card padded={false}>
               {d.lowStock.map((p, i) => (
                 <Pressable
                   key={p.id}
-                  onPress={() => navigation.navigate('ShopInventory', { adjust: p.id })}
+                  onPress={() => setStockFor(p)}
                   accessibilityRole="button"
                   style={({ pressed }) => [styles.lowRow, i > 0 && styles.divider, pressed && styles.pressed]}
                 >
@@ -185,6 +189,7 @@ export default function ShopDashboardScreen({ navigation }) {
         onCancel={() => setConfirmStatus(null)}
         onConfirm={() => setAvailability(confirmStatus)}
       />
+      {stockFor ? <StockAdjustSheet key={stockFor.id} product={stockFor} onClose={() => setStockFor(null)} /> : null}
     </Screen>
   );
 }

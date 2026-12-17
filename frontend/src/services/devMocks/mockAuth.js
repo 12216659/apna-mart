@@ -145,10 +145,10 @@ export const fail = (status, code, message, extra = {}) => ({ status, body: { er
 
 export function publicUser(u) {
   const { passwordHash: _omit, passwordSalt: _salt, tempPasswordExpiresAt: _exp, ...rest } = u;
-  return { ...rest, mustChangePassword: Boolean(u.mustChangePassword), phoneMasked: maskPhone(u.phone) };
+  return { ...rest, mustChangePassword: Boolean(u.mustChangePassword), hasPassword: Boolean(u.passwordHash), phoneMasked: maskPhone(u.phone) };
 }
 
-function issueTokens(userId) {
+export function issueTokens(userId) {
   const accessToken = randomId('acc');
   const refreshToken = randomId('ref');
   db.access[accessToken] = { userId, exp: now() + ACCESS_TTL_MS };
@@ -168,7 +168,7 @@ export function startVerification({ userId, phone, purpose, applicationId = null
  * Checks a typed code against a verification. Returns an error response, or null when it is correct.
  * The caller deletes the verification, so a correct code can only ever be used once.
  */
-async function checkCode(v, code) {
+export async function checkCode(v, code) {
   if (!v) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
   if (v.expiresAt < now()) return fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.');
   if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
@@ -321,8 +321,8 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
 
     case 'POST /auth/otp/verify': {
       const v = db.verifications[body.verificationId];
-      // A sign-up code is only ever used by POST /auth/register, together with the account details.
-      if (v?.purpose === 'register') return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
+      // Used only by POST /auth/register and by the signed-in account's own endpoints (mockAccount.js).
+      if (['register', 'change_phone', 'set_password', 'delete_account'].includes(v?.purpose)) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
       const wrong = await checkCode(v, body.code);
       if (wrong) return wrong;
       delete db.verifications[body.verificationId];

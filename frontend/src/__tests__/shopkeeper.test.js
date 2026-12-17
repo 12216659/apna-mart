@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '../i18n';
+import api from '../services/apiClient';
 import * as auth from '../services/authService';
 import * as shop from '../services/shopService';
 import * as cart from '../services/cartService';
@@ -14,15 +15,17 @@ import { DEV_AREA } from '../services/devMocks/seedStores';
 import { DEV_PASSWORD } from '../services/devMocks/seed';
 import { orderPickup } from '../testing/shopping';
 import { LanguageProvider } from '../context/LanguageContext';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LocationProvider } from '../context/LocationContext';
 import { CartProvider } from '../context/CartContext';
 import { ToastProvider } from '../components/common';
 import ShopOrderDetailsScreen, { primaryAction } from '../screens/shopkeeper/ShopOrderDetailsScreen';
-import { signedChange } from '../screens/shopkeeper/ShopInventoryScreen';
+import { signedChange } from '../components/shop/StockAdjustSheet';
+import ShopDashboardScreen from '../screens/shopkeeper/ShopDashboardScreen';
+import ShopProductsScreen from '../screens/shopkeeper/ShopProductsScreen';
 import { rangeFor } from '../screens/shopkeeper/EarningsScreen';
 import { toSettingsForm, toStorePatch } from '../screens/shopkeeper/StoreSettingsScreen';
-import { productPayload } from '../screens/shopkeeper/ProductFormScreen';
+import ProductFormScreen, { productPayload } from '../screens/shopkeeper/ProductFormScreen';
 import { productSchema, shopApplicationSchema, storeSettingsSchema } from '../validation/shopSchemas';
 
 jest.mock('expo-constants', () => ({
@@ -36,6 +39,11 @@ jest.mock('@react-navigation/native', () => ({
 jest.setTimeout(30000); // the dev mock adds ~350 ms per call
 
 const STORE = 'st_dev2'; // owned by shop_dev
+// The app has no stock history screen; the backend still records every change.
+const stockHistory = async (id) => {
+  const res = await api.get(`/shopkeeper/products/${id}/stock-history`);
+  return (res.data ?? res).items;
+};
 const asCustomer = () => auth.login({ identifier: 'customer_dev', password: DEV_PASSWORD });
 const asShop = () => auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
 
@@ -108,7 +116,7 @@ describe('orders state machine', () => {
     await expect(shop.orderAction(placed.id, 'reject', 'x')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
     await shop.orderAction(placed.id, 'reject', 'Items out of stock');
     expect((await shop.getProduct(line.storeProductId)).availableQuantity).toBe(before + line.quantity);
-    const history = (await shop.getStockHistory(line.storeProductId)).items;
+    const history = await stockHistory(line.storeProductId);
     expect(history[0]).toMatchObject({ reason: 'order_cancelled', change: line.quantity, orderNumber: placed.orderNumber });
     expect(history[1]).toMatchObject({ reason: 'order', change: -line.quantity });
     await auth.logout();
@@ -117,14 +125,14 @@ describe('orders state machine', () => {
   });
 });
 
-describe('products & inventory', () => {
+describe('products & stock', () => {
   it('stock never goes negative and every change is in history', async () => {
     await asShop();
     const p = (await shop.getProducts({ status: 'active', pageSize: 50 })).items.find((x) => x.availableQuantity > 0);
     await expect(shop.adjustStock(p.id, { change: -(p.availableQuantity + 1), reason: 'damaged' })).rejects.toMatchObject({ code: 'STOCK_NEGATIVE', details: { available: p.availableQuantity } });
     const up = await shop.adjustStock(p.id, { change: 7, reason: 'restock', note: 'Morning delivery' });
     expect(up.availableQuantity).toBe(p.availableQuantity + 7);
-    expect((await shop.getStockHistory(p.id)).items[0]).toMatchObject({ change: 7, reason: 'restock', note: 'Morning delivery', balance: up.availableQuantity });
+    expect((await stockHistory(p.id))[0]).toMatchObject({ change: 7, reason: 'restock', note: 'Morning delivery', balance: up.availableQuantity });
   });
 
   it('price and visibility changes reach customers; catalogue details are locked', async () => {
@@ -221,23 +229,22 @@ describe('helpers & schemas', () => {
   });
 });
 
+const providers = ({ children }) => (
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <LanguageProvider>
+        <AuthProvider>
+          <LocationProvider>
+            <CartProvider>
+              <ToastProvider>{children}</ToastProvider>
+            </CartProvider>
+          </LocationProvider>
+        </AuthProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  </SafeAreaProvider>
+);
 describe('ShopOrderDetailsScreen', () => {
-  const providers = ({ children }) => (
-    <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <LanguageProvider>
-          <AuthProvider>
-            <LocationProvider>
-              <CartProvider>
-                <ToastProvider>{children}</ToastProvider>
-              </CartProvider>
-            </LocationProvider>
-          </AuthProvider>
-        </LanguageProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
-  );
-
   it('shows only allowed actions and accepts the order', async () => {
     const placed = await customerOrder();
     await auth.logout();
@@ -251,5 +258,55 @@ describe('ShopOrderDetailsScreen', () => {
     });
     expect(await screen.findByTestId('order-start_preparing', {}, { timeout: 8000 })).toBeTruthy();
     await waitFor(async () => expect((await shop.getOrder(placed.id)).status).toBe('confirmed'));
+  });
+});
+
+describe('stock without an Inventory tab', () => {
+  const navigation = () => ({ navigate: jest.fn(), goBack: jest.fn() });
+  // Like the app's navigator: the form opens only once the shopkeeper's session is loaded.
+  const EditForm = ({ id }) => (useAuth().user ? <ProductFormScreen navigation={navigation()} route={{ params: { id } }} /> : null);
+  const press = (node) => act(async () => fireEvent.press(node));
+  const addStock = async (amount) => {
+    await act(async () => fireEvent.changeText(await screen.findByTestId('adjust-amount'), amount));
+    await press(screen.getByTestId('adjust-save'));
+  };
+
+  it('Refill on the dashboard restocks in place; low stock opens Products filtered', async () => {
+    await asShop();
+    const worst = (await shop.getDashboard()).lowStock[0];
+    const nav = navigation();
+    await render(<ShopDashboardScreen navigation={nav} />, { wrapper: providers });
+    await press(await screen.findByTestId('shop-refill', {}, { timeout: 8000 }));
+    await addStock('9');
+    await waitFor(async () => expect((await shop.getProduct(worst.id)).availableQuantity).toBe(worst.availableQuantity + 9), { timeout: 8000 });
+    expect(nav.navigate).not.toHaveBeenCalled();
+    await press(screen.getByLabelText(/^Low stock: /));
+    expect(nav.navigate).toHaveBeenCalledWith('ShopProducts', { filter: 'lowOrOut' });
+  });
+
+  it('Products opened from the dashboard lists only low and out-of-stock items', async () => {
+    await asShop();
+    const all = (await shop.getProducts({ pageSize: 500 })).items;
+    const low = all.filter((p) => p.isLowStock);
+    const fine = all.find((p) => p.isActive && !p.isLowStock);
+    await render(<ShopProductsScreen navigation={navigation()} route={{ params: { filter: 'lowOrOut' } }} />, { wrapper: providers });
+    expect(await screen.findByTestId(`product-stock-${low[0].id}`, {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.queryByTestId(`product-stock-${fine.id}`)).toBeNull();
+    await press(screen.getByTestId('product-add')); // a new product must not stay hidden by this filter
+    expect(screen.queryByTestId('product-filter-lowOrOut')).toBeNull();
+  });
+
+  it('Adjust stock on the edit form keeps the price being typed', async () => {
+    await asShop();
+    const p = (await shop.getProducts({ stock: 'in', pageSize: 1 })).items[0];
+    await render(<EditForm id={p.id} />, { wrapper: providers });
+    await screen.findByTestId('pf-price', {}, { timeout: 8000 });
+    await waitFor(() => expect(screen.getByTestId('pf-price').props.value).toBe(String(p.price)));
+    await act(async () => fireEvent.changeText(screen.getByTestId('pf-price'), '1'));
+    await press(screen.getByTestId('pf-adjust-stock'));
+    await addStock('4');
+    await waitFor(() => expect(screen.queryByTestId('adjust-save')).toBeNull(), { timeout: 8000 });
+    expect((await shop.getProduct(p.id)).availableQuantity).toBe(p.availableQuantity + 4);
+    expect(screen.getByTestId('pf-price').props.value).toBe('1');
   });
 });

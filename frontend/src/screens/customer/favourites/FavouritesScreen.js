@@ -9,6 +9,7 @@ import { AsyncContent, Card, CartButton, FavouriteButton, Header, Screen, Segmen
 import ProductRow from '../../../components/product/ProductRow';
 import StoreCard from '../../../components/store/StoreCard';
 import useCartActions from '../../../hooks/useCartActions';
+import { onlyThisSize } from '../../../utils/sizes';
 import useFavourites from '../../../hooks/useFavourites';
 import { spacing } from '../../../theme';
 
@@ -23,7 +24,8 @@ export default function FavouritesScreen({ navigation }) {
   const [tab, setTab] = useState('products');
   const favourites = useFavourites();
   const cart = useCartActions();
-  const { products, stores } = favourites.data;
+  const { stores } = favourites.data;
+  const products = favourites.data.products.map(onlyThisSize); // a saved item is one exact size
   const list = tab === 'products' ? products : stores;
 
   const empty =

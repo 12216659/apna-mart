@@ -34,7 +34,7 @@ function ShopCard({ shop, onOpen }) {
       {items.slice(0, SHOWN_ITEMS).map((it) => (
         <View key={it.productId} style={styles.line}>
           <AppText variant="bodySm" numberOfLines={1} style={styles.flex}>
-            {it.name}
+            {[it.name, it.unitLabel].filter(Boolean).join(' · ')}
           </AppText>
           <AppText variant="bodySm" color={colors.textSecondary}>{`× ${it.quantity}`}</AppText>
         </View>

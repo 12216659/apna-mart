@@ -143,6 +143,17 @@ export function AuthProvider({ children }) {
     [startSession]
   );
 
+  /** The signed-in user changed their own details (the backend returned the new version). */
+  const updateUser = useCallback((next) => setUser((current) => (current && next?.id === current.id ? next : current)), []);
+
+  /** The backend has already ended every session; only this device is left to clear. */
+  const accountDeleted = useCallback(async () => {
+    await storage.remove(STORAGE_KEYS.PUSH_TOKEN);
+    await storage.clearTokens();
+    setUser(null);
+    setStatus(AUTH_STATUS.ANONYMOUS);
+  }, []);
+
   const refreshUser = useCallback(async () => {
     const me = await getMe();
     return startSession(me);
@@ -178,6 +189,8 @@ export function AuthProvider({ children }) {
       signInWithGoogle,
       verifyOtp,
       refreshUser,
+      updateUser,
+      accountDeleted,
       register: authService.register,
       requestPhoneOtp: authService.requestPhoneOtp,
       signUpWithOtp,
@@ -193,7 +206,7 @@ export function AuthProvider({ children }) {
       applicationAccess,
       setApplicationAccess,
     }),
-    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, signUpWithOtp, refreshUser, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
+    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, signUpWithOtp, refreshUser, updateUser, accountDeleted, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

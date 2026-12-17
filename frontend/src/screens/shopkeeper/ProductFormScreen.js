@@ -3,25 +3,40 @@
 // are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
 // (uploaded first, then saved as imageUrl). Opening stock only on create; later changes go through
 // the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
-import { useEffect, useState } from 'react';
+// Shop-created products can be sold in several sizes (components/shop/SizesEditor): details are shared,
+// price, MRP, stock and visibility are per size.
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import { useForm, Controller, useWatch } from 'react-hook-form';
+import { useForm, Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Screen, Skeleton, useToast } from '../../components/common';
+import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Screen, SegmentedTabs, Skeleton, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
+import SizesEditor from '../../components/shop/SizesEditor';
+import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import { useCategories } from '../../hooks/useCatalog';
 import useImageUpload from '../../hooks/useImageUpload';
 import { useShopMutations, useShopProduct } from '../../hooks/useShop';
 import * as shopService from '../../services/shopService';
-import { productSchema } from '../../validation/shopSchemas';
+import { productSchema, productSizesSchema } from '../../validation/shopSchemas';
 import { applyServerErrors } from '../../utils/serverErrors';
 import { errorMessage } from '../../utils/errorMessage';
 import { colors, radius, spacing } from '../../theme';
 
-const EMPTY = { name: '', brand: '', unitLabel: '', categoryId: '', subcategory: '', imageUrl: null, price: '', mrp: '', description: '', stock: '0', lowStockThreshold: '5', isActive: true };
+const EMPTY = { name: '', brand: '', unitLabel: '', categoryId: '', subcategory: '', imageUrl: null, price: '', mrp: '', description: '', stock: '0', lowStockThreshold: '5', isActive: true, several: false, sizes: [] };
+const EMPTY_SIZE = { id: undefined, unitLabel: '', price: '', mrp: '', stock: '0', lowStockThreshold: '5', isActive: true };
 
+/** One size in the form. An MRP that isn't above the price means the shop gave none. */
+const toSize = (s) => ({
+  id: s.id,
+  unitLabel: s.unitLabel,
+  price: String(s.price),
+  mrp: s.mrp > s.price ? String(s.mrp) : '',
+  stock: '0',
+  lowStockThreshold: String(s.lowStockThreshold ?? 5),
+  isActive: s.isActive !== false,
+});
 const toForm = (p) => ({
   name: p.name || '',
   brand: p.brand || '',
@@ -35,6 +50,8 @@ const toForm = (p) => ({
   stock: '0',
   lowStockThreshold: String(p.lowStockThreshold ?? 5),
   isActive: p.isActive !== false,
+  several: Boolean(p.sizes?.length),
+  sizes: (p.sizes || []).map(toSize),
 });
 
 /** Only send what this kind of product may change. */
@@ -54,6 +71,19 @@ export function productPayload(values, { creating, isCustom }) {
   return creating ? { ...details, stock: values.stock } : details;
 }
 
+/** Shared details plus the sizes: stock only for new ones; a product Apna Mart has hidden keeps its visibility. */
+export function sizesPayload({ sizes, ...v }, { isBlocked = false } = {}) {
+  return {
+    name: v.name,
+    brand: v.brand || null,
+    categoryId: v.categoryId,
+    subcategory: v.subcategory || null,
+    imageUrl: v.imageUrl || null,
+    description: v.description,
+    sizes: sizes.map(({ id, stock, isActive, ...s }) => (id ? { id, ...s, ...(isBlocked ? {} : { isActive }) } : { ...s, isActive, stock: Number(stock) })),
+  };
+}
+
 export default function ProductFormScreen({ navigation, route }) {
   const id = route.params?.id;
   const creating = !id;
@@ -63,26 +93,62 @@ export default function ProductFormScreen({ navigation, route }) {
   const categories = useCategories();
   const { saveProduct, deleteProduct, adjustStock } = useShopMutations();
   const [formError, setFormError] = useState('');
-  const [confirm, setConfirm] = useState(null); // 'delete' | 'outOfStock'
+  const [confirm, setConfirm] = useState(null); // 'delete' | 'outOfStock' | { index, size } = remove that size
+  const [adjusting, setAdjusting] = useState(null); // the product or size whose stock is being changed
+  const loaded = useRef(false);
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
 
-  const { control, handleSubmit, reset, setError, setValue, formState } = useForm({
-    resolver: zodResolver(productSchema(creating)),
+  const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
+    resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchema : productSchema(creating))(values, ...rest),
     defaultValues: EMPTY,
     mode: 'onTouched',
   });
   const categoryId = useWatch({ control, name: 'categoryId' });
   const imageUrl = useWatch({ control, name: 'imageUrl' });
+  const several = useWatch({ control, name: 'several' });
+  const sizes = useFieldArray({ control, name: 'sizes', keyName: 'key' });
+
+  /** One size ↔ several, keeping what was typed for the first one. */
+  const setSeveral = (next) => {
+    const v = getValues();
+    if (next === v.several) return;
+    const keys = ['unitLabel', 'price', 'mrp', 'stock', 'lowStockThreshold', 'isActive'];
+    if (next) {
+      const first = { ...EMPTY_SIZE, id, ...Object.fromEntries(keys.map((k) => [k, v[k]])) };
+      sizes.replace([first, ...(v.sizes.length > 1 ? v.sizes.slice(1) : [EMPTY_SIZE])]);
+    } else if (v.sizes[0]) keys.forEach((k) => setValue(k, v.sizes[0][k], { shouldDirty: true }));
+    setValue('several', next, { shouldDirty: true });
+    clearErrors();
+  };
+
+  const dropRow = (index) => {
+    sizes.remove(index);
+    if (getValues('sizes').length === 1) setSeveral(false); // back to an ordinary one-size product
+  };
 
   const { pickImage, uploading, imageError } = useImageUpload(shopService.uploadProductImage, (url) => setValue('imageUrl', url, { shouldDirty: true }));
 
   const doDelete = async () => {
     try {
-      await deleteProduct.mutateAsync(id);
+      await deleteProduct.mutateAsync({ id, allSizes: several });
       setConfirm(null);
       toast.show(t('shop.form.deleted', { name: p?.name ?? '' }), 'success');
       navigation.goBack();
+    } catch (e) {
+      setConfirm(null);
+      toast.show(errorMessage(e, t), 'error');
+    }
+  };
+
+  const removeSize = async () => {
+    const { index, size } = confirm;
+    try {
+      await deleteProduct.mutateAsync({ id: size.id });
+      setConfirm(null);
+      toast.show(t('shop.form.deleted', { name: `${p.name} (${size.unitLabel})` }), 'success');
+      dropRow(index);
+      if (size.id === id) navigation.setParams({ id: p.sizes.find((s) => s.id !== id).id }); // this form showed the removed size
     } catch (e) {
       setConfirm(null);
       toast.show(errorMessage(e, t), 'error');
@@ -101,13 +167,16 @@ export default function ProductFormScreen({ navigation, route }) {
   };
 
   useEffect(() => {
-    if (p) reset(toForm(p));
-  }, [p, reset]);
+    // A stock change must not drop unsaved edits; the rows of several sizes are filled in once.
+    if (!p || (loaded.current && getValues('several'))) return;
+    loaded.current = true;
+    reset(toForm(p), { keepDirtyValues: true });
+  }, [p, reset, getValues]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
     try {
-      await saveProduct.mutateAsync({ id, ...productPayload(values, { creating, isCustom }) });
+      await saveProduct.mutateAsync({ id, ...(several ? sizesPayload(values, { isBlocked: p?.isBlocked }) : productPayload(values, { creating, isCustom })) });
       toast.show(creating ? t('shop.form.created') : t('shop.form.saved'), 'success');
       navigation.goBack();
     } catch (e) {
@@ -170,7 +239,7 @@ export default function ProductFormScreen({ navigation, route }) {
           <InlineAlert message={imageError} />
           <FormField control={control} name="name" label={t('shop.form.name')} placeholder={t('shop.form.namePlaceholder')} testID="pf-name" />
           <FormField control={control} name="brand" label={t('shop.form.brand')} placeholder={t('shop.form.optional')} testID="pf-brand" />
-          <FormField control={control} name="unitLabel" label={t('shop.form.unit')} placeholder={t('shop.form.unitPlaceholder')} testID="pf-unit" />
+          {several ? null : <FormField control={control} name="unitLabel" label={t('shop.form.unit')} placeholder={t('shop.form.unitPlaceholder')} testID="pf-unit" />}
           <AppText variant="label" style={styles.label}>
             {t('shop.form.category')}
           </AppText>
@@ -188,50 +257,80 @@ export default function ProductFormScreen({ navigation, route }) {
         </>
       )}
 
-      <View style={styles.twoCol}>
-        <View style={styles.flex}>
-          <FormField control={control} name="price" label={t('shop.form.price')} prefix="₹" keyboardType="decimal-pad" testID="pf-price" />
-        </View>
-        <View style={styles.flex}>
-          <FormField control={control} name="mrp" label={t('shop.form.mrp')} prefix="₹" keyboardType="decimal-pad" placeholder={t('shop.form.optional')} testID="pf-mrp" />
-        </View>
-      </View>
-
-      {isCustom ? <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline testID="pf-description" /> : null}
-
-      <View style={styles.twoCol}>
-        {creating ? (
-          <View style={styles.flex}>
-            <FormField control={control} name="stock" label={t('shop.form.openingStock')} keyboardType="number-pad" testID="pf-stock" />
-          </View>
-        ) : null}
-        <View style={styles.flex}>
-          <FormField control={control} name="lowStockThreshold" label={t('shop.form.lowStockAt')} keyboardType="number-pad" hint={t('shop.form.lowStockHint')} testID="pf-threshold" />
-        </View>
-      </View>
-
-      <Controller
-        control={control}
-        name="isActive"
-        render={({ field: { value, onChange } }) => (
-          <Card style={styles.switchRow}>
-            <View style={styles.flex}>
-              <AppText variant="bodyMedium">{t('shop.form.visible')}</AppText>
-              <AppText variant="caption" color={colors.textSecondary}>
-                {value ? t('shop.form.visibleOn') : t('shop.form.visibleOff')}
-              </AppText>
-            </View>
-            <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} activeThumbColor={colors.surface} accessibilityLabel={t('shop.form.visible')} />
-          </Card>
-        )}
-      />
-
-      {!creating ? (
-        <View style={styles.stockActions}>
-          <Button title={t('shop.form.adjustStock')} variant="ghost" icon="cube-outline" fullWidth={false} onPress={() => navigation.navigate('ShopInventory', { adjust: id })} />
-          {p?.availableQuantity > 0 ? <Button title={t('shop.form.markOutOfStock')} variant="ghost" icon="remove-circle-outline" fullWidth={false} onPress={() => setConfirm('outOfStock')} testID="pf-out-of-stock" /> : null}
+      {isCustom && several ? <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline testID="pf-description" /> : null}
+      {creating ? (
+        <View style={styles.mode}>
+          <AppText variant="label">{t('shop.sizes.mode')}</AppText>
+          <SegmentedTabs
+            value={several ? 'several' : 'one'}
+            onChange={(key) => setSeveral(key === 'several')}
+            tabs={[
+              { key: 'one', label: t('shop.sizes.one') },
+              { key: 'several', label: t('shop.sizes.several') },
+            ]}
+          />
         </View>
       ) : null}
+      {several ? (
+        <SizesEditor
+          control={control}
+          fields={sizes.fields}
+          saved={p?.sizes?.length ? p.sizes : p ? [p] : []}
+          error={formState.errors.sizes?.message || formState.errors.sizes?.root?.message}
+          canRemove={(size) => (size ? Boolean(p.sizes?.length) : !creating || sizes.fields.length > 2)}
+          onAdd={() => sizes.append(EMPTY_SIZE)}
+          onRemove={(index, size) => (size ? setConfirm({ index, size }) : dropRow(index))}
+          onAdjust={(size) => setAdjusting({ ...size, name: p.name, sizes: p.sizes })}
+        />
+      ) : (
+        <>
+          <View style={styles.twoCol}>
+            <View style={styles.flex}>
+              <FormField control={control} name="price" label={t('shop.form.price')} prefix="₹" keyboardType="decimal-pad" testID="pf-price" />
+            </View>
+            <View style={styles.flex}>
+              <FormField control={control} name="mrp" label={t('shop.form.mrp')} prefix="₹" keyboardType="decimal-pad" placeholder={t('shop.form.optional')} testID="pf-mrp" />
+            </View>
+          </View>
+
+          {isCustom ? <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline testID="pf-description" /> : null}
+
+          <View style={styles.twoCol}>
+            {creating ? (
+              <View style={styles.flex}>
+                <FormField control={control} name="stock" label={t('shop.form.openingStock')} keyboardType="number-pad" testID="pf-stock" />
+              </View>
+            ) : null}
+            <View style={styles.flex}>
+              <FormField control={control} name="lowStockThreshold" label={t('shop.form.lowStockAt')} keyboardType="number-pad" hint={t('shop.form.lowStockHint')} testID="pf-threshold" />
+            </View>
+          </View>
+
+          <Controller
+            control={control}
+            name="isActive"
+            render={({ field: { value, onChange } }) => (
+              <Card style={styles.switchRow}>
+                <View style={styles.flex}>
+                  <AppText variant="bodyMedium">{t('shop.form.visible')}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {value ? t('shop.form.visibleOn') : t('shop.form.visibleOff')}
+                  </AppText>
+                </View>
+                <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.border }} thumbColor={colors.surface} activeThumbColor={colors.surface} accessibilityLabel={t('shop.form.visible')} />
+              </Card>
+            )}
+          />
+
+          {!creating ? (
+            <View style={styles.stockActions}>
+              <Button title={t('shop.form.adjustStock')} variant="ghost" icon="cube-outline" fullWidth={false} onPress={() => setAdjusting(p)} testID="pf-adjust-stock" />
+              {isCustom ? <Button title={t('shop.sizes.convert')} variant="ghost" icon="layers-outline" fullWidth={false} onPress={() => setSeveral(true)} testID="pf-add-sizes" /> : null}
+              {p?.availableQuantity > 0 ? <Button title={t('shop.form.markOutOfStock')} variant="ghost" icon="remove-circle-outline" fullWidth={false} onPress={() => setConfirm('outOfStock')} testID="pf-out-of-stock" /> : null}
+            </View>
+          ) : null}
+        </>
+      )}
       <Button title={creating ? t('shop.form.create') : t('common.save')} onPress={onSubmit} loading={formState.isSubmitting} disabled={uploading} style={styles.save} testID="pf-save" />
       {!creating ? <Button title={t('shop.form.delete')} variant="ghost" icon="trash-outline" onPress={() => setConfirm('delete')} style={styles.delete} testID="pf-delete" /> : null}
 
@@ -254,6 +353,17 @@ export default function ProductFormScreen({ navigation, route }) {
         onCancel={() => setConfirm(null)}
         onConfirm={markOutOfStock}
       />
+      <ConfirmDialog
+        visible={Boolean(confirm?.size)}
+        title={t('shop.sizes.removeTitle', { size: confirm?.size?.unitLabel ?? '' })}
+        message={t('shop.sizes.removeBody')}
+        confirmLabel={t('shop.sizes.remove')}
+        destructive
+        loading={deleteProduct.isPending}
+        onCancel={() => setConfirm(null)}
+        onConfirm={removeSize}
+      />
+      {adjusting ? <StockAdjustSheet product={adjusting} onClose={() => setAdjusting(null)} /> : null}
     </Screen>
   );
 }
@@ -271,6 +381,7 @@ const styles = StyleSheet.create({
   stockActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   save: { marginTop: spacing.md },
   delete: { marginTop: spacing.sm, marginBottom: spacing.xxxl },
+  mode: { marginBottom: spacing.md },
   photoCard: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', marginBottom: spacing.lg },
   photo: { width: 84, height: 84, borderRadius: radius.md, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   photoImg: { width: '100%', height: '100%' },

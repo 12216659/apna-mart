@@ -49,7 +49,7 @@ const STATS = `
     from app.orders o where o.partner_id = u.id and u.role = 'delivery') d on true
   left join app.partners p on p.user_id = u.id
   left join app.store_status s on s.owner_id = u.id
-  left join lateral (select count(*)::int as products from app.listings l where l.store_id = s.id and not l.is_removed) sp on true
+  left join lateral (select count(distinct l.family_id)::int as products from app.listings l where l.store_id = s.id and not l.is_removed) sp on true
   left join lateral (select count(*)::int as store_orders, coalesce(sum(o.total) filter (where o.status in (${COMPLETED})), 0)::float8 as sales
     from app.orders o where o.store_id = s.id and not o.unpaid) so on true`;
 const FIELDS = `u.*, c.orders, c.spent, c.last_order_at, c.cancelled, d.deliveries, d.busy, p.online, p.vehicle_type, p.vehicle_number, (p.location_at > now() - interval '10 minutes') as has_location,
@@ -102,7 +102,7 @@ const loadPerson = (db, id) => db.one(`select ${FIELDS} from app.users u ${STATS
 async function listPeople(db, role, query) {
   const p = params(role);
   const page = paging(query, { size: 25, max: 100 });
-  const where = ['u.role = $1'];
+  const where = ['u.role = $1', 'u.deleted_at is null'];
   if (['pending', 'active', 'suspended', 'rejected'].includes(query.status)) where.push(`u.status = ${p.add(query.status)}`);
   const q = text(query.q).slice(0, 60);
   if (q) {
@@ -174,6 +174,7 @@ async function suspendPartner(db, u) {
 async function setSuspended(c, admin, u) {
   const { db, body } = c;
   if (u.role === 'admin') return fail(403, 'FORBIDDEN', 'Admin accounts can’t be suspended here.');
+  if (u.deleted_at) return fail(409, 'INVALID_STATUS', 'This customer deleted their account.');
   if (typeof body.suspended !== 'boolean') return fail(400, 'VALIDATION_ERROR', 'suspended must be true or false.');
   const next = body.suspended ? 'suspended' : 'active';
   if (u.status === next) return ok(await personDetail(db, u.id)); // tapped twice
@@ -185,6 +186,7 @@ async function setSuspended(c, admin, u) {
   await db.q('update app.users set status = $2, status_reason = $3, status_changed_at = now() where id = $1', [u.id, next, body.suspended ? reason : null]);
   await db.q('insert into app.account_status_history (user_id, from_status, to_status, reason, changed_by) values ($1, $2, $3, $4, $5)', [u.id, u.status, next, reason || null, admin.id]);
   if (body.suspended) {
+    await notify(db, u.id, 'account_suspended', { title: 'Account suspended', body: reason, params: { reason } });
     if (u.role === 'shopkeeper') await suspendShopkeeper(db, u);
     else if (u.role === 'delivery') await suspendPartner(db, u);
     else await endSessions(db, u.id); // a customer's orders already placed are still delivered

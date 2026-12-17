@@ -59,6 +59,8 @@ npm run create-admin       # asks for name, phone, username and password in the 
 npm run create-admin -- --reset   # forgotten admin password: sets a new one
 ```
 
+Push notifications are ready but off: after adding the EAS project ID and push credentials, run `npx supabase secrets set EXPO_PUSH_ENABLED=true`.
+
 Set `SUPABASE_PROJECT_REF` to use another project. `app.platform_settings.log_sms` and `test_payments` are development switches; both stay **off** on a live project.
 
 ## Run

@@ -77,6 +77,38 @@ export const productSchema = (creating) =>
     })
     .refine((v) => v.mrp == null || v.mrp >= v.price, { path: ['mrp'], message: 'shop.v.mrpBelowPrice' });
 
+export const MAX_SIZES = 10;
+const sizeSchema = z
+  .object({
+    id: z.string().optional(), // set = already saved
+    unitLabel: z.string().trim().min(1, 'shop.v.size').max(30, 'shop.v.size'),
+    price: money('shop.v.price'),
+    mrp: optionalMoney('shop.v.mrp'),
+    stock: z.string(),
+    lowStockThreshold: wholeNumber('shop.v.threshold', { max: 1000 }),
+    isActive: z.boolean(),
+  })
+  .refine((v) => v.mrp == null || v.mrp >= v.price, { path: ['mrp'], message: 'shop.v.mrpBelowPrice' })
+  .refine((v) => v.id || wholeNumber('shop.v.stock').safeParse(v.stock).success, { path: ['stock'], message: 'shop.v.stock' });
+
+/** A product sold in several sizes: shared details once, the rest per size. */
+export const productSizesSchema = z.object({
+  name: z.string().trim().min(2, 'shop.v.productName').max(80, 'shop.v.productName'),
+  brand: z.string().trim().max(40, 'shop.v.brand'),
+  categoryId: z.string().min(1, 'shop.v.category'),
+  description: z.string().trim().max(500, 'shop.v.description'),
+  subcategory: z.string().trim().max(40, 'shop.v.subcategory').optional().default(''),
+  imageUrl: z.string().nullable().optional().default(null),
+  sizes: z
+    .array(sizeSchema)
+    .min(2, 'shop.v.sizesMin')
+    .max(MAX_SIZES, 'shop.v.sizesMax')
+    .superRefine((sizes, ctx) => {
+      const names = sizes.map((s) => s.unitLabel.toLowerCase());
+      names.forEach((n, i) => names.indexOf(n) < i && ctx.addIssue({ code: 'custom', path: [i, 'unitLabel'], message: 'shop.v.sizeSame' }));
+    }),
+});
+
 export const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
 /** Reasons that remove stock; the others add it. */
 export const REMOVING_REASONS = ['damaged', 'sold_offline'];

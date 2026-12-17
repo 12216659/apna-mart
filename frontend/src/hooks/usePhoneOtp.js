@@ -8,8 +8,10 @@ import { OTP_LENGTH } from '../config/constants';
 import { errorMessage } from '../utils/errorMessage';
 import useCountdown from './useCountdown';
 
-/** `purpose`: 'register' | 'phone_login'. */
-export default function usePhoneOtp(purpose) {
+/**
+ * `purpose`: 'register' | 'phone_login', or any other with its own `request(phone)` (→ OTP object).
+ */
+export default function usePhoneOtp(purpose, request) {
   const { t } = useTranslation();
   const { requestPhoneOtp } = useAuth();
   const [sent, setSent] = useState(null); // { verificationId, phoneMasked, phone }
@@ -33,7 +35,7 @@ export default function usePhoneOtp(purpose) {
     setSending(true);
     setError('');
     try {
-      const otp = await requestPhoneOtp(phone, purpose);
+      const otp = await (request ? request(phone) : requestPhoneOtp(phone, purpose));
       setSent({ verificationId: otp.verificationId, phoneMasked: otp.phoneMasked, phone });
       setCode('');
       setLocked(false);

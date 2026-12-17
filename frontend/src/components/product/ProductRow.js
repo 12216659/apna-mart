@@ -6,6 +6,7 @@ import Button from '../common/Button';
 import ImageWithFallback from '../common/ImageWithFallback';
 import QuantityStepper from './QuantityStepper';
 import { formatCurrency, formatDistance } from '../../utils/format';
+import { hasHigherPrices } from '../../utils/sizes';
 import { colors, pastelFor, radius, spacing } from '../../theme';
 
 /**
@@ -16,11 +17,13 @@ import { colors, pastelFor, radius, spacing } from '../../theme';
 export default function ProductRow({ product, quantityInCart = 0, busy, onPress, onAdd, onIncrement, onDecrement, accessory, unavailableLabel }) {
   const { t } = useTranslation();
   const out = product.stockStatus === 'out_of_stock';
+  const sizes = product.variants || [];
+  const priceText = hasHigherPrices(product) ? t('product.from', { price: formatCurrency(product.price) }) : formatCurrency(product.price);
   const meta = [product.storeName, product.distanceMetres != null ? formatDistance(product.distanceMetres) : null].filter(Boolean).join(' · ');
   return (
     <View style={styles.row}>
       <View style={styles.top}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${product.name}, ${formatCurrency(product.price)}`} style={({ pressed }) => [styles.info, pressed && styles.pressed]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${product.name}, ${priceText}`} style={({ pressed }) => [styles.info, pressed && styles.pressed]}>
         <View style={[styles.img, { backgroundColor: pastelFor(product.productId) }]}>
           <ImageWithFallback uri={product.imageUrl} style={styles.imgInner} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
         </View>
@@ -29,7 +32,7 @@ export default function ProductRow({ product, quantityInCart = 0, busy, onPress,
             {product.name}
           </AppText>
           <AppText variant="caption" color={colors.textSecondary} numberOfLines={1}>
-            {product.unitLabel}
+            {sizes.length ? t('product.sizesCount', { count: sizes.length }) : product.unitLabel}
             {meta ? ` · ${meta}` : ''}
           </AppText>
         </View>
@@ -37,7 +40,7 @@ export default function ProductRow({ product, quantityInCart = 0, busy, onPress,
       {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
       </View>
       <View style={styles.bottom}>
-          <AppText variant="h3">{formatCurrency(product.price)}</AppText>
+          <AppText variant="h3">{priceText}</AppText>
           {unavailableLabel ? (
             <AppText variant="label" color={colors.textSecondary} style={styles.unavailable} numberOfLines={2}>
               {unavailableLabel}
@@ -47,7 +50,7 @@ export default function ProductRow({ product, quantityInCart = 0, busy, onPress,
               {t('product.outOfStock')}
             </AppText>
           ) : quantityInCart > 0 ? (
-            <QuantityStepper value={quantityInCart} size="sm" busy={busy} max={Math.min(product.availableQuantity, product.maxPerOrder ?? Infinity)} onIncrement={onIncrement} onDecrement={onDecrement} />
+            <QuantityStepper value={quantityInCart} size="sm" busy={busy} max={sizes.length ? undefined : Math.min(product.availableQuantity, product.maxPerOrder ?? Infinity)} onIncrement={onIncrement} onDecrement={onDecrement} />
           ) : (
             <Button title={t('product.add')} icon="add" size="sm" variant="secondary" fullWidth={false} loading={busy} onPress={onAdd} accessibilityLabel={t('product.addNamed', { name: product.name })} />
           )}

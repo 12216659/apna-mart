@@ -47,6 +47,8 @@ export const getPickupOtp = async (id, { signal } = {}) => unwrap(await api.get(
 export const regeneratePickupOtp = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/pickup-otp/regenerate`, {}));
 // Pickup: where the customer is now → { travel, arrived, shopNotifiedAt }. The backend tells the shop once.
 export const reportPickupPosition = async (id, { latitude, longitude }) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/arrival`, { latitude, longitude }));
+/** 1–5 stars for the store of a finished order → the updated order. */
+export const rateOrder = async (id, rating) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/review`, { rating }));
 /** Puts a past order's items back into that store's cart → { storeId, added, unavailable, cart }. */
 export const reorder = async (id) => unwrap(await api.post(`/orders/${encodeURIComponent(id)}/reorder`, {}));
 

@@ -15,6 +15,7 @@ export function notificationTarget(n, role) {
   if (role === 'customer') {
     if (n.data?.route === 'DeliveryOtp' && orderId) return ['DeliveryOtp', { orderId }];
     if (orderId) return ['OrderDetails', { orderId }];
+    if (n.data?.route === 'Help') return ['Help'];
   }
   if (role === 'shopkeeper' && orderId) return ['ShopOrderDetails', { orderId }];
   if (role === 'delivery') return ['DeliveryTabs', { screen: 'DeliveryDashboard' }];

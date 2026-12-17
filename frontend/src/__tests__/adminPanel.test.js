@@ -234,6 +234,52 @@ describe('screens', () => {
     expect(screen.queryByTestId('product-p_tea')).toBeNull();
   });
 
+  it('a product in several sizes: one row, sizes on its page, edited per size, hidden as a whole', async () => {
+    await as('shop_dev');
+    const made = await shop.createProduct({ name: 'Gold Rice', categoryId: 'cat_staples', description: '', sizes: [{ unitLabel: '1 kg', price: 95, stock: 25 }, { unitLabel: '5 kg', price: 450, stock: 0 }] });
+    await shop.updateProduct(made.id, { sizes: [{ id: made.sizes[1].id, mrp: 480 }] }); // the shop's own MRP
+    const [one, five] = made.sizes;
+    await as('admin_dev');
+    const nav = await show(AdminCatalogueScreen, { tab: 'products' });
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('admin-product-search'), 'Gold Rice');
+    });
+    expect(await until(() => screen.queryByText(/^2 sizes, /))).toBeTruthy();
+    await until(() => !screen.queryByTestId('product-p_milk'));
+    expect(screen.getByText('₹95 – ₹450')).toBeTruthy();
+    await press(`hide-${one.productId}`);
+    expect(screen.getByText(/This covers all 2 sizes\.$/)).toBeTruthy();
+    await press(`product-${one.productId}`);
+    expect(nav.navigate).toHaveBeenCalledWith('AdminProductDetail', { id: one.productId });
+    await screen.unmount();
+
+    await show(AdminProductScreen, { id: one.productId });
+    await press('prod-edit');
+    expect(screen.queryByTestId('prod-unitLabel')).toBeNull(); // pack size and MRP are per size
+    expect(screen.queryByTestId('prod-mrp')).toBeNull();
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('prod-name'), 'Gold Rice Star');
+    });
+    await press('prod-save');
+    await until(() => !screen.queryByTestId('prod-save'));
+    await press(`size-edit-${five.productId}`);
+    expect(screen.queryByTestId('prod-name')).toBeNull();
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId('prod-mrp'), '500');
+    });
+    await press('prod-save');
+    await until(() => !screen.queryByTestId('prod-save'));
+    const detail = await admin.getProduct(one.productId);
+    expect([detail.name, detail.sizes.map((s) => [s.unitLabel, s.mrp])]).toEqual(['Gold Rice Star', [['1 kg', 95], ['5 kg', 500]]]);
+
+    await press('prod-hide');
+    await press('prod-hide-reason-misleading');
+    await press('prod-hide-reason-confirm');
+    expect(await until(() => screen.queryByTestId('prod-restore'))).toBeTruthy();
+    await as('shop_dev');
+    expect((await shop.getProduct(one.id)).sizes.map((s) => s.isActive)).toEqual([false, false]);
+  });
+
   it('product page hides a product only after a reason', async () => {
     await as('admin_dev');
     await show(AdminProductScreen, { id: 'p_curd' });

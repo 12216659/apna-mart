@@ -1,6 +1,6 @@
 // Customer data that isn't orders: /addresses, /locations/serviceability and /favourites.
 import { fail, finitePoint, invalid, iso, newId, notFound, ok, params, queryPoint, text } from './lib.js';
-import { LISTING, NO_STORES_MESSAGE, isOpen, servingStores, storeProduct, storeSummary } from './catalog.js';
+import { LISTING, NO_STORES_MESSAGE, isOpen, servingStores, storeProduct, withSizes, storeSummary } from './catalog.js';
 import { requireUser } from './session.js';
 
 // ---------------------------------------------------------------- addresses
@@ -121,7 +121,7 @@ async function favourites(db, userId, at) {
   );
   return ok({
     stores: stores.map((s) => ({ ...storeSummary(s), inRange: inRange(s), favouritedAt: iso(s.favourited_at) })),
-    products: products.map((l) => ({ ...storeProduct(l), storeIsOpen: isOpen(l), distanceMetres: l.distance == null ? null : Math.round(l.distance), inRange: inRange(l), favouritedAt: iso(l.favourited_at) })),
+    products: (await withSizes(db, products)).map((l) => ({ ...storeProduct(l), storeIsOpen: isOpen(l), distanceMetres: l.distance == null ? null : Math.round(l.distance), inRange: inRange(l), favouritedAt: iso(l.favourited_at) })),
   });
 }
 

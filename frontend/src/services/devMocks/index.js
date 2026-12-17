@@ -2,6 +2,7 @@
 // apiClient loads this file only when env.useDevMocks is true, which requires __DEV__ and
 // APP_ENV=development – so it is never active in staging/production builds.
 // Unknown endpoints return 501 NOT_MOCKED instead of inventing data.
+import { handleAccount } from './mockAccount';
 import { handleAuth } from './mockAuth';
 import { handleLocation } from './mockLocation';
 import { handleCatalog } from './mockCatalog';
@@ -14,7 +15,7 @@ import { handleNotifications } from './mockNotify';
 import { expirePayments } from './mockPayments';
 
 const LATENCY_MS = 350;
-const handlers = [handleAuth, handleLocation, handleCatalog, handleFavourites, handleOrders, handleShop, handleDelivery, handleAdmin, handleNotifications];
+const handlers = [handleAuth, handleAccount, handleLocation, handleCatalog, handleFavourites, handleOrders, handleShop, handleDelivery, handleAdmin, handleNotifications];
 
 function respond(status, body) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };

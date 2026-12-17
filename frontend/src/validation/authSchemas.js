@@ -45,9 +45,17 @@ export const signupSchema = z.object({
   acceptedTerms: z.boolean().refine((v) => v, 'validation.termsRequired'),
 });
 
+/** Customer's own profile. */
+export const profileSchema = z.object({ fullName: signupFields.fullName, username: signupFields.username });
+
 export const phoneLoginSchema = z.object({ phone });
 
 export const forgotSchema = z.object({ phone });
+
+/** First password of an account made with a phone code. */
+export const accountPasswordSchema = z
+  .object({ newPassword: password, confirmPassword: z.string().min(1, 'validation.confirmRequired') })
+  .refine((v) => v.newPassword === v.confirmPassword, { path: ['confirmPassword'], message: 'validation.passwordMismatch' });
 
 /** Signed-in change (first login with a temporary password). */
 export const changePasswordSchema = z

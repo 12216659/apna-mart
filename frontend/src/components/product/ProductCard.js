@@ -5,6 +5,7 @@ import AppText from '../common/AppText';
 import ImageWithFallback from '../common/ImageWithFallback';
 import QuantityStepper from './QuantityStepper';
 import { discountPercent, formatCurrency } from '../../utils/format';
+import { hasHigherPrices } from '../../utils/sizes';
 import { colors, radius, spacing } from '../../theme';
 
 /**
@@ -12,18 +13,20 @@ import { colors, radius, spacing } from '../../theme';
  * orange "x% OFF" tag and the pack size, an outlined green ADD button (or stepper) overlapping
  * the well's bottom-right corner, then price + struck MRP, the name and (optionally) the store.
  * Price, MRP, stock and quantity in cart all come from the backend; the % is display-only.
+ * `variants`: the sizes of a product sold in several; the tag then says how many, the price "from …".
  */
 export default function ProductCard({
   id: _id,
   name,
-  unitLabel,
+  unitLabel: ownUnit,
   imageUrl,
   price,
   mrp,
   storeName,
   outOfStock = false,
   addDisabled = false,
-  maxQuantity,
+  maxQuantity: ownMax,
+  variants = [],
   quantityInCart = 0,
   busy = false,
   onPress,
@@ -36,12 +39,16 @@ export default function ProductCard({
   const { t } = useTranslation();
   const off = discountPercent(price, mrp);
   const disabled = outOfStock || addDisabled;
+  const several = variants.length > 0;
+  const unitLabel = several ? t('product.sizesCount', { count: variants.length }) : ownUnit;
+  const maxQuantity = several ? undefined : ownMax; // + opens the size sheet, where each size has its limit
+  const priceText = hasHigherPrices({ variants, price }) ? t('product.from', { price: formatCurrency(price) }) : formatCurrency(price);
   const sizing = compact ? [styles.compact, width ? { width } : null] : styles.fill;
   return (
     <View style={[styles.card, sizing]}>
       {/* Image and action are siblings (nested buttons are invalid on web). ADD overlaps the well's edge. */}
       <View style={styles.imgWrap}>
-        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${unitLabel || ''}, ${formatCurrency(price)}`} style={({ pressed }) => pressed && styles.pressed}>
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}, ${unitLabel || ''}, ${priceText}`} style={({ pressed }) => pressed && styles.pressed}>
           {/* aspectRatio lives on an inner View: on web it collapses when set on the Pressable itself. */}
           <View style={styles.imgBox}>
             <ImageWithFallback uri={imageUrl} style={[styles.img, outOfStock && styles.dim]} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
@@ -90,7 +97,7 @@ export default function ProductCard({
       {/* Text repeats the image's action for a bigger tap area; hidden from screen readers (already announced). */}
       <Pressable onPress={onPress} accessible={false} importantForAccessibility="no-hide-descendants" style={styles.body}>
         <View style={styles.prices}>
-          <AppText variant="price">{formatCurrency(price)}</AppText>
+          <AppText variant="price">{priceText}</AppText>
           {mrp != null && Number(mrp) > Number(price) ? (
             <AppText variant="caption" color={colors.textMuted} style={styles.mrp}>
               {formatCurrency(mrp)}

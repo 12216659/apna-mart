@@ -227,6 +227,7 @@ export default function HomeScreen({ navigation }) {
                       storeName={item.storeName}
                       outOfStock={item.stockStatus === 'out_of_stock'}
                       maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+                      variants={item.variants}
                       quantityInCart={cart.quantityOf(item)}
                       busy={cart.isBusy(item)}
                       onPress={() => openProduct(item)}

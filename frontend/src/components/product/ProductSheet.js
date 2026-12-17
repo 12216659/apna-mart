@@ -20,14 +20,16 @@ export default function ProductSheet({ product, visible, onClose, quantityInCart
   const out = product.stockStatus === 'out_of_stock';
   const max = Math.min(product.availableQuantity ?? Infinity, product.maxPerOrder ?? Infinity);
 
+  const choosing = Boolean(product.variants?.length && onViewDetails); // sizes are chosen on the product page
+
   const footer =
-    quantityInCart > 0 ? (
+    quantityInCart > 0 && !choosing ? (
       <View style={styles.footerRow}>
         <QuantityStepper value={quantityInCart} max={max} busy={busy} onIncrement={onIncrement} onDecrement={onDecrement} />
         <Button title={t('common.done')} variant="secondary" fullWidth={false} onPress={onClose} style={styles.flex} />
       </View>
     ) : (
-      <Button title={t('product.addToCart')} icon="cart-outline" onPress={onAdd} loading={busy} disabled={out || disabled} testID="sheet-add" />
+      <Button title={t(choosing ? 'product.chooseSize' : 'product.addToCart')} icon={choosing ? 'resize-outline' : 'cart-outline'} onPress={choosing ? onViewDetails : onAdd} loading={busy} disabled={out || disabled} testID="sheet-add" />
     );
 
   return (

@@ -178,6 +178,7 @@ export const settings = async (db) => {
     maxServiceRadiusMetres: s.max_service_radius_metres,
     testPayments: s.test_payments,
     logSms: s.log_sms,
+    support: { phone: s.support_phone, email: s.support_email, hours: s.support_hours },
   };
 };
 

@@ -39,6 +39,7 @@ const PAYMENT_TTL_MS = 10 * 60 * 1000;
 const ARRIVAL_RADIUS_M = 100;
 const LOCATION_STALE_MS = 2 * 60 * 1000;
 export const WITH_PARTNER = ['assigned', 'picked_up', 'out_for_delivery'];
+const REVIEW_WINDOW_MS = 30 * 24 * 3600 * 1000;
 const DELIVERY_OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready', ...WITH_PARTNER];
 const PICKUP_OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready_for_pickup'];
 
@@ -46,7 +47,8 @@ const PICKUP_OTP_VISIBLE = ['placed', 'confirmed', 'preparing', 'ready_for_picku
 const ORDER = `select o.*, o.total::float8 as total, o.cash_collected::float8 as cash_collected, st.latitude as store_latitude, st.longitude as store_longitude, st.owner_id as store_owner_id,
   (select json_agg(json_build_object('status', h.status, 'at', h.created_at) order by h.id) from app.order_status_history h where h.order_id = o.id) as history,
   (select json_agg(json_build_object('productId', i.product_id, 'storeProductId', i.store_product_id, 'name', i.name, 'unitLabel', i.unit_label, 'imageUrl', i.image_url,
-     'price', i.price, 'quantity', i.quantity, 'lineTotal', i.price * i.quantity) order by i.line_no) from app.order_items i where i.order_id = o.id) as items
+     'price', i.price, 'quantity', i.quantity, 'lineTotal', i.price * i.quantity) order by i.line_no) from app.order_items i where i.order_id = o.id) as items,
+  (select r.rating from app.reviews r where r.order_id = o.id) as rating
   from app.orders o join app.stores st on st.id = o.store_id`;
 
 /** `where` is our own SQL ($1… in `values`). `lock` holds the row until the transaction ends. */
@@ -56,6 +58,8 @@ export const isPrepaid = (method) => method === 'upi' || method === 'card';
 export const cashDue = (o) => (o.payment.status === 'paid' ? 0 : o.payment.amountDue ?? o.total);
 /** Partner details others may see (no ids, no live position). */
 const deliveryView = (o) => (o.partner_id ? { partnerName: o.partner_name, assignedAt: iso(o.assigned_at), pickedUpAt: iso(o.picked_up_at), deliveredAt: iso(o.delivered_at) } : null);
+
+const canReview = (o) => COMPLETED_STATUSES.includes(o.status) && Date.now() - new Date(o.completed_at).getTime() < REVIEW_WINDOW_MS;
 
 export const orderView = (o) => ({
   id: o.id,
@@ -82,6 +86,8 @@ export const orderView = (o) => ({
   arrivedAt: iso(o.arrived_at),
   pickupVerifiedAt: iso(o.pickup_verified_at),
   delivery: deliveryView(o),
+  rating: o.rating ?? null,
+  canReview: canReview(o),
 });
 
 export const orderSummary = (o) => ({
@@ -106,7 +112,9 @@ export async function advance(db, o, status, sets = {}) {
   const casts = { payment: '::text::jsonb', last_location: '::text::jsonb' };
   await db.q(`update app.orders set status = $2 ${cols.map((k, i) => `, ${k} = $${i + 3}${casts[k] || ''}`).join('')} where id = $1`, [o.id, status, ...cols.map((k) => (casts[k] && sets[k] != null ? json(sets[k]) : sets[k]))]);
   await db.q('insert into app.order_status_history (order_id, status) values ($1, $2)', [o.id, status]);
-  return loadOrder(db, 'o.id = $1', [o.id]);
+  const next = await loadOrder(db, 'o.id = $1', [o.id]);
+  for (const id of [next.user_id, next.store_owner_id, next.partner_id, o.partner_id]) if (id) db.touched?.add(id);
+  return next;
 }
 
 async function releaseStock(db, o) {
@@ -498,6 +506,20 @@ async function cancelByCustomer(c, o) {
   return ok(orderView(closed));
 }
 
+/** One rating per finished order, for its store. It can be changed while the window is open. */
+async function review(c, o) {
+  const { db, body } = c;
+  if (!COMPLETED_STATUSES.includes(o.status)) return fail(409, 'ORDER_NOT_COMPLETED', 'You can rate the store once you have your order.');
+  if (!canReview(o)) return fail(409, 'REVIEW_CLOSED', 'It is too late to rate this order.');
+  if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) return invalidField('rating', 'Choose 1 to 5 stars.');
+  await db.q(
+    `insert into app.reviews (order_id, store_id, user_id, rating) values ($1, $2, $3, $4)
+     on conflict (order_id) do update set rating = excluded.rating, updated_at = now()`,
+    [o.id, o.store_id, o.user_id, body.rating]
+  );
+  return ok(orderView(await loadOrder(db, 'o.id = $1', [o.id])));
+}
+
 // ---------------------------------------------------------------- routes
 const GROUPS = {
   active: ['pending_payment', ...ACTIVE_STATUSES],
@@ -530,7 +552,7 @@ export async function handleOrders(c) {
     return ok(paged(rows, page, orderSummary));
   }
 
-  const m = /^\/orders\/([^/]+)(?:\/(tracking|delivery-otp|pickup-otp|cancel|arrival|reorder|payment)(?:\/(regenerate|cancel|retry|test-result))?)?$/.exec(path);
+  const m = /^\/orders\/([^/]+)(?:\/(tracking|delivery-otp|pickup-otp|cancel|arrival|reorder|review|payment)(?:\/(regenerate|cancel|retry|test-result))?)?$/.exec(path);
   if (!m) return null;
   const [, id, what, sub] = m;
   const o = await loadOrder(db, 'o.id = $1 and o.user_id = $2', [decodeURIComponent(id), user.id], { lock: method === 'POST' });
@@ -544,6 +566,7 @@ export async function handleOrders(c) {
   if (method === 'GET' && !what) return ok(orderView(o));
   if (method === 'GET' && what === 'tracking') return ok(await tracking(db, o));
   if (method === 'POST' && what === 'arrival') return arrival(c, o);
+  if (method === 'POST' && what === 'review') return review(c, o);
   if (method === 'POST' && what === 'reorder') return reorder(db, user, o);
   if (method === 'POST' && what === 'cancel') return cancelByCustomer(c, o);
   return null;

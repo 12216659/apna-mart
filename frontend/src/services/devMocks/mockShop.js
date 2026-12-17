@@ -5,7 +5,7 @@
 // shop's edits (price, stock, active flag, store settings) through the same catalogue.
 import { fail, load, maskPhone, ok, PHONE_RE, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, hoursLabelFor, platformSettings, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, familyOf, hoursLabelFor, onePerProduct, platformSettings, sizesOf, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 import { deliveryView } from './mockOrders';
 import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
@@ -79,6 +79,23 @@ function shopStore(s) {
   };
 }
 
+const MAX_SIZES = 10;
+const SAME_SIZE = 'Each size needs a different name.';
+const SHARED = ['name', 'brand', 'categoryId', 'description', 'subcategory', 'imageUrl']; // the same for every size
+const isLow = (i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5);
+const shopSize = (i) => ({
+  id: i.id,
+  productId: i.productId,
+  unitLabel: PRODUCT[i.productId].unitLabel,
+  price: i.price,
+  mrp: i.mrp ?? PRODUCT[i.productId].mrp,
+  availableQuantity: i.availableQuantity,
+  stockStatus: stockStatus(i.availableQuantity),
+  lowStockThreshold: i.lowStockThreshold ?? 5,
+  isLowStock: isLow(i),
+  isActive: i.isActive !== false && !i.blocked,
+});
+
 function shopProduct(inv) {
   const p = PRODUCT[inv.productId];
   return {
@@ -91,6 +108,7 @@ function shopProduct(inv) {
     isLowStock: inv.isActive !== false && inv.availableQuantity <= (inv.lowStockThreshold ?? 5),
     isCustom: Boolean(p.isCustom),
     stockStatus: stockStatus(inv.availableQuantity),
+    sizes: sizesOf(inv.productId, INVENTORY.filter((i) => !i.deleted)).map(shopSize), // every size incl. hidden ones; empty = sold in one size
   };
 }
 
@@ -191,6 +209,56 @@ function validateProduct(body, { creating, isCustom }) {
   return e;
 }
 
+const mrpBelowPrice = (body, inv) => {
+  const price = 'price' in body ? body.price : inv?.price;
+  const mrp = 'mrp' in body ? body.mrp : inv && (inv.mrp ?? PRODUCT[inv.productId].mrp);
+  return mrp != null && Number(mrp) < Number(price);
+};
+
+/** Problems with the sizes a form sends; `current` = the sizes the product has. Keys look like `sizes.1.price`. */
+function validateSizes(sizes, current = []) {
+  if (!Array.isArray(sizes) || !sizes.length || sizes.some((s) => !s || typeof s !== 'object')) return { sizes: 'Add the sizes of this product.' };
+  const e = {};
+  const ids = sizes.filter((s) => s.id).map((s) => s.id);
+  if (new Set(ids).size !== ids.length || ids.some((id) => !current.some((i) => i.id === id))) return { sizes: 'A size was removed meanwhile. Reload the product and try again.' };
+  const count = current.length + sizes.length - ids.length;
+  if (count < 2) e.sizes = 'Add at least 2 sizes.';
+  if (count > MAX_SIZES) e.sizes = `A product can have up to ${MAX_SIZES} sizes.`;
+  const taken = new Set(current.filter((i) => !ids.includes(i.id)).map((i) => PRODUCT[i.productId].unitLabel.toLowerCase()));
+  sizes.forEach((s, n) => {
+    const inv = current.find((i) => i.id === s.id);
+    const { price, mrp, stock, lowStockThreshold } = validateProduct(s, { creating: !inv, isCustom: true });
+    const own = { price, mrp, stock, lowStockThreshold };
+    if (!own.mrp && mrpBelowPrice(s, inv)) own.mrp = 'MRP can’t be lower than the price.';
+    const label = String(('unitLabel' in s ? s.unitLabel : inv && PRODUCT[inv.productId].unitLabel) ?? '').trim();
+    if (!label || label.length > 30) own.unitLabel = 'Enter the size, e.g. 1 kg.';
+    else if (taken.has(label.toLowerCase())) own.unitLabel = SAME_SIZE;
+    taken.add(label.toLowerCase());
+    Object.entries(own).forEach(([k, message]) => message && (e[`sizes.${n}.${k}`] = message));
+  });
+  return e;
+}
+
+/** Adds a product (or one more size of a product) to the shop. */
+function addProduct(db, storeId, details, s, group = null) {
+  db.customSeq = (db.customSeq || 0) + 1;
+  const productId = `pc_${db.customSeq}`;
+  const id = `sp_${storeId}_${productId}`;
+  db.shopProducts.push({ id, storeId, price: s.price, product: { ...details, id: productId, unitLabel: String(s.unitLabel).trim(), mrp: s.mrp ?? s.price, isCustom: true, ...(group || {}) } });
+  db.stockAdjust[id] = s.stock;
+  db.productOverrides[id] = { isActive: s.isActive !== false, lowStockThreshold: s.lowStockThreshold ?? 5 };
+  recordStock(db, id, s.stock, 'initial', { balance: s.stock });
+  return id;
+}
+const clean = (v) => (typeof v === 'string' ? v.trim() : v);
+const saveNumbers = (db, inv, body) => {
+  const o = (db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}) });
+  if ('price' in body) o.price = body.price;
+  if ('mrp' in body) o.mrp = body.mrp ?? undefined;
+  if ('isActive' in body) o.isActive = Boolean(body.isActive);
+  if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
+};
+
 export async function handleShop(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/shopkeeper')) return null;
   const db = await load();
@@ -229,8 +297,8 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       store: { id: store.id, name: store.name, isOpen: store.isOpen, availability: store.availability, category: store.category, hoursLabel: store.hoursLabel },
       // All-time figures from the store's own records (sales = completed orders only).
       totals: {
-        products: mineInv().length,
-        activeProducts: mineInv().filter((i) => i.isActive !== false && !i.blocked).length,
+        products: onePerProduct(mineInv()).length,
+        activeProducts: onePerProduct(mineInv().filter((i) => i.isActive !== false && !i.blocked)).length,
         outOfStock: mineInv().filter((i) => i.isActive !== false && i.availableQuantity === 0).length,
         orders: myOrders().length,
         completedOrders: myOrders().filter((o) => GROUPS.completed.includes(o.status)).length,
@@ -293,7 +361,8 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       const q = String(query.q).toLowerCase();
       list = list.filter((i) => `${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`.toLowerCase().includes(q));
     }
-    const items = list.map(shopProduct).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
+    const shown = (a, b) => Number(b.isActive !== false && !b.blocked) - Number(a.isActive !== false && !a.blocked) || (PRODUCT[a.productId].variantPosition || 0) - (PRODUCT[b.productId].variantPosition || 0);
+    const items = onePerProduct(list, shown).map(shopProduct).sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.name.localeCompare(b.name));
     return ok(paginate(items, query));
   }
 
@@ -309,28 +378,25 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
   }
 
   if (method === 'POST' && path === '/shopkeeper/products') {
-    const fieldErrors = validateProduct(body, { creating: true, isCustom: true });
-    if (body.mrp != null && Number(body.mrp) < Number(body.price)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
+    const several = 'sizes' in body;
+    const fieldErrors = validateProduct(several ? { ...body, unitLabel: '-', price: 1, mrp: null, stock: 0 } : body, { creating: true, isCustom: true });
+    if (several) Object.assign(fieldErrors, validateSizes(body.sizes));
+    else if (body.mrp != null && Number(body.mrp) < Number(body.price)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
     if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-    db.customSeq = (db.customSeq || 0) + 1;
-    const productId = `pc_${db.customSeq}`;
-    const id = `sp_${store.id}_${productId}`;
-    const product = {
-      id: productId,
+    const details = {
       categoryId: body.categoryId,
       name: String(body.name).trim(),
       brand: body.brand ? String(body.brand).trim() : null,
-      unitLabel: String(body.unitLabel).trim(),
-      mrp: body.mrp ?? body.price,
       description: body.description ? String(body.description).trim() : '',
       subcategory: body.subcategory ? String(body.subcategory).trim() : null,
       imageUrl: body.imageUrl || null,
-      isCustom: true,
     };
-    db.shopProducts.push({ id, storeId: store.id, price: body.price, product });
-    db.stockAdjust[id] = body.stock;
-    db.productOverrides[id] = { isActive: body.isActive !== false, lowStockThreshold: body.lowStockThreshold ?? 5 };
-    recordStock(db, id, body.stock, 'initial', { balance: body.stock });
+    const id = addProduct(db, store.id, details, several ? body.sizes[0] : body);
+    if (several) {
+      const first = db.shopProducts.find((x) => x.id === id).product;
+      Object.assign(first, { variantGroupId: first.id, variantPosition: 0 });
+      body.sizes.slice(1).forEach((s, n) => addProduct(db, store.id, details, s, { variantGroupId: first.id, variantPosition: n + 1 }));
+    }
     await save();
     syncCatalog(db);
     return ok(shopProduct(INVENTORY.find((i) => i.id === id)), 201);
@@ -344,24 +410,49 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
 
     if (method === 'GET' && !m[2]) return ok({ ...shopProduct(inv), description: PRODUCT[inv.productId].description || '' });
 
+    const family = INVENTORY.filter((i) => !i.deleted && familyOf(i.productId) === familyOf(inv.productId)); // every size of this product
+    const saveShared = () =>
+      family.forEach((i) => {
+        const { product } = db.shopProducts.find((x) => x.id === i.id);
+        SHARED.forEach((k) => k in body && (product[k] = clean(body[k])));
+      });
+
+    // Several sizes in one go: sizes with an `id` are changed, the others are added. Nothing is removed here.
+    if (method === 'PATCH' && !m[2] && 'sizes' in body) {
+      const shared = Object.fromEntries(SHARED.filter((k) => k in body).map((k) => [k, body[k]]));
+      const fieldErrors = isCustom ? { ...validateProduct(shared, { creating: false, isCustom }), ...validateSizes(body.sizes, family) } : { sizes: 'Details of catalogue products are managed by Apna Mart.' };
+      if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
+      if (inv.blocked && body.sizes.some((s) => s.id && s.isActive === true)) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
+      const groupId = familyOf(inv.productId);
+      const own = db.shopProducts.find((x) => x.id === inv.id).product;
+      if (!own.variantGroupId) Object.assign(own, { variantGroupId: own.id, variantPosition: 0 });
+      saveShared();
+      body.sizes.filter((s) => s.id).forEach((s) => {
+        const i = family.find((x) => x.id === s.id);
+        if ('unitLabel' in s) db.shopProducts.find((x) => x.id === s.id).product.unitLabel = clean(s.unitLabel);
+        saveNumbers(db, i, s);
+      });
+      const details = Object.fromEntries(SHARED.map((k) => [k, own[k]]));
+      body.sizes.filter((s) => !s.id).forEach((s) => {
+        const last = Math.max(...db.shopProducts.filter((x) => x.product.variantGroupId === groupId).map((x) => x.product.variantPosition));
+        const id = addProduct(db, store.id, details, s, { variantGroupId: groupId, variantPosition: last + 1 });
+        if (inv.blocked) db.productBlocks[id.slice(`sp_${store.id}_`.length)] = db.productBlocks[inv.productId];
+      });
+      await save();
+      syncCatalog(db);
+      return ok(shopProduct(INVENTORY.find((i) => i.id === inv.id)));
+    }
+
     if (method === 'PATCH' && !m[2]) {
       const fieldErrors = validateProduct(body, { creating: false, isCustom });
-      const price = 'price' in body ? body.price : inv.price;
-      const mrp = 'mrp' in body ? body.mrp : inv.mrp ?? PRODUCT[inv.productId].mrp;
-      if (mrp != null && Number(mrp) < Number(price)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
+      if (isCustom && 'unitLabel' in body && family.some((i) => i.id !== inv.id && PRODUCT[i.productId].unitLabel.toLowerCase() === String(body.unitLabel).trim().toLowerCase())) fieldErrors.unitLabel = SAME_SIZE;
+      if (mrpBelowPrice(body, inv)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
       if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-      const o = (db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}) });
-      if ('price' in body) o.price = body.price;
-      if ('mrp' in body) o.mrp = body.mrp ?? undefined;
       if (body.isActive === true && inv.blocked) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
-      if ('isActive' in body) o.isActive = Boolean(body.isActive);
-      if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
+      saveNumbers(db, inv, body);
       if (isCustom) {
-        const sp = db.shopProducts.find((x) => x.id === inv.id);
-        ['name', 'brand', 'unitLabel', 'categoryId', 'description', 'subcategory', 'imageUrl'].forEach((k) => {
-          if (k in body) sp.product[k] = typeof body[k] === 'string' ? body[k].trim() : body[k];
-        });
-        if ('price' in body) sp.price = body.price;
+        saveShared();
+        if ('unitLabel' in body) db.shopProducts.find((x) => x.id === inv.id).product.unitLabel = clean(body.unitLabel);
       }
       await save();
       syncCatalog(db);
@@ -388,8 +479,12 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
 
     // Soft delete: hidden from customers and from the shop's lists; past orders keep their lines.
     if (method === 'DELETE' && !m[2]) {
-      db.productOverrides[inv.id] = { ...(db.productOverrides[inv.id] || {}), deleted: true, deletedAt: new Date().toISOString() };
-      recordStock(db, inv.id, 0, 'deleted', { balance: inv.availableQuantity });
+      // Only this size, unless `?sizes=all`.
+      (query.sizes === 'all' ? family : [inv]).forEach((i) => {
+        db.productOverrides[i.id] = { ...(db.productOverrides[i.id] || {}), deleted: true, deletedAt: new Date().toISOString() };
+        if (PRODUCT[i.productId].variantGroupId) db.shopProducts.find((x) => x.id === i.id).product.removed = true;
+        recordStock(db, i.id, 0, 'deleted', { balance: i.availableQuantity });
+      });
       await save();
       syncCatalog(db);
       return ok({ id: inv.id, deleted: true });
@@ -455,7 +550,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       const now = new Date().toISOString();
       order.status = next;
       order.statusHistory.push({ status: next, at: now });
-      const toCustomer = { confirmed: 'order_accepted', rejected: 'order_rejected', ready_for_pickup: 'order_ready_pickup', collected: 'order_collected' }[next];
+      const toCustomer = { confirmed: 'order_accepted', preparing: 'order_preparing', rejected: 'order_rejected', ready_for_pickup: 'order_ready_pickup', collected: 'order_collected' }[next];
       if (toCustomer) {
         notify(db, order.userId, toCustomer, { title: `Order ${order.orderNumber}`, body: `${store.name}: ${next.replace(/_/g, ' ')}`, params: { number: order.orderNumber, store: store.name, reason: reason || '' }, data: { orderId: order.id } });
       }

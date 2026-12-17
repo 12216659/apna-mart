@@ -37,5 +37,6 @@ export { default as SearchBar } from './SearchBar';
 export { default as SectionHeader } from './SectionHeader';
 export { default as SegmentedTabs } from './SegmentedTabs';
 export { default as Skeleton, SkeletonStoreRow, SkeletonTileGrid } from './Skeleton';
+export { default as SupportSection } from './SupportSection';
 export { default as TabBar } from './TabBar';
 export { ToastProvider, useToast } from './Toast';

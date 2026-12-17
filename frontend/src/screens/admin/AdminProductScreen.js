@@ -1,5 +1,7 @@
 // One product across every store: details, prices and stock per store, edit, hide / restore, remove.
 // params: { id }. Prices and stock belong to each shop; the admin corrects the shared product details.
+// A product sold in several sizes is one page: details are shared, pack size and MRP are edited per size,
+// and hiding or removing covers every size (the backend does that).
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -16,8 +18,10 @@ import { colors, radius, spacing } from '../../theme';
 import { BackButton, Facts, Loading } from './AdminDetailScreens';
 
 const TEXT_FIELDS = ['name', 'brand', 'unitLabel', 'subcategory', 'description'];
+const SIZE_FIELDS = ['unitLabel']; // plus MRP: what belongs to one size
 
-function EditSheet({ product, onClose }) {
+/** `part`: 'all' (sold in one size) | 'shared' (details of every size) | 'size' (pack size and MRP of one). */
+function EditSheet({ product, part = 'all', onClose }) {
   const { t } = useTranslation();
   const toast = useToast();
   const categories = useAdminCategories();
@@ -33,6 +37,9 @@ function EditSheet({ product, onClose }) {
   const [formError, setFormError] = useState('');
   const [picking, setPicking] = useState(false);
   const set = (patch) => setF((old) => ({ ...old, ...patch }));
+  const fields = TEXT_FIELDS.filter((k) => part === 'all' || SIZE_FIELDS.includes(k) === (part === 'size'));
+  const withMrp = part !== 'shared';
+  const withDetails = part !== 'size';
   const { pickImage, uploading, imageError } = useImageUpload((file) => adminService.uploadImage({ ...file, folder: 'products' }), (imageUrl) => set({ imageUrl }));
 
   const save = async () => {
@@ -40,12 +47,12 @@ function EditSheet({ product, onClose }) {
     const e = {};
     if (f.name.trim().length < 2) e.name = t('admin.prod.v.name');
     if (!f.unitLabel.trim()) e.unitLabel = t('admin.prod.v.unit');
-    if (!(mrp > 0)) e.mrp = t('admin.prod.v.mrp');
+    if (withMrp && !(mrp > 0)) e.mrp = t('admin.prod.v.mrp');
     setErrors(e);
     setFormError('');
     if (Object.keys(e).length) return;
     // Only what changed, so an untouched field never overwrites someone else's edit.
-    const next = { ...Object.fromEntries(TEXT_FIELDS.map((k) => [k, f[k].trim()])), mrp, categoryId: f.categoryId, imageUrl: f.imageUrl };
+    const next = { ...Object.fromEntries(fields.map((k) => [k, f[k].trim()])), ...(withMrp ? { mrp } : {}), ...(withDetails ? { categoryId: f.categoryId, imageUrl: f.imageUrl } : {}) };
     const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => (v || null) !== (product[k] || null)));
     if (!Object.keys(patch).length) return onClose();
     try {
@@ -60,41 +67,52 @@ function EditSheet({ product, onClose }) {
 
   const labels = { name: t('shop.form.name'), brand: t('shop.form.brand'), unitLabel: t('admin.prod.unit'), subcategory: t('shop.form.subcategory'), description: t('admin.prod.description') };
   return (
-    <BottomSheet visible onClose={onClose} title={t('admin.prod.editTitle')} maxHeight="92%" footer={<Button title={t('common.save')} loading={updateProduct.isPending} disabled={uploading} onPress={save} testID="prod-save" />}>
+    <BottomSheet visible onClose={onClose} title={part === 'size' ? t('admin.prod.editSize', { size: product.unitLabel }) : t('admin.prod.editTitle')} maxHeight="92%" footer={<Button title={t('common.save')} loading={updateProduct.isPending} disabled={uploading} onPress={save} testID="prod-save" />}>
       <InlineAlert message={formError} />
-      <View style={styles.photoRow}>
-        <ImageWithFallback uri={f.imageUrl} style={styles.photo} />
-        <View style={styles.flex}>
-          <AppText variant="caption" color={imageError ? colors.danger : colors.textSecondary}>
-            {imageError || t('shop.form.photoHint')}
-          </AppText>
-          <Button title={t(f.imageUrl ? 'shop.form.changePhoto' : 'shop.form.choosePhoto')} variant="outline" size="sm" fullWidth={false} icon="image-outline" loading={uploading} onPress={() => pickImage()} style={styles.gapSm} />
-        </View>
-      </View>
-      {TEXT_FIELDS.map((k) => (
-        <Input key={k} label={labels[k]} value={f[k]} onChangeText={(v) => set({ [k]: v })} error={errors[k]} multiline={k === 'description'} maxLength={k === 'description' ? 500 : 80} testID={`prod-${k}`} />
-      ))}
-      <Input label={t('shop.form.mrp')} prefix="₹" value={f.mrp} onChangeText={(mrp) => set({ mrp: mrp.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" maxLength={9} error={errors.mrp} testID="prod-mrp" />
-      <AppText variant="label" style={styles.gapSm}>
-        {t('shop.form.category')}
-      </AppText>
-      <Button title={f.categoryName} variant="outline" size="sm" fullWidth={false} iconRight="chevron-down" onPress={() => setPicking(true)} style={styles.gapSm} testID="prod-category" />
-      {errors.categoryId ? (
-        <AppText variant="caption" color={colors.danger}>
-          {errors.categoryId}
+      {part === 'shared' ? (
+        <AppText variant="caption" color={colors.textSecondary}>
+          {t('admin.prod.sharedHint')}
         </AppText>
       ) : null}
-      <PickerSheet
-        visible={picking}
-        title={t('shop.form.category')}
-        options={categories.data || []}
-        value={f.categoryId}
-        onSelect={(c) => {
-          set({ categoryId: c.id, categoryName: c.name });
-          setPicking(false);
-        }}
-        onClose={() => setPicking(false)}
-      />
+      {withDetails ? (
+        <View style={styles.photoRow}>
+          <ImageWithFallback uri={f.imageUrl} style={styles.photo} />
+          <View style={styles.flex}>
+            <AppText variant="caption" color={imageError ? colors.danger : colors.textSecondary}>
+              {imageError || t('shop.form.photoHint')}
+            </AppText>
+            <Button title={t(f.imageUrl ? 'shop.form.changePhoto' : 'shop.form.choosePhoto')} variant="outline" size="sm" fullWidth={false} icon="image-outline" loading={uploading} onPress={() => pickImage()} style={styles.gapSm} />
+          </View>
+        </View>
+      ) : null}
+      {fields.map((k) => (
+        <Input key={k} label={labels[k]} value={f[k]} onChangeText={(v) => set({ [k]: v })} error={errors[k]} multiline={k === 'description'} maxLength={k === 'description' ? 500 : 80} testID={`prod-${k}`} />
+      ))}
+      {withMrp ? <Input label={t('shop.form.mrp')} prefix="₹" value={f.mrp} onChangeText={(mrp) => set({ mrp: mrp.replace(/[^\d.]/g, '') })} keyboardType="decimal-pad" maxLength={9} error={errors.mrp} testID="prod-mrp" /> : null}
+      {withDetails ? (
+        <>
+          <AppText variant="label" style={styles.gapSm}>
+            {t('shop.form.category')}
+          </AppText>
+          <Button title={f.categoryName} variant="outline" size="sm" fullWidth={false} iconRight="chevron-down" onPress={() => setPicking(true)} style={styles.gapSm} testID="prod-category" />
+          {errors.categoryId ? (
+            <AppText variant="caption" color={colors.danger}>
+              {errors.categoryId}
+            </AppText>
+          ) : null}
+          <PickerSheet
+            visible={picking}
+            title={t('shop.form.category')}
+            options={categories.data || []}
+            value={f.categoryId}
+            onSelect={(c) => {
+              set({ categoryId: c.id, categoryName: c.name });
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+          />
+        </>
+      ) : null}
     </BottomSheet>
   );
 }
@@ -106,7 +124,7 @@ export default function AdminProductScreen({ navigation, route }) {
   const id = route.params?.id;
   const q = useAdminItem('product', id);
   const { setProductBlocked, removeProduct } = useAdminMutations();
-  const [sheet, setSheet] = useState(null); // 'edit' | 'hide' | 'remove'
+  const [sheet, setSheet] = useState(null); // 'edit' | 'hide' | 'remove' | { size } = edit that size
   const p = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.products')} back={back} />;
@@ -116,6 +134,9 @@ export default function AdminProductScreen({ navigation, route }) {
         {q.error?.status === 404 ? <EmptyState icon="pricetags-outline" title={t('admin.prod.notFound')} body="" /> : <ErrorState error={q.error} onRetry={q.refetch} />}
       </AdminPage>
     );
+
+  const sizes = p.sizes || [];
+  const coversAll = sizes.length ? ` ${t('admin.prod.coversSizes', { count: sizes.length })}` : '';
 
   const setBlocked = async (blocked, reason) => {
     try {
@@ -140,7 +161,7 @@ export default function AdminProductScreen({ navigation, route }) {
   return (
     <AdminPage detail
       title={p.name}
-      subtitle={[p.brand, p.unitLabel, p.categoryName].filter(Boolean).join(' · ')}
+      subtitle={[p.brand, sizes.length ? t('product.sizesCount', { count: sizes.length }) : p.unitLabel, p.categoryName].filter(Boolean).join(' · ')}
       refreshing={q.isRefetching}
       onRefresh={q.refetch}
       actions={
@@ -168,7 +189,7 @@ export default function AdminProductScreen({ navigation, route }) {
               [t('admin.prod.source'), p.isCustom ? t('admin.prod.addedBy', { store: p.storeName }) : t('admin.prod.master')],
               [t('shop.form.category'), p.categoryName],
               p.subcategory ? [t('admin.prod.subcategory'), p.subcategory] : null,
-              [t('shop.form.mrp'), p.mrp != null ? formatCurrency(p.mrp) : '—'],
+              sizes.length ? null : [t('shop.form.mrp'), p.mrp != null ? formatCurrency(p.mrp) : '—'],
               [t('admin.prod.stockTotal'), String(p.stock)],
               p.createdAt ? [t('admin.prod.added'), formatDate(p.createdAt, lang)] : null,
               p.description ? [t('admin.prod.description'), p.description] : null,
@@ -176,6 +197,23 @@ export default function AdminProductScreen({ navigation, route }) {
           />
         </View>
       </View>
+      {sizes.length ? (
+        <AdminSection title={t('admin.prod.sizesTitle')} count={sizes.length}>
+          <View style={styles.list}>
+            {sizes.map((s, i) => (
+              <View key={s.productId} style={i > 0 && styles.divider}>
+                <AdminRow
+                  title={s.unitLabel}
+                  subtitle={[t('admin.prod.stockLine', { count: s.stock }), `${t('shop.form.mrp')} ${formatCurrency(s.mrp)}`].join(' · ')}
+                  pill={!s.isActive ? <Chip label={t('admin.prod.offByShop')} tone="neutral" /> : s.stock <= 0 ? <Chip label={t('admin.prod.outOfStock')} tone="accent" /> : null}
+                  meta={formatCurrency(s.price)}
+                  right={<Button title={t('admin.prod.edit')} size="sm" variant="ghost" fullWidth={false} onPress={() => setSheet({ size: s })} accessibilityLabel={t('admin.prod.editSize', { size: s.unitLabel })} testID={`size-edit-${s.productId}`} />}
+                />
+              </View>
+            ))}
+          </View>
+        </AdminSection>
+      ) : null}
       <AdminSection title={t('admin.prod.storesTitle')} count={p.stores.length}>
         {p.stores.length ? (
           <View style={styles.list}>
@@ -185,7 +223,7 @@ export default function AdminProductScreen({ navigation, route }) {
                   title={s.storeName}
                   subtitle={t('admin.prod.stockLine', { count: s.stock })}
                   pill={!s.storeIsLive ? <Chip label={t('admin.store.hiddenStore')} tone="danger" /> : !s.isActive ? <Chip label={t('admin.prod.offByShop')} tone="neutral" /> : s.stock <= 0 ? <Chip label={t('admin.prod.outOfStock')} tone="accent" /> : null}
-                  meta={formatCurrency(s.price)}
+                  meta={sizes.some((x) => x.price > s.price) ? t('product.from', { price: formatCurrency(s.price) }) : formatCurrency(s.price)}
                   onPress={() => navigation.navigate('AdminStoreDetail', { id: s.storeId })}
                 />
               </View>
@@ -197,11 +235,12 @@ export default function AdminProductScreen({ navigation, route }) {
           </AppText>
         )}
       </AdminSection>
-      {sheet === 'edit' ? <EditSheet product={p} onClose={() => setSheet(null)} /> : null}
+      {sheet?.size ? <EditSheet product={{ ...p, ...sheet.size }} part="size" onClose={() => setSheet(null)} /> : null}
+      {sheet === 'edit' ? <EditSheet product={p} part={sizes.length ? 'shared' : 'all'} onClose={() => setSheet(null)} /> : null}
       <ReasonSheet
         visible={sheet === 'hide'}
         title={t('admin.prod.hideTitle', { name: p.name })}
-        body={t('admin.prod.hideBody')}
+        body={t('admin.prod.hideBody') + coversAll}
         confirmLabel={t('admin.prod.hide')}
         presets={['unsafe', 'misleading', 'notAllowed']}
         busy={setProductBlocked.isPending}
@@ -212,7 +251,7 @@ export default function AdminProductScreen({ navigation, route }) {
       <ReasonSheet
         visible={sheet === 'remove'}
         title={t('admin.prod.removeTitle', { name: p.name })}
-        body={t('admin.prod.removeBody')}
+        body={t('admin.prod.removeBody') + coversAll}
         confirmLabel={t('admin.prod.remove')}
         presets={['duplicateProduct', 'unsafe', 'notAllowed']}
         busy={removeProduct.isPending}

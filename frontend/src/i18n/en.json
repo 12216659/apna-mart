@@ -86,7 +86,6 @@
     "profile": "Profile",
     "dashboard": "Dashboard",
     "products": "Products",
-    "inventory": "Inventory",
     "more": "More",
     "assigned": "Assigned",
     "history": "History"
@@ -441,7 +440,12 @@
         "name": "Enter the product name.",
         "unit": "Enter the pack size, like 500 g.",
         "mrp": "Enter a valid MRP."
-      }
+      },
+      "sizesTitle": "Sizes",
+      "editSize": "Edit {{size}}",
+      "sharedHint": "These details are the same for every size. Change the pack size and MRP in the Sizes list.",
+      "coversSizes_one": "This covers {{count}} size.",
+      "coversSizes_other": "This covers all {{count}} sizes."
     },
     "cred": {
       "title": "Login details issued",
@@ -598,7 +602,11 @@
     "moreFromStore": "More from this store",
     "viewDetails": "View full details",
     "offTag": "{{percent}}% OFF",
-    "addCaps": "ADD"
+    "addCaps": "ADD",
+    "sizesCount_one": "{{count}} size",
+    "sizesCount_other": "{{count}} sizes",
+    "chooseSize": "Choose a size",
+    "from": "from {{price}}"
   },
   "cart": {
     "viewCart": "View Cart",
@@ -1101,7 +1109,11 @@
       "serviceRadius": "Choose a service range.",
       "gstin": "Enter a valid 15-character GSTIN.",
       "fssai": "Enter the 14-digit FSSAI licence number.",
-      "subcategory": "Keep the subcategory under 40 characters"
+      "subcategory": "Keep the subcategory under 40 characters",
+      "size": "Enter the size, e.g. 1 kg.",
+      "sizeSame": "Each size needs a different name.",
+      "sizesMin": "Add at least 2 sizes.",
+      "sizesMax": "A product can have up to 10 sizes."
     },
     "dash": {
       "hello": "Hello, {{name}}",
@@ -1214,6 +1226,7 @@
       "search": "Search your products",
       "filters": {
         "all": "All",
+        "lowOrOut": "Low & out of stock",
         "active": "Visible",
         "inactive": "Hidden",
         "in": "In stock",
@@ -1276,12 +1289,6 @@
       "deleted": "{{name}} deleted"
     },
     "inv": {
-      "title": "Inventory",
-      "all": "All",
-      "low": "Low stock",
-      "adjust": "Adjust",
-      "history": "History",
-      "historyTitle": "Stock history",
       "adjustTitle": "Adjust stock",
       "current": "In stock: {{count}} × {{unit}}",
       "reason": "Reason",
@@ -1290,11 +1297,7 @@
         "damaged": "Damaged / expired",
         "correction": "Count correction",
         "returned": "Returned by customer",
-        "sold_offline": "Sold in store",
-        "initial": "Opening stock",
-        "order": "Online order",
-        "order_cancelled": "Order rejected – restocked",
-        "deleted": "Deleted"
+        "sold_offline": "Sold in store"
       },
       "add": "Add",
       "remove": "Remove",
@@ -1304,9 +1307,7 @@
       "save": "Save",
       "updated": "{{name}}: {{count}} in stock",
       "negative": "Stock can't go below 0. Only {{count}} in stock.",
-      "left": "{{count}} left",
-      "balance": "Stock: {{count}}",
-      "noHistory": "No stock changes yet"
+      "left": "{{count}} left"
     },
     "earn": {
       "title": "Earnings",
@@ -1435,6 +1436,26 @@
       "send": "Send request",
       "pick": "Choose the new range.",
       "sent": "Request sent to Apna Mart"
+    },
+    "sizes": {
+      "mode": "How is it sold?",
+      "one": "One size",
+      "several": "Several sizes",
+      "title": "Sizes",
+      "hint": "Each size has its own price and stock. Name, photo and category are shared.",
+      "number": "Size {{number}}",
+      "label": "Size",
+      "add": "Add another size",
+      "convert": "Sell in more sizes",
+      "remove": "Remove size",
+      "removeNamed": "Remove {{size}}",
+      "removeBody": "Customers can no longer see or order this size. Past orders aren't affected. This can't be undone.",
+      "which": "Which size?",
+      "count_one": "{{count}} size",
+      "count_other": "{{count}} sizes",
+      "needStock_one": "{{count}} size low or out of stock",
+      "needStock_other": "{{count}} sizes low or out of stock",
+      "removeTitle": "Remove {{size}}?"
     }
   },
   "rider": {
@@ -1814,12 +1835,27 @@
     "customer_arrived": {
       "title": "Customer has arrived",
       "body": "The customer for order {{number}} is at your store."
+    },
+    "welcome": {
+      "title": "Welcome to Apna Mart",
+      "body": "Hi {{name}}, your account is ready."
+    },
+    "order_preparing": {
+      "title": "Being packed",
+      "body": "{{store}} is packing order {{number}}."
+    },
+    "account_suspended": {
+      "title": "Account suspended",
+      "body": "{{reason}}"
+    },
+    "support_reply": {
+      "title": "Reply from support",
+      "body": "Apna Mart answered your request {{reference}}."
     }
   },
   "help": {
     "faq": "Common questions",
     "contact": "Contact us",
-    "contactSoon": "Support phone and email will be added here before launch.",
     "customer": {
       "radius": {
         "q": "Why do I only see some stores?",
@@ -1849,7 +1885,7 @@
       },
       "stock": {
         "q": "How do I update stock?",
-        "a": "Use Inventory to add or remove stock. Every change is kept in the stock history."
+        "a": "Open Products and tap “Add stock” on the product. You can add or remove stock there."
       },
       "blocked": {
         "q": "Why is a product marked blocked?",
@@ -1994,5 +2030,67 @@
     },
     "neverPaid": "This order was never paid, so it was not sent to the shop.",
     "refundNote": "A refund of {{amount}} to your original payment method has been requested."
+  },
+  "account": {
+    "edit": "Edit profile",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "photoSaved": "Photo updated",
+    "fullName": "Full name",
+    "username": "Username",
+    "usernameHint": "You can change it once every 30 days.",
+    "usernameTaken": "This username is taken. Choose another one.",
+    "usernameTooSoon": "You changed your username less than 30 days ago.",
+    "saved": "Profile saved",
+    "security": "Phone and password",
+    "phone": "Mobile number",
+    "changePhone": "Change mobile number",
+    "changePhoneBody": "We'll send a code to the new number. Your other devices will be logged out.",
+    "newPhone": "New mobile number",
+    "sendCode": "Send code",
+    "confirmPhone": "Confirm new number",
+    "otherNumber": "Use a different number",
+    "phoneChanged": "Mobile number updated",
+    "phoneInUse": "Another account already uses this number.",
+    "changePassword": "Change password",
+    "setPassword": "Set a password",
+    "setPasswordBody": "You log in with a phone code today. To add a password, we'll send a code to {{phone}}.",
+    "currentPassword": "Current password",
+    "wrongPassword": "Your current password is incorrect.",
+    "delete": "Delete account",
+    "deleteWarning": "This can't be undone.",
+    "deleteBody": "Your profile, addresses, carts, favourites and support requests will be deleted. Past orders are kept for the stores' records without your name or full address. To continue, we'll send a code to {{phone}}.",
+    "deleteActiveOrders": "You have an order in progress. Delete your account once it is finished or cancelled.",
+    "deleteConfirm": "Delete my account",
+    "deleted": "Your account was deleted."
+  },
+  "support": {
+    "about": "What is it about?",
+    "topics": {
+      "order": "An order",
+      "payment": "Payment",
+      "account": "My account",
+      "feedback": "Feedback",
+      "other": "Something else"
+    },
+    "message": "Your message",
+    "placeholder": "Tell us what happened",
+    "hint": "At least 10 characters. Never share passwords or codes.",
+    "send": "Send",
+    "sent": "Sent. Your reference is {{reference}}.",
+    "mine": "Your requests",
+    "status": {
+      "open": "Waiting for a reply",
+      "answered": "Answered",
+      "closed": "Closed"
+    },
+    "reply": "Apna Mart: {{reply}}"
+  },
+  "rating": {
+    "title": "How was {{store}}?",
+    "yours": "Your rating for {{store}}",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "thanks": "Thanks for rating"
   }
 }

@@ -116,6 +116,8 @@ const publicOrder = ({ userId: _u, unpaid: _n, delivery, pickupVerifiedBy: _v, .
   ...o,
   store: { ...o.store, latitude: STORE[o.store.id]?.latitude ?? null, longitude: STORE[o.store.id]?.longitude ?? null },
   delivery: deliveryView(delivery),
+  rating: o.rating ?? null,
+  canReview: COMPLETED.includes(o.status),
 });
 
 export async function handleOrders(method, path, { body = {}, query = {}, headers = {} }) {
@@ -221,7 +223,7 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
     return ok({ items, page, pageSize, total: list.length, hasMore: page * pageSize < list.length });
   }
 
-  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/pickup-otp|\/pickup-otp\/regenerate|\/cancel|\/arrival|\/reorder|\/payment(?:\/(?:cancel|retry|test-result))?)?$/.exec(path);
+  const m = /^\/orders\/([^/]+)(\/tracking|\/delivery-otp|\/delivery-otp\/regenerate|\/pickup-otp|\/pickup-otp\/regenerate|\/cancel|\/arrival|\/reorder|\/review|\/payment(?:\/(?:cancel|retry|test-result))?)?$/.exec(path);
   if (!m) return null;
   const order = mine().find((o) => o.id === decodeURIComponent(m[1]));
   if (!order) return fail(404, 'NOT_FOUND', 'Order not found.');
@@ -230,6 +232,15 @@ export async function handleOrders(method, path, { body = {}, query = {}, header
 
   if (m[2]?.startsWith('/payment')) return handlePayment(db, order, method, m[2].split('/')[2], body);
   if (method === 'POST' && m[2] === '/reorder') return reorder(db, user, order);
+
+  // Stars for the store. The mock keeps them on the order; store averages need the real backend.
+  if (method === 'POST' && m[2] === '/review') {
+    if (!COMPLETED.includes(order.status)) return fail(409, 'ORDER_NOT_COMPLETED', 'You can rate the store once you have your order.');
+    if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) return fail(400, 'VALIDATION_ERROR', 'Choose 1 to 5 stars.', { fieldErrors: { rating: 'Choose 1 to 5 stars.' } });
+    order.rating = body.rating;
+    await save();
+    return ok(publicOrder(order));
+  }
 
   // Pickup: the app reports where the customer is while the tracking screen is open. Only the
   // arrival time is kept, never the position.

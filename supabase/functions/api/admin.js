@@ -6,8 +6,9 @@ import { LISTING, SERVICE_RANGE_OPTIONS, hoursLabel, stockStatus } from './catal
 import { notify } from './notifications.js';
 import { closeOrder, loadOrder, orderView } from './orders.js';
 import { handleAdminRange } from './range.js';
-import { productDetailProblems, saveProductDetails } from './shop.js';
+import { SAME_SIZE, familyOf, productDetailProblems, saveProductDetails, sizeNameTaken } from './shop.js';
 import { requireRole } from './session.js';
+import { handleAdminSupport } from './support.js';
 
 const COMPLETED = sqlList(COMPLETED_STATUSES);
 const CANCELLED = sqlList(CANCELLED_STATUSES);
@@ -23,10 +24,10 @@ async function dashboard(db) {
       count(*) filter (where role = 'shopkeeper' and status in ('active', 'suspended'))::int as shopkeepers,
       count(*) filter (where role = 'delivery' and status in ('active', 'suspended'))::int as partners,
       count(*) filter (where role = 'delivery' and status = 'active')::int as partners_active
-    from app.users where role <> 'admin'`);
+    from app.users where role <> 'admin' and deleted_at is null`);
   const x = await db.one(`
     select (select count(*)::int from app.store_status) as stores, (select count(*)::int from app.store_status where is_live) as stores_active,
-      (select count(*)::int from app.products where deleted_at is null) as products, (select count(*)::int from app.products where deleted_at is null and blocked_at is not null) as products_blocked,
+      (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null) as products, (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null and blocked_at is not null) as products_blocked,
       (select count(*)::int from app.banners) as banners, (select count(*)::int from app.banners where is_active) as banners_active,
       (select count(*)::int from app.store_applications where status in ('pending', 'under_review')) as store_apps,
       (select count(*)::int from app.partner_applications where status = 'pending') as partner_apps,
@@ -156,6 +157,8 @@ const BANNER_TYPES = { is_active: 'boolean', starts_at: 'timestamptz', ends_at: 
 
 // ---------------------------------------------------------------- products
 const DUPLICATE = `exists (select 1 from app.products d where d.id <> p.id and d.deleted_at is null and lower(d.name) = lower(p.name) and lower(d.unit_label) = lower(p.unit_label))`;
+/** A product sold in several sizes is listed once, as its first size. */
+const FIRST_SIZE = `(p.variant_group_id is null or p.id = (select v.id from app.products v where v.variant_group_id = p.variant_group_id and v.deleted_at is null order by v.variant_position, v.id limit 1))`;
 const productRow = (p) => ({
   productId: p.id,
   name: p.name,
@@ -167,6 +170,7 @@ const productRow = (p) => ({
   categoryName: p.category_name,
   isCustom: p.is_custom,
   storeName: p.owner_store_name,
+  sizesCount: p.sizes_count > 1 ? p.sizes_count : 0, // 0 = sold in one size
   storesCount: p.stores_count,
   minPrice: p.min_price,
   maxPrice: p.max_price,
@@ -180,14 +184,15 @@ const productQuery = (where, storeParam, tail = '') => `
   select p.*, p.mrp::float8 as mrp, c.name as category_name, p.owner_store_id is not null as is_custom, os.name as owner_store_name, ${DUPLICATE} as is_duplicate, sp.*
   from (select p.*, count(*) over () as total_rows from app.products p join app.categories c on c.id = p.category_id left join app.stores os on os.id = p.owner_store_id where ${where} ${tail}) p
   join app.categories c on c.id = p.category_id left join app.stores os on os.id = p.owner_store_id
-  left join lateral (select count(*)::int as stores_count, min(price)::float8 as min_price, max(price)::float8 as max_price, coalesce(sum(stock), 0)::int as stock
-    from app.store_products x where x.product_id = p.id and x.deleted_at is null ${storeParam ? `and x.store_id = ${storeParam}` : ''}) sp on true
+  left join lateral (select count(distinct v.id)::int as sizes_count, count(distinct x.store_id)::int as stores_count, min(x.price)::float8 as min_price, max(x.price)::float8 as max_price, coalesce(sum(x.stock), 0)::int as stock
+    from app.store_products x join app.products v on v.id = x.product_id
+    where (v.id = p.id or v.variant_group_id = p.variant_group_id) and v.deleted_at is null and x.deleted_at is null ${storeParam ? `and x.store_id = ${storeParam}` : ''}) sp on true
   order by is_custom desc, lower(p.name), p.id`;
 
 async function listProducts(db, query) {
   const p = params();
   const page = paging(query, { size: 25, max: 100 });
-  const where = ['p.deleted_at is null'];
+  const where = ['p.deleted_at is null', FIRST_SIZE];
   const storeParam = query.storeId ? p.add(query.storeId) : null;
   if (storeParam) where.push(`exists (select 1 from app.store_products x where x.product_id = p.id and x.store_id = ${storeParam} and x.deleted_at is null)`);
   if (query.categoryId) where.push(`p.category_id = ${p.add(query.categoryId)}`);
@@ -208,14 +213,21 @@ async function listProducts(db, query) {
 async function productDetail(db, id) {
   const p = await db.one(productQuery('p.id = $1 and p.deleted_at is null', null), [id]);
   if (!p) return null;
-  const listings = await db.q(`select ${LISTING}, s.is_live from app.listings l join app.store_status s on s.id = l.store_id where l.product_id = $1 and not l.is_removed order by lower(s.name)`, [id]);
+  const listings = await db.q(`select ${LISTING}, s.is_live from app.listings l join app.store_status s on s.id = l.store_id where (l.product_id = $1 or l.variant_group_id = $2) and not l.is_removed order by lower(s.name), l.variant_position, l.id`, [id, p.variant_group_id]);
+  const stores = listings.filter((l, i) => listings.findIndex((x) => x.store_id === l.store_id) === i);
+  const sizes = p.variant_group_id ? listings : [];
   return {
     ...productRow(p),
     description: p.description,
     subcategory: p.subcategory,
     createdAt: iso(p.created_at),
     blockedAt: iso(p.blocked_at),
-    stores: listings.map((l) => ({ storeId: l.store_id, storeName: l.store_name, storeIsLive: l.is_live, price: l.price, mrp: l.mrp, stock: l.stock, stockStatus: stockStatus(l.stock), isActive: l.is_active })),
+    stores: stores.map((l) => {
+      const own = listings.filter((x) => x.store_id === l.store_id);
+      const stock = own.reduce((n, x) => n + x.stock, 0);
+      return { storeId: l.store_id, storeName: l.store_name, storeIsLive: l.is_live, price: Math.min(...own.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: own.some((x) => x.is_active) };
+    }),
+    sizes: sizes.length > 1 ? sizes.map((l) => ({ productId: l.product_id, unitLabel: l.unit_label, price: l.price, mrp: l.mrp, stock: l.stock, stockStatus: stockStatus(l.stock), isActive: l.is_active })) : [],
   };
 }
 
@@ -231,8 +243,13 @@ async function handleProducts(c, admin) {
   if (method === 'PATCH' && !m[2]) {
     const e = await productDetailProblems(db, body, { creating: false });
     if ('mrp' in body && !(Number.isFinite(body.mrp) && body.mrp > 0 && body.mrp <= 100000)) e.mrp = 'Enter a valid MRP.';
+    if (!e.unitLabel && 'unitLabel' in body && (await sizeNameTaken(db, id, body.unitLabel))) e.unitLabel = SAME_SIZE;
     if (Object.keys(e).length) return invalid(e);
-    await saveProductDetails(db, id, body);
+    const { unitLabel: _unit, mrp: _mrp, ...shared } = body; // pack size and MRP belong to the size itself, the rest to every size
+    await saveProductDetails(db, id, body, ['unitLabel', 'mrp']);
+    // A shop-added product is sold by one shop, so the correction replaces the MRP that shop typed.
+    if (p.isCustom && 'mrp' in body) await db.q('update app.store_products set mrp = null where product_id = $1', [id]);
+    await saveProductDetails(db, await familyOf(db, id), shared);
     await audit(db, admin.id, 'product_update', 'product', id, { fields: Object.keys(body) });
     return ok(await productDetail(db, id));
   }
@@ -240,16 +257,18 @@ async function handleProducts(c, admin) {
   const reason = text(body.reason);
   const needsReason = m[2] === 'remove' || body.blocked;
   if (needsReason && !goodReason(reason)) return invalidField('reason', REASON);
+  const family = json(await familyOf(db, id)); // hiding or removing a product covers all its sizes
+  const IN_FAMILY = 'in (select jsonb_array_elements_text($1::text::jsonb))';
   if (m[2] === 'remove') {
     // Kept in the database (past orders refer to it) but gone from every store, cart and list.
-    await db.q('update app.products set deleted_at = now(), blocked_at = coalesce(blocked_at, now()), blocked_reason = $2, blocked_by = $3 where id = $1', [id, reason, admin.id]);
-    await db.q('delete from app.cart_items where store_product_id in (select id from app.store_products where product_id = $1)', [id]);
+    await db.q('update app.products set deleted_at = now(), blocked_at = coalesce(blocked_at, now()), blocked_reason = $2, blocked_by = $3 where id ' + IN_FAMILY, [family, reason, admin.id]);
+    await db.q('delete from app.cart_items where store_product_id in (select id from app.store_products where product_id ' + IN_FAMILY + ')', [family]);
     await db.q('delete from app.carts c where not exists (select 1 from app.cart_items i where i.user_id = c.user_id and i.store_id = c.store_id)');
     await audit(db, admin.id, 'product_remove', 'product', id, { reason, name: p.name });
     return ok({ productId: id, removed: true });
   }
   const blocked = Boolean(body.blocked);
-  await db.q('update app.products set blocked_at = $2, blocked_reason = $3, blocked_by = $4 where id = $1', blocked ? [id, new Date().toISOString(), reason, admin.id] : [id, null, null, null]);
+  await db.q('update app.products set blocked_at = $2, blocked_reason = $3, blocked_by = $4 where id ' + IN_FAMILY, blocked ? [family, new Date().toISOString(), reason, admin.id] : [family, null, null, null]);
   await audit(db, admin.id, blocked ? 'product_block' : 'product_unblock', 'product', id, { reason: reason || null });
   return ok(await productDetail(db, id));
 }
@@ -257,7 +276,7 @@ async function handleProducts(c, admin) {
 // ---------------------------------------------------------------- categories
 const listCategories = async (db) =>
   (
-    await db.q('select c.*, (select count(*)::int from app.products p where p.category_id = c.id and p.deleted_at is null) as products from app.categories c order by c.sort_order, c.id')
+    await db.q('select c.*, (select count(distinct coalesce(p.variant_group_id, p.id))::int from app.products p where p.category_id = c.id and p.deleted_at is null) as products from app.categories c order by c.sort_order, c.id')
   ).map((c) => ({ id: c.id, name: c.name, slug: c.slug, imageUrl: c.image_url, isActive: c.is_active, isNew: c.is_new, sortOrder: c.sort_order, productCount: c.products }));
 
 async function handleCategories(c, admin) {
@@ -299,7 +318,7 @@ async function handleCategories(c, admin) {
 const STORE_STATS = `
   left join app.users u on u.id = s.owner_id
   left join lateral (select count(*)::int as orders, coalesce(sum(o.total) filter (where o.status in (${COMPLETED})), 0)::float8 as gmv from app.orders o where o.store_id = s.id and not o.unpaid) o on true
-  left join lateral (select count(*)::int as products from app.listings l where l.store_id = s.id and not l.is_removed) l on true`;
+  left join lateral (select count(distinct l.family_id)::int as products from app.listings l where l.store_id = s.id and not l.is_removed) l on true`;
 const storeRow = (s) => ({
   id: s.id,
   name: s.name,
@@ -381,8 +400,8 @@ async function handleOrder(c, admin) {
 async function handleSettings(c, admin) {
   const { db, method, body } = c;
   const view = async () => {
-    const { commissionRate, partnerPay, codEnabled, maxServiceRadiusMetres } = await settings(db);
-    return { commissionRate, partnerPay, codEnabled, maxServiceRadiusMetres, serviceRangeOptions: SERVICE_RANGE_OPTIONS };
+    const { commissionRate, partnerPay, codEnabled, maxServiceRadiusMetres, support } = await settings(db);
+    return { commissionRate, partnerPay, codEnabled, maxServiceRadiusMetres, supportPhone: support.phone, supportEmail: support.email, supportHours: support.hours, serviceRangeOptions: SERVICE_RANGE_OPTIONS };
   };
   if (method === 'GET') return ok(await view());
   if (method !== 'PATCH') return null;
@@ -390,9 +409,13 @@ async function handleSettings(c, admin) {
   if ('commissionRate' in body && !(Number.isFinite(body.commissionRate) && body.commissionRate >= 0 && body.commissionRate <= 0.3)) e.commissionRate = 'Commission must be 0–30%.';
   if ('partnerPay' in body && !(Number.isInteger(body.partnerPay) && body.partnerPay >= 0 && body.partnerPay <= 200)) e.partnerPay = 'Payout must be ₹0–₹200.';
   if ('maxServiceRadiusMetres' in body && !SERVICE_RANGE_OPTIONS.includes(body.maxServiceRadiusMetres)) e.maxServiceRadiusMetres = 'Choose one of the service ranges.';
+  // Support contacts shown to customers; an empty value hides that line.
+  if (body.supportPhone && !/^\+?[\d ]{8,16}$/.test(body.supportPhone)) e.supportPhone = 'Enter a valid phone number.';
+  if (body.supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.supportEmail)) e.supportEmail = 'Enter a valid email address.';
+  if (text(body.supportHours).length > 80) e.supportHours = 'Keep it under 80 characters.';
   if (Object.keys(e).length) return invalid(e);
   const next = { ...(await view()), ...body };
-  await db.q('update app.platform_settings set commission_rate = $1, partner_pay = $2, cod_enabled = $3, max_service_radius_metres = $4, updated_at = now()', [next.commissionRate, next.partnerPay, Boolean(next.codEnabled), next.maxServiceRadiusMetres]);
+  await db.q('update app.platform_settings set commission_rate = $1, partner_pay = $2, cod_enabled = $3, max_service_radius_metres = $4, support_phone = $5, support_email = $6, support_hours = $7, updated_at = now()', [next.commissionRate, next.partnerPay, Boolean(next.codEnabled), next.maxServiceRadiusMetres, ...[next.supportPhone, next.supportEmail, next.supportHours].map((v) => text(v) || null)]);
   await audit(db, admin.id, 'settings_update', 'settings', 'platform', body);
   return ok(await view());
 }
@@ -430,7 +453,7 @@ export async function handleAdmin(c) {
   if (method === 'GET' && path === '/admin/reports') return reports(db, query);
   if (path === '/admin/settings') return handleSettings(c, admin);
   if (method === 'POST' && path === '/admin/uploads/image') return uploadImage(c, c.body.folder === 'banners' ? 'banners' : 'products/catalogue');
-  for (const handle of [handleAdminApplications, handleAdminRange, handleAccounts, handleStores, handleBanners, handleProducts, handleCategories, handleOrder]) {
+  for (const handle of [handleAdminApplications, handleAdminRange, handleAccounts, handleStores, handleBanners, handleProducts, handleCategories, handleOrder, handleAdminSupport]) {
     const response = await handle(c, admin);
     if (response) return response;
   }

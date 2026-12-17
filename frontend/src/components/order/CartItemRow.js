@@ -19,7 +19,7 @@ export default function CartItemRow({ item, busy, onIncrement, onDecrement, onPr
   const issueLabel = issue === 'OUT_OF_STOCK' ? t('product.outOfStock') : issue === 'QUANTITY_UNAVAILABLE' ? t('cart.qtyLimit', { count: item.availableQuantity }) : null;
   return (
     <View style={styles.row}>
-      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={item.name} style={styles.info}>
+      <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={[item.name, item.unitLabel].filter(Boolean).join(', ')} style={styles.info}>
         <View style={styles.img}>
           <ImageWithFallback uri={item.imageUrl} style={styles.imgInner} fallbackIcon="basket-outline" iconColor={colors.primaryDark} />
         </View>

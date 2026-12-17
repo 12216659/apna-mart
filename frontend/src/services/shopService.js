@@ -36,12 +36,11 @@ export const getProducts = async ({ q, categoryId, status, stock, lowStock, page
 export const getProduct = async (id, { signal } = {}) => unwrap(await api.get(`/shopkeeper/products/${enc(id)}`, { signal }));
 export const createProduct = async (fields) => unwrap(await api.post('/shopkeeper/products', fields));
 export const updateProduct = async (id, patch) => unwrap(await api.patch(`/shopkeeper/products/${enc(id)}`, patch));
-export const deleteProduct = async (id) => unwrap(await api.delete(`/shopkeeper/products/${enc(id)}`));
+/** Removes one product, or one of its sizes; `allSizes` removes the product with every size. */
+export const deleteProduct = async (id, { allSizes } = {}) => unwrap(await api.delete(`/shopkeeper/products/${enc(id)}`, { query: { sizes: allSizes ? 'all' : undefined } }));
 /** Uploads a product photo; returns { imageUrl } to put on the product. */
 export const uploadProductImage = async ({ base64, contentType }) => unwrap(await api.post('/shopkeeper/uploads/product-image', { base64, contentType }));
 export const adjustStock = async (id, { change, reason, note }) => unwrap(await api.post(`/shopkeeper/products/${enc(id)}/stock`, { change, reason, note: note || undefined }));
-export const getStockHistory = async (id, { page = 1, pageSize = 30, signal } = {}) =>
-  unwrap(await api.get(`/shopkeeper/products/${enc(id)}/stock-history`, { query: { page, pageSize }, signal }));
 
 export const getOrders = async ({ status, page = 1, pageSize = 20, signal } = {}) =>
   unwrap(await api.get('/shopkeeper/orders', { query: { status, page, pageSize }, signal }));

@@ -15,6 +15,10 @@ import { formatDateTime } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
 const ICONS = {
+  welcome: 'happy-outline',
+  order_preparing: 'cube-outline',
+  account_suspended: 'alert-circle-outline',
+  support_reply: 'chatbubble-ellipses-outline',
   order_placed: 'receipt-outline',
   order_accepted: 'checkmark-circle-outline',
   order_rejected: 'close-circle-outline',

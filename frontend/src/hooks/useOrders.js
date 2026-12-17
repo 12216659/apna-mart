@@ -213,6 +213,17 @@ export function useReorder() {
   });
 }
 
+export function useRateOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orderId, rating }) => orderService.rateOrder(orderId, rating),
+    onSuccess: (order) => {
+      qc.setQueryData(['order', order.id], order);
+      ['home', 'store', 'stores', 'storesAround'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    },
+  });
+}
+
 export function useCancelOrder() {
   const qc = useQueryClient();
   return useMutation({

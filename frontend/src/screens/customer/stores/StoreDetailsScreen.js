@@ -257,6 +257,7 @@ export default function StoreDetailsScreen({ navigation, route }) {
               outOfStock={item.stockStatus === 'out_of_stock'}
               addDisabled={closed}
               maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+              variants={item.variants}
               quantityInCart={cart.quantityOf(item)}
               busy={cart.isBusy(item)}
               onPress={() =>

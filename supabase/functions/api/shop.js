@@ -1,7 +1,7 @@
 // /shopkeeper – a shopkeeper's own store: dashboard, settings, products, stock, orders, earnings.
 // Only an approved shopkeeper, only their own store; order actions follow a fixed state machine.
 import { ACTIVE_STATUSES, CANCELLED_STATUSES, COMPLETED_STATUSES, PHONE_RE, TZ, dateRange, fail, invalid, invalidField, iso, istDate, istTime, json, like, maskPhone, newId, notFound, ok, paged, paging, params, settings, sqlList, text, uploadImage, validImageUrl } from './lib.js';
-import { DAYS, LISTING, deliveryOption, hoursLabel, loadStore, pickupOption, stockStatus, storeProduct } from './catalog.js';
+import { DAYS, LISTING, deliveryOption, hoursLabel, loadStore, pickupOption, stockStatus, storeProduct, withSizes } from './catalog.js';
 import { notify } from './notifications.js';
 import { advance, closeOrder, loadOrder, orderView } from './orders.js';
 import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './otp.js';
@@ -97,7 +97,7 @@ async function orderAction(c, o) {
   const changed = action === 'reject' ? await closeOrder(db, o, 'rejected', { reason }) : await advance(db, o, next, next === 'collected' ? collected : {});
   if (next === 'ready_for_pickup' && !(await otpRecord(db, o.id, 'pickup'))) await issueOtp(c, o, 'pickup');
 
-  const type = { confirmed: 'order_accepted', rejected: 'order_rejected', ready_for_pickup: 'order_ready_pickup', collected: 'order_collected' }[next];
+  const type = { confirmed: 'order_accepted', preparing: 'order_preparing', rejected: 'order_rejected', ready_for_pickup: 'order_ready_pickup', collected: 'order_collected' }[next];
   if (type) {
     await notify(db, o.user_id, type, { title: `Order ${o.order_number}`, body: `${o.store_name}: ${next.replace(/_/g, ' ')}`, params: { number: o.order_number, store: o.store_name, reason }, data: { orderId: o.id } });
   }
@@ -182,7 +182,20 @@ async function updateStore(c, s) {
 
 // ---------------------------------------------------------------- products
 const isLow = (l) => l.is_active && l.stock <= l.low_stock_threshold;
-const shopProduct = (l) => ({
+const MAX_SIZES = 10;
+const shopSize = (l) => ({
+  id: l.id,
+  productId: l.product_id,
+  unitLabel: l.unit_label,
+  price: l.price,
+  mrp: l.mrp,
+  availableQuantity: l.stock,
+  stockStatus: stockStatus(l.stock),
+  lowStockThreshold: l.low_stock_threshold,
+  isLowStock: isLow(l),
+  isActive: l.is_active && !l.is_blocked,
+});
+const shopProduct = ({ sizes = [], ...l }) => ({
   ...storeProduct(l),
   subcategory: l.subcategory,
   isActive: l.is_active && !l.is_blocked,
@@ -191,9 +204,11 @@ const shopProduct = (l) => ({
   isLowStock: isLow(l),
   isCustom: l.is_custom,
   stockStatus: stockStatus(l.stock),
+  sizes: sizes.map(shopSize), // every size incl. hidden ones; empty = sold in one size
 });
 const FROM_LISTINGS = 'from app.listings l join app.stores s on s.id = l.store_id';
 const loadMine = (db, storeId, id) => db.one(`select ${LISTING} ${FROM_LISTINGS} where l.id = $1 and l.store_id = $2 and not l.is_removed`, [id, storeId]);
+const showMine = async (db, storeId, id) => shopProduct((await withSizes(db, [await loadMine(db, storeId, id)], { sellable: false }))[0]);
 
 async function listProducts(db, storeId, query) {
   const p = params(storeId);
@@ -208,10 +223,12 @@ async function listProducts(db, storeId, query) {
   if (query.categoryId) where.push(`l.category_id = ${p.add(query.categoryId)}`);
   if (text(query.q)) where.push(`(l.name || ' ' || coalesce(l.brand, '')) ilike ${p.add(like(text(query.q).slice(0, 60)))}`);
   const rows = await db.q(
-    `select ${LISTING}, count(*) over () as total ${FROM_LISTINGS} where ${where.join(' and ')} order by (l.is_active and not l.is_blocked) desc, lower(l.name), l.id limit ${page.pageSize} offset ${page.offset}`,
+    `select x.*, count(*) over () as total from (
+       select distinct on (l.family_id) ${LISTING} ${FROM_LISTINGS} where ${where.join(' and ')} order by l.family_id, (l.is_active and not l.is_blocked) desc, l.variant_position, l.id
+     ) x order by (x.is_active and not x.is_blocked) desc, lower(x.name), x.id limit ${page.pageSize} offset ${page.offset}`,
     p.values
   );
-  return ok(paged(rows, page, shopProduct));
+  return ok(paged(await withSizes(db, rows, { sellable: false }), page, shopProduct));
 }
 
 /** Checks shared by the shop's and the admin's product forms: name, pack size, category, texts and photo. */
@@ -229,24 +246,32 @@ export async function productDetailProblems(db, body, { creating }) {
 }
 const DETAIL_COLUMNS = { name: 'name', brand: 'brand', unitLabel: 'unit_label', categoryId: 'category_id', description: 'description', subcategory: 'subcategory', imageUrl: 'image_url', mrp: 'mrp' };
 const NOT_NULL = ['name', 'unitLabel', 'categoryId', 'description', 'mrp'];
-/** Saves the detail fields present in `body` on the product itself. */
-export async function saveProductDetails(db, productId, body, keys = Object.keys(DETAIL_COLUMNS)) {
+/** Saves the detail fields present in `body` on the product itself (or on several: the sizes of one product). */
+export async function saveProductDetails(db, productIds, body, keys = Object.keys(DETAIL_COLUMNS)) {
   const present = keys.filter((k) => k in body && !(k === 'mrp' && body.mrp == null));
   if (!present.length) return;
   const value = (k) => (k === 'mrp' ? body.mrp : NOT_NULL.includes(k) ? text(body[k]) : text(body[k]) || null);
-  await db.q(`update app.products set ${present.map((k, i) => `${DETAIL_COLUMNS[k]} = $${i + 2}`).join(', ')} where id = $1`, [productId, ...present.map(value)]);
+  await db.q(`update app.products set ${present.map((k, i) => `${DETAIL_COLUMNS[k]} = $${i + 2}`).join(', ')} where id in (select jsonb_array_elements_text($1::text::jsonb))`, [json([productIds].flat()), ...present.map(value)]);
 }
+
+/** The ids of every size of a product (just its own id when it has one size). */
+export const familyOf = async (db, productId) =>
+  (await db.q('select v.id from app.products v where v.deleted_at is null and (v.id = $1 or v.variant_group_id = (select p.variant_group_id from app.products p where p.id = $1)) order by v.variant_position, v.id', [productId])).map((r) => r.id);
+/** Another size of the same product already has this name. */
+export const sizeNameTaken = async (db, productId, label) =>
+  Boolean(await db.one('select 1 as x from app.products v join app.products p on p.variant_group_id = v.variant_group_id where p.id = $1 and v.id <> p.id and v.deleted_at is null and lower(v.unit_label) = lower($2)', [productId, text(label)]));
+export const SAME_SIZE = 'Each size needs a different name.';
 
 const MAX_PRICE = 100000;
 const validPrice = (v) => Number.isFinite(v) && v > 0 && v <= MAX_PRICE;
 const CATALOGUE_ONLY = 'Details of catalogue products are managed by Apna Mart.';
 const DETAILS = ['name', 'brand', 'unitLabel', 'categoryId', 'description', 'subcategory', 'imageUrl'];
+const SHARED = DETAILS.filter((k) => k !== 'unitLabel'); // the same for every size
 
-async function productProblems(db, body, current = null) {
+/** Price, MRP and stock numbers of a product or of one size. */
+function numberProblems(body, current = null) {
   const creating = !current;
-  let e = {};
-  if (creating || current.is_custom) e = await productDetailProblems(db, body, { creating });
-  else if (DETAILS.some((k) => k in body)) e.name = CATALOGUE_ONLY;
+  const e = {};
   if ((creating || 'price' in body) && !validPrice(body.price)) e.price = 'Enter a price between ₹1 and ₹1,00,000.';
   if (body.mrp != null && !validPrice(body.mrp)) e.mrp = 'Enter a valid MRP.';
   if (creating && !whole(body.stock, 0, 10000)) e.stock = 'Opening stock must be 0–10,000.';
@@ -254,38 +279,129 @@ async function productProblems(db, body, current = null) {
   const price = 'price' in body ? body.price : current?.price;
   const mrp = 'mrp' in body ? body.mrp : current?.mrp;
   if (!e.mrp && mrp != null && Number(mrp) < Number(price)) e.mrp = 'MRP can’t be lower than the price.';
+  return e;
+}
+
+async function productProblems(db, body, current = null) {
+  let e = {};
+  if (!current || current.is_custom) e = await productDetailProblems(db, body, { creating: !current });
+  else if (DETAILS.some((k) => k in body)) e.name = CATALOGUE_ONLY;
+  if (!e.unitLabel && current?.variant_group_id && 'unitLabel' in body && (await sizeNameTaken(db, current.product_id, body.unitLabel))) e.unitLabel = SAME_SIZE;
+  Object.assign(e, numberProblems(body, current));
   return Object.keys(e).length ? e : null;
+}
+
+/** Problems with the sizes a form sends; `current` = the sizes the product has. Keys look like `sizes.1.price`. */
+function sizeProblems(sizes, current = []) {
+  if (!Array.isArray(sizes) || !sizes.length || sizes.some((s) => !s || typeof s !== 'object')) return { sizes: 'Add the sizes of this product.' };
+  const e = {};
+  const ids = sizes.filter((s) => s.id).map((s) => s.id);
+  if (new Set(ids).size !== ids.length || ids.some((id) => !current.some((l) => l.id === id))) return { sizes: 'A size was removed meanwhile. Reload the product and try again.' };
+  const count = current.length + sizes.length - ids.length;
+  if (count < 2) e.sizes = 'Add at least 2 sizes.';
+  if (count > MAX_SIZES) e.sizes = `A product can have up to ${MAX_SIZES} sizes.`;
+  const taken = new Set(current.filter((l) => !ids.includes(l.id)).map((l) => l.unit_label.toLowerCase()));
+  sizes.forEach((s, i) => {
+    const l = current.find((x) => x.id === s.id) || null;
+    const own = numberProblems(s, l);
+    const label = text('unitLabel' in s ? s.unitLabel : l?.unit_label);
+    if (!label || label.length > 30) own.unitLabel = 'Enter the size, e.g. 1 kg.';
+    else if (taken.has(label.toLowerCase())) own.unitLabel = SAME_SIZE;
+    taken.add(label.toLowerCase());
+    Object.entries(own).forEach(([k, message]) => (e[`sizes.${i}.${k}`] = message));
+  });
+  return e;
 }
 
 const recordStock = (db, id, change, reason, balance, note = null) => db.q('insert into app.stock_history (store_product_id, change, reason, balance, note) values ($1, $2, $3, $4, $5)', [id, change, reason, balance, note]);
 
-async function createProduct(c, store) {
-  const { db, body } = c;
-  const problems = await productProblems(db, body);
-  if (problems) return invalid(problems);
-  const productId = newId('pc');
+const addListing = async (db, store, productId, s) => {
   const id = `sp_${store.id}_${productId}`;
-  await db.q('insert into app.products (id, category_id, name, unit_label, mrp, owner_store_id) values ($1, $2, $3, $4, $5, $6)', [productId, body.categoryId, text(body.name), text(body.unitLabel), body.mrp ?? body.price, store.id]);
-  await saveProductDetails(db, productId, body, ['brand', 'description', 'subcategory', 'imageUrl']);
-  await db.q('insert into app.store_products (id, store_id, product_id, price, stock, low_stock_threshold, is_active) values ($1, $2, $3, $4, $5, $6, $7)', [id, store.id, productId, body.price, body.stock, body.lowStockThreshold ?? 5, body.isActive !== false]);
-  await recordStock(db, id, body.stock, 'initial', body.stock);
-  return ok(shopProduct(await loadMine(db, store.id, id)), 201);
+  await db.q('insert into app.store_products (id, store_id, product_id, price, stock, low_stock_threshold, is_active) values ($1, $2, $3, $4, $5, $6, $7)', [id, store.id, productId, s.price, s.stock, s.lowStockThreshold ?? 5, s.isActive !== false]);
+  await recordStock(db, id, s.stock, 'initial', s.stock);
+  return id;
+};
+/** A new size: name, photo, category (and a block by Apna Mart) are the ones of the product it belongs to. */
+async function addSize(db, store, groupId, s) {
+  const productId = newId('pc');
+  await db.q(
+    `insert into app.products (id, category_id, name, brand, description, subcategory, image_url, owner_store_id, blocked_at, blocked_reason, blocked_by, unit_label, mrp, variant_group_id, variant_position)
+     select $1, p.category_id, p.name, p.brand, p.description, p.subcategory, p.image_url, p.owner_store_id, p.blocked_at, p.blocked_reason, p.blocked_by, $3, $4, p.variant_group_id,
+       (select max(v.variant_position) + 1 from app.products v where v.variant_group_id = p.variant_group_id) from app.products p where p.id = $2`,
+    [productId, groupId, text(s.unitLabel), s.mrp ?? s.price]
+  );
+  await addListing(db, store, productId, s);
 }
 
-async function updateProduct(c, store, l) {
-  const { db, body } = c;
-  const problems = await productProblems(db, body, l);
+async function createProduct(c, store) {
+  const { db } = c;
+  const sizes = 'sizes' in c.body ? c.body.sizes : null;
+  if ('sizes' in c.body) {
+    const problems = { ...(await productDetailProblems(db, { ...c.body, unitLabel: '-' }, { creating: true })), ...sizeProblems(sizes) };
+    if (Object.keys(problems).length) return invalid(problems);
+  }
+  const { unitLabel, price, mrp, stock, lowStockThreshold, isActive } = sizes?.[0] || {};
+  const body = sizes ? { ...c.body, unitLabel, price, mrp, stock, lowStockThreshold, isActive } : c.body; // the first size is the product itself
+  const problems = sizes ? null : await productProblems(db, body); // sizes were checked above
   if (problems) return invalid(problems);
-  if (body.isActive === true && l.is_blocked) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
-  if (l.is_custom) await saveProductDetails(db, l.product_id, body, DETAILS);
-  await db.q(`update app.store_products set price = $2, is_active = $3, low_stock_threshold = $4 ${'mrp' in body ? ', mrp = $5' : ''} where id = $1`, [
+  const productId = newId('pc');
+  await db.q('insert into app.products (id, category_id, name, unit_label, mrp, owner_store_id) values ($1, $2, $3, $4, $5, $6)', [productId, body.categoryId, text(body.name), text(body.unitLabel), body.mrp ?? body.price, store.id]);
+  await saveProductDetails(db, productId, body, ['brand', 'description', 'subcategory', 'imageUrl']);
+  const id = await addListing(db, store, productId, body);
+  if (sizes) {
+    await db.q('update app.products set variant_group_id = id where id = $1', [productId]);
+    for (const s of sizes.slice(1)) await addSize(db, store, productId, s);
+  }
+  return ok(await showMine(db, store.id, id), 201);
+}
+
+const saveListing = (db, l, body) =>
+  db.q(`update app.store_products set price = $2, is_active = $3, low_stock_threshold = $4 ${'mrp' in body ? ', mrp = $5' : ''} where id = $1`, [
     l.id,
     body.price ?? l.price,
     'isActive' in body ? Boolean(body.isActive) : l.is_active,
     body.lowStockThreshold ?? l.low_stock_threshold,
     ...('mrp' in body ? [body.mrp] : []),
   ]);
-  return ok(shopProduct(await loadMine(db, store.id, l.id)));
+const productBlocked = () => fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
+
+/** Saves a product with its sizes in one go: sizes with an `id` are changed, the others are added. Nothing is removed here. */
+async function updateSizes(c, store, l) {
+  const { db, body } = c;
+  if (!l.is_custom) return invalid({ sizes: CATALOGUE_ONLY });
+  await db.one('select p.id from app.products p where p.id = $1 for update', [l.variant_group_id || l.product_id]); // one change at a time
+  const current = l.variant_group_id
+    ? await db.q(`select ${LISTING} ${FROM_LISTINGS} where l.variant_group_id = $1 and not l.is_removed order by l.variant_position, l.id`, [l.variant_group_id])
+    : [await loadMine(db, store.id, l.id)];
+  const shared = Object.fromEntries(SHARED.filter((k) => k in body).map((k) => [k, body[k]]));
+  const problems = { ...(await productDetailProblems(db, shared, { creating: false })), ...sizeProblems(body.sizes, current) };
+  if (Object.keys(problems).length) return invalid(problems);
+  if (l.is_blocked && body.sizes.some((s) => s.id && s.isActive === true)) return productBlocked();
+
+  const groupId = l.variant_group_id || l.product_id;
+  if (!l.variant_group_id) await db.q('update app.products set variant_group_id = id where id = $1', [groupId]);
+  const changes = body.sizes.filter((s) => s.id).map((s) => [current.find((x) => x.id === s.id), s]);
+  const renamed = changes.filter(([x, s]) => 'unitLabel' in s && text(s.unitLabel) !== x.unit_label);
+  for (const [x] of renamed) await db.q('update app.products set unit_label = id where id = $1', [x.product_id]); // so two sizes can swap names
+  for (const [x, s] of renamed) await saveProductDetails(db, x.product_id, s, ['unitLabel']);
+  for (const [x, s] of changes) await saveListing(db, x, s);
+  await saveProductDetails(db, current.map((x) => x.product_id), shared, SHARED);
+  for (const s of body.sizes.filter((x) => !x.id)) await addSize(db, store, groupId, s);
+  return ok(await showMine(db, store.id, l.id));
+}
+
+async function updateProduct(c, store, l) {
+  const { db, body } = c;
+  if ('sizes' in body) return updateSizes(c, store, l);
+  const problems = await productProblems(db, body, l);
+  if (problems) return invalid(problems);
+  if (body.isActive === true && l.is_blocked) return productBlocked();
+  if (l.is_custom) {
+    await saveProductDetails(db, l.product_id, body, ['unitLabel']);
+    await saveProductDetails(db, await familyOf(db, l.product_id), body, SHARED); // every size keeps the same name, photo, …
+  }
+  await saveListing(db, l, body);
+  return ok(await showMine(db, store.id, l.id));
 }
 
 async function changeStock(c, store, l) {
@@ -300,14 +416,25 @@ async function changeStock(c, store, l) {
   const row = await db.one('update app.store_products set stock = stock + $2 where id = $1 and stock + $2 >= 0 returning stock', [l.id, change]);
   if (!row) return fail(409, 'STOCK_NEGATIVE', `Stock can't go below 0. Only ${l.stock} in stock.`, { details: { available: l.stock } });
   await recordStock(db, l.id, change, body.reason, row.stock, text(body.note) || null);
-  return ok(shopProduct(await loadMine(db, store.id, l.id)));
+  return ok(await showMine(db, store.id, l.id));
+}
+
+/** Removes a product, or only one of its sizes (`?sizes=all` removes them all). Past orders keep their lines. */
+async function removeProduct({ db, query }, store, l) {
+  const sizes = l.variant_group_id ? (await withSizes(db, [l], { sellable: false }))[0].sizes : [];
+  for (const x of query.sizes === 'all' && sizes.length ? sizes : [l]) {
+    await db.q('update app.store_products set deleted_at = now(), is_active = false where id = $1', [x.id]);
+    if (x.variant_group_id) await db.q('update app.products set deleted_at = now() where id = $1', [x.product_id]); // frees the size's name
+    await recordStock(db, x.id, 0, 'deleted', x.stock);
+  }
+  return ok({ id: l.id, deleted: true });
 }
 
 // ---------------------------------------------------------------- dashboard and earnings
 async function dashboard(db, store) {
   const start = istTime(istDate(), '00:00').toISOString();
   const products = await db.one(
-    `select count(*)::int as products, count(*) filter (where is_active and not is_blocked)::int as active, count(*) filter (where is_active and stock = 0)::int as out,
+    `select count(distinct family_id)::int as products, count(distinct family_id) filter (where is_active and not is_blocked)::int as active, count(*) filter (where is_active and stock = 0)::int as out,
        count(*) filter (where is_active and stock <= low_stock_threshold)::int as low from app.listings where store_id = $1 and not is_removed`,
     [store.id]
   );
@@ -329,7 +456,7 @@ async function dashboard(db, store) {
     activeOrders: o.active,
     recentNew: recent.map(orderSummary),
     lowStockCount: products.low,
-    lowStock: low.map(shopProduct),
+    lowStock: (await withSizes(db, low, { sellable: false })).map(shopProduct),
   });
 }
 
@@ -372,7 +499,7 @@ export async function handleShop(c) {
   if (m) {
     const l = await loadMine(db, store.id, decodeURIComponent(m[1]));
     if (!l) return notFound('Product not found in your store.');
-    if (method === 'GET' && !m[2]) return ok(shopProduct(l));
+    if (method === 'GET' && !m[2]) return ok(await showMine(db, store.id, l.id));
     if (method === 'PATCH' && !m[2]) return updateProduct(c, store, l);
     if (method === 'POST' && m[2] === '/stock') return changeStock(c, store, l);
     if (method === 'GET' && m[2] === '/stock-history') {
@@ -380,11 +507,7 @@ export async function handleShop(c) {
       const rows = await db.q(`select *, count(*) over () as total from app.stock_history where store_product_id = $1 order by id desc limit ${page.pageSize} offset ${page.offset}`, [l.id]);
       return ok(paged(rows, page, (h) => ({ id: String(h.id), at: iso(h.created_at), change: h.change, reason: h.reason, note: h.note, orderNumber: h.order_number, balance: h.balance })));
     }
-    if (method === 'DELETE' && !m[2]) {
-      await db.q('update app.store_products set deleted_at = now(), is_active = false where id = $1', [l.id]); // past orders keep their lines
-      await recordStock(db, l.id, 0, 'deleted', l.stock);
-      return ok({ id: l.id, deleted: true });
-    }
+    if (method === 'DELETE' && !m[2]) return removeProduct(c, store, l);
     return null;
   }
 

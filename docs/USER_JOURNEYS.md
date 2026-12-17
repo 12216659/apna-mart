@@ -15,7 +15,7 @@
 1. Landing → "Sell on Apna Mart" → Registration (owner, store, category, map pin, image, documents if required) → OTP → **Pending approval** screen (polls/refreshes status; nothing else reachable).
 2. Approved → Dashboard (today's/pending/completed orders, revenue, low stock, open/closed toggle).
 3. New order (push + socket) → Orders › New → details → Accept / Reject (reason) → Preparing → Ready (pickup ready / handoff to partner). Only actions the backend lists as allowed are shown.
-4. Products: add/edit/deactivate, store price, availability → Inventory: adjust stock (no negatives, backend-validated) → stock history.
+4. Products: add/edit/deactivate, store price, availability, add / adjust stock (no negatives, backend-validated).
 5. Earnings with date filters; Store settings (hours, delivery/pickup config, pickup instructions, notifications).
 
 ## Delivery partner

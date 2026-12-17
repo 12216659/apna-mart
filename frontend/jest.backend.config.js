@@ -6,7 +6,7 @@ module.exports = {
   ...base,
   globalSetup: '<rootDir>/backend-tests/globalSetup.js',
   globalTeardown: '<rootDir>/backend-tests/globalTeardown.js',
-  testMatch: ['admin', 'adminPanel', 'authFlow', 'authScreens', 'catalogCart', 'checkoutOrders', 'delivery', 'favouritesDetails', 'location', 'notifications', 'screensSmoke', 'serviceRange', 'shopApplications', 'shopkeeper', 'shopManagement', 'tracking'].map((n) => `<rootDir>/src/__tests__/${n}.test.js`),
+  testMatch: ['account', 'admin', 'adminPanel', 'authFlow', 'authScreens', 'catalogCart', 'checkoutOrders', 'delivery', 'favouritesDetails', 'location', 'notifications', 'productSizes', 'productSizesForm', 'productSizesShopping', 'screensSmoke', 'serviceRange', 'shopApplications', 'shopkeeper', 'shopManagement', 'tracking'].map((n) => `<rootDir>/src/__tests__/${n}.test.js`),
   moduleNameMapper: { '/services/devMocks$': '<rootDir>/backend-tests/bridge.js', '^\\./devMocks$': '<rootDir>/backend-tests/bridge.js', '/services/devMocks/mockAuth$': '<rootDir>/backend-tests/bridge.js' },
   maxWorkers: 1, // one database
 };

@@ -1,6 +1,6 @@
 // F7 shopkeeper data hooks. Every mutation re-reads the affected server data (no local maths):
-// order actions refresh the order, lists and dashboard; stock/product edits refresh products,
-// dashboard (low stock) and history.
+// order actions refresh the order, lists and dashboard; stock/product edits refresh products
+// and the dashboard (low stock).
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '../context/AuthContext';
@@ -62,16 +62,6 @@ export function useShopProduct(id) {
   return useQuery({ queryKey: [...key, 'product', id], queryFn: ({ signal }) => shop.getProduct(id, { signal }), enabled: enabled && Boolean(id) });
 }
 
-export function useStockHistory(id) {
-  const { key, enabled } = useShopKey();
-  return useInfiniteQuery({
-    queryKey: [...key, 'stockHistory', id],
-    queryFn: ({ pageParam, signal }) => shop.getStockHistory(id, { page: pageParam, signal }),
-    enabled: enabled && Boolean(id),
-    ...pages,
-  });
-}
-
 export function useShopEarnings(range) {
   const { key, enabled } = useShopKey();
   return useQuery({ queryKey: [...key, 'earnings', range], queryFn: ({ signal }) => shop.getEarnings({ ...range, signal }), enabled });
@@ -114,12 +104,12 @@ export function useShopMutations() {
       mutationFn: ({ id, ...fields }) => (id ? shop.updateProduct(id, fields) : shop.createProduct(fields)),
       onSuccess: (p) => {
         qc.setQueryData([...key, 'product', p.id], (old) => ({ ...(old || {}), ...p }));
-        return refresh('products', 'dashboard', 'stockHistory');
+        return refresh('products', 'product', 'dashboard'); // 'product': the other sizes show it too
       },
     }),
     deleteProduct: useMutation({
-      mutationFn: shop.deleteProduct,
-      onSuccess: (_r, id) => {
+      mutationFn: ({ id, allSizes }) => shop.deleteProduct(id, { allSizes }),
+      onSuccess: (_r, { id }) => {
         qc.removeQueries({ queryKey: [...key, 'product', id] });
         return refresh('products', 'dashboard');
       },
@@ -128,7 +118,7 @@ export function useShopMutations() {
       mutationFn: ({ id, ...change }) => shop.adjustStock(id, change),
       onSuccess: (p) => {
         qc.setQueryData([...key, 'product', p.id], (old) => ({ ...(old || {}), ...p }));
-        return refresh('products', 'dashboard', 'stockHistory');
+        return refresh('products', 'product', 'dashboard');
       },
     }),
   };

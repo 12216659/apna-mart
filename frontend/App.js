@@ -23,6 +23,7 @@ import { AuthProvider } from './src/context/AuthContext';
 import { LocationProvider } from './src/context/LocationContext';
 import { CartProvider } from './src/context/CartContext';
 import { NotificationProvider } from './src/context/NotificationContext';
+import { LiveUpdates } from './src/hooks/useLiveUpdates';
 import RootNavigator from './src/navigation/RootNavigator';
 import linking from './src/navigation/linking';
 import { colors } from './src/theme';
@@ -64,6 +65,7 @@ function AppShell() {
       <LocationProvider>
         <CartProvider>
           <NotificationProvider>
+            <LiveUpdates />
             <ToastProvider>
               <View style={{ flex: 1, backgroundColor: colors.background }}>
                 <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking} documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Apna Mart` : 'Apna Mart') }}>

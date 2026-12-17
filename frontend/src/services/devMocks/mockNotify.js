@@ -12,6 +12,7 @@ const MAX_PER_USER = 100;
 const PREF_FOR = {
   order_placed: 'orderUpdates',
   order_accepted: 'orderUpdates',
+  order_preparing: 'orderUpdates',
   order_rejected: 'orderUpdates',
   order_ready_pickup: 'orderUpdates',
   partner_assigned: 'orderUpdates',
@@ -57,6 +58,7 @@ export function notify(db, userId, type, { title, body, params = {}, data = {} }
 
 export async function handleNotifications(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/notifications')) return null;
+  if (method === 'GET' && path === '/notifications/live') return ok({ url: null, key: null, topic: null }); // one device: polling is enough
   const db = await load();
   const user = userFromAuth(headers);
   if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');

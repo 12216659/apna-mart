@@ -54,8 +54,8 @@ export const storeSummary = (s) => ({
   inServiceArea: s.distance == null ? null : inArea(s),
   isOpen: isOpen(s),
   availability: availability(s),
-  rating: null,
-  ratingCount: null,
+  rating: s.rating ?? null,
+  ratingCount: s.rating == null ? null : s.rating_count,
   deliveryAvailable: s.delivery_available,
   pickupAvailable: s.pickup_available,
   deliveryEstimate: null,
@@ -79,8 +79,24 @@ export function hoursLabel(hours = []) {
 // ---------------------------------------------------------------- products
 /** Columns of app.listings with numbers as numbers. `l` = listings, `s` = stores (for the name). */
 export const LISTING = `l.id, l.store_id, l.product_id, l.price::float8 as price, l.mrp::float8 as mrp, l.stock, l.low_stock_threshold, l.is_active,
-  l.name, l.brand, l.unit_label, l.description, l.subcategory, l.image_url, l.category_id, l.category_name, l.is_custom, l.is_blocked, l.is_sellable, s.name as store_name`;
+  l.name, l.brand, l.unit_label, l.description, l.subcategory, l.image_url, l.category_id, l.category_name, l.is_custom, l.is_blocked, l.is_sellable, l.variant_group_id, s.name as store_name`;
 export const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
+
+/** Gives every row the sizes of its product (`sizes`); empty when it is sold in one size only. */
+export async function withSizes(db, rows, { sellable = true } = {}) {
+  const groups = [...new Set(rows.map((r) => r.variant_group_id).filter(Boolean))];
+  if (!groups.length) return rows;
+  const all = await db.q(
+    `select ${LISTING} from app.listings l join app.stores s on s.id = l.store_id
+     where l.variant_group_id in (select jsonb_array_elements_text($1::text::jsonb)) and ${sellable ? 'l.is_sellable' : 'not l.is_removed'} order by l.variant_position, l.id`,
+    [json(groups)]
+  );
+  return rows.map((r) => {
+    const sizes = r.variant_group_id ? all.filter((x) => x.variant_group_id === r.variant_group_id) : [];
+    return { ...r, sizes: sizes.length > 1 ? sizes : [] };
+  });
+}
+const withSize = async (db, row) => (await withSizes(db, [row]))[0];
 
 export const storeProduct = (l) => ({
   id: l.id,
@@ -99,6 +115,8 @@ export const storeProduct = (l) => ({
   stockStatus: stockStatus(l.stock),
   availableQuantity: l.stock,
   maxPerOrder: MAX_PER_ORDER,
+  // Sizes the customer can choose from, this one included. Cart and orders use the size's own productId.
+  variants: (l.sizes || []).map((v) => ({ id: v.id, productId: v.product_id, unitLabel: v.unit_label, price: v.price, mrp: v.mrp, stockStatus: stockStatus(v.stock), availableQuantity: v.stock })),
 });
 const loadListing = (db, storeId, productId) =>
   db.one(`select ${LISTING} from app.listings l join app.stores s on s.id = l.store_id where l.store_id = $1 and l.product_id = $2 and l.is_sellable`, [storeId, text(productId)]);
@@ -143,9 +161,9 @@ async function home(db, at) {
   const productList = (bestFirst, where, limit) =>
     db.q(
       `select * from (
-         select distinct on (l.product_id) ${LISTING} from app.listings l join app.stores s on s.id = l.store_id
+         select distinct on (l.family_id) ${LISTING} from app.listings l join app.stores s on s.id = l.store_id
          where l.store_id in (select jsonb_array_elements_text($1::text::jsonb)) and l.is_sellable and l.stock > 0 ${where}
-         order by l.product_id, ${bestFirst('l')}
+         order by l.family_id, ${bestFirst('l')}, l.variant_position
        ) x order by ${bestFirst('x')}, x.product_id limit ${limit}`,
       [open]
     );
@@ -156,8 +174,8 @@ async function home(db, at) {
     banners: stores.length ? await homeBanners(db, stores.map((s) => s.id)) : [],
     categories: await categories(db),
     nearbyStores: stores.slice(0, 10).map(storeSummary),
-    popularProducts: popular.map(storeProduct),
-    topDeals: deals.map(storeProduct),
+    popularProducts: (await withSizes(db, popular)).map(storeProduct),
+    topDeals: (await withSizes(db, deals)).map(storeProduct),
     serviceable: stores.length > 0,
     message: stores.length ? null : NO_STORES_MESSAGE,
   });
@@ -181,6 +199,9 @@ async function nearby(db, at, query) {
   return ok(paged(rows, page, storeSummary));
 }
 
+/** One size stands for its product in a list: in stock first, then the cheapest. */
+const SHOWN_SIZE = '(l.stock > 0) desc, l.price, l.variant_position, l.id';
+
 async function storeProducts(db, storeId, query) {
   const p = params(storeId);
   const page = paging(query);
@@ -188,13 +209,15 @@ async function storeProducts(db, storeId, query) {
   if (query.categoryId) where.push(`l.category_id = ${p.add(query.categoryId)}`);
   if (query.q) where.push(`(l.name || ' ' || coalesce(l.brand, '')) ilike ${p.add(like(text(query.q).slice(0, 60)))}`);
   if (truthy(query.inStock)) where.push('l.stock > 0');
-  const sort = { price_asc: 'l.price, ', price_desc: 'l.price desc, ' }[query.sort] || '';
+  const sort = { price_asc: 'x.price, ', price_desc: 'x.price desc, ' }[query.sort] || '';
   const rows = await db.q(
-    `select ${LISTING}, count(*) over () as total from app.listings l join app.stores s on s.id = l.store_id where ${where.join(' and ')}
-     order by (l.stock > 0) desc, ${sort} l.category_order, l.created_at, l.id limit ${page.pageSize} offset ${page.offset}`,
+    `select x.*, count(*) over () as total from (
+       select distinct on (l.family_id) ${LISTING}, l.category_order, l.created_at from app.listings l join app.stores s on s.id = l.store_id
+       where ${where.join(' and ')} order by l.family_id, ${SHOWN_SIZE}
+     ) x order by (x.stock > 0) desc, ${sort} x.category_order, x.created_at, x.id limit ${page.pageSize} offset ${page.offset}`,
     p.values
   );
-  return ok(paged(rows, page, storeProduct));
+  return ok(paged(await withSizes(db, rows), page, storeProduct));
 }
 
 async function search(db, at, query) {
@@ -213,14 +236,16 @@ async function search(db, at, query) {
     );
     return ok(paged(rows, page, storeSummary));
   }
-  const sort = { price_asc: 'l.price, ', price_desc: 'l.price desc, ', distance: 's.distance, ' }[query.sort] || '';
+  const sort = { price_asc: 'x.price, ', price_desc: 'x.price desc, ', distance: 'x.distance, ' }[query.sort] || '';
   const rows = await db.q(
-    `select ${LISTING}, s.distance, count(*) over () as total from app.listings l join (${base}) s on s.id = l.store_id
-     where s.availability = 'open' and l.is_sellable and (l.name || ' ' || coalesce(l.brand, '') || ' ' || l.category_name) ilike ${term} ${truthy(query.inStock) ? 'and l.stock > 0' : ''}
-     order by ${sort} s.distance, l.category_order, l.id limit ${page.pageSize} offset ${page.offset}`,
+    `select x.*, count(*) over () as total from (
+       select distinct on (l.store_id, l.family_id) ${LISTING}, s.distance, l.category_order from app.listings l join (${base}) s on s.id = l.store_id
+       where s.availability = 'open' and l.is_sellable and (l.name || ' ' || coalesce(l.brand, '') || ' ' || l.category_name) ilike ${term} ${truthy(query.inStock) ? 'and l.stock > 0' : ''}
+       order by l.store_id, l.family_id, ${SHOWN_SIZE}
+     ) x order by ${sort} x.distance, x.category_order, x.id limit ${page.pageSize} offset ${page.offset}`,
     p.values
   );
-  return ok(paged(rows, page, (l) => ({ ...storeProduct(l), distanceMetres: Math.round(l.distance) })));
+  return ok(paged(await withSizes(db, rows), page, (l) => ({ ...storeProduct(l), distanceMetres: Math.round(l.distance) })));
 }
 
 /** What people actually buy (last 90 days), topped up with the most widely stocked products. */
@@ -375,7 +400,7 @@ export async function handleCatalog(c) {
   if (!inArea(s)) return outOfRange(s);
   if (m[3]) {
     const listing = await loadListing(db, s.id, decodeURIComponent(m[3]));
-    return listing ? ok(storeProduct(listing)) : productUnavailable();
+    return listing ? ok(storeProduct(await withSize(db, listing))) : productUnavailable();
   }
   if (m[2]) return storeProducts(db, s.id, query);
   return ok({

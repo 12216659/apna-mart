@@ -185,7 +185,7 @@ function Products({ navigation, initialStore }) {
         renderRow={(p) => (
           <AdminRow
             title={p.name}
-            subtitle={[p.brand, p.unitLabel, p.categoryName, p.isCustom ? t('admin.prod.addedBy', { store: p.storeName }) : t('admin.prod.inStores', { count: p.storesCount })].filter(Boolean).join(', ')}
+            subtitle={[p.brand, p.sizesCount ? t('product.sizesCount', { count: p.sizesCount }) : p.unitLabel, p.categoryName, p.isCustom ? t('admin.prod.addedBy', { store: p.storeName }) : t('admin.prod.inStores', { count: p.storesCount })].filter(Boolean).join(', ')}
             left={<Thumb uri={p.imageUrl} />}
             pill={p.blocked ? <Chip label={t('admin.prod.hidden')} tone="danger" /> : p.possibleDuplicate ? <Chip label={t('admin.prod.duplicate')} tone="accent" /> : p.isCustom ? <Chip label={t('admin.prod.shopAdded')} tone="neutral" /> : null}
             meta={priceLabel(p)}
@@ -204,7 +204,7 @@ function Products({ navigation, initialStore }) {
       <ReasonSheet
         visible={Boolean(blocking)}
         title={t('admin.prod.hideTitle', { name: blocking?.name ?? '' })}
-        body={t('admin.prod.hideBody')}
+        body={t('admin.prod.hideBody') + (blocking?.sizesCount ? ` ${t('admin.prod.coversSizes', { count: blocking.sizesCount })}` : '')}
         confirmLabel={t('admin.prod.hide')}
         presets={['unsafe', 'misleading', 'notAllowed']}
         busy={setProductBlocked.isPending}

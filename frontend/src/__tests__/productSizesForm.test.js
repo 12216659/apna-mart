@@ -1,0 +1,165 @@
+// Shopkeeper screens for products sold in several sizes: the Add / Edit form, the product row and the stock sheet.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import '../i18n';
+import * as auth from '../services/authService';
+import * as shop from '../services/shopService';
+import { resetMockDb } from '../services/devMocks/mockAuth';
+import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { LanguageProvider } from '../context/LanguageContext';
+import { ToastProvider } from '../components/common';
+import ProductFormScreen, { sizesPayload } from '../screens/shopkeeper/ProductFormScreen';
+import ShopProductsScreen from '../screens/shopkeeper/ShopProductsScreen';
+import { productSizesSchema } from '../validation/shopSchemas';
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { extra: { appEnv: 'development', enableDevMocks: true } } },
+}));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ canGoBack: () => true, goBack: jest.fn() }),
+}));
+jest.setTimeout(60000);
+const SLOW = { timeout: 10000 };
+
+const providers = ({ children }) => (
+  <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } })}>
+      <LanguageProvider>
+        <AuthProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </AuthProvider>
+      </LanguageProvider>
+    </QueryClientProvider>
+  </SafeAreaProvider>
+);
+const nav = { navigate: jest.fn(), goBack: jest.fn(), setParams: jest.fn() };
+const SignedIn = ({ children }) => (useAuth().user ? children : null);
+const openForm = (id) => render(<SignedIn><ProductFormScreen navigation={nav} route={{ params: id ? { id } : undefined }} /></SignedIn>, { wrapper: providers });
+const press = (node) => act(async () => fireEvent.press(node));
+const type = (id, value) => act(async () => fireEvent.changeText(screen.getByTestId(id), value));
+const value = (id) => screen.getByTestId(id).props.value;
+const find = async () => (await shop.getProducts({ q: 'Gold Rice' })).items;
+const RICE = { name: 'Gold Rice', categoryId: 'cat_staples', description: '', sizes: [{ unitLabel: '1 kg', price: 95, stock: 25 }, { unitLabel: '5 kg', price: 450, stock: 2 }] };
+
+beforeEach(async () => {
+  jest.clearAllMocks();
+  await resetMockDb();
+  await auth.logout().catch(() => {});
+  await auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
+});
+
+it('adds a product in several sizes, keeping what was typed for one size', async () => {
+  await openForm();
+  await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
+  await type('pf-name', 'Gold Rice');
+  await type('pf-unit', '1 kg');
+  await type('pf-price', '95');
+  await press(screen.getByTestId('pf-cat-cat_staples'));
+  await press(screen.getByText('Several sizes'));
+  expect(screen.queryByTestId('pf-price')).toBeNull();
+  expect([value('pf-size-0-unit'), value('pf-size-0-price')]).toEqual(['1 kg', '95']);
+  expect(screen.queryByText('Enter the size, e.g. 1 kg.')).toBeNull(); // a new row starts without errors
+  await type('pf-size-0-stock', '25');
+  await type('pf-size-1-unit', '1 KG');
+  await type('pf-size-1-price', '450');
+  await press(screen.getByTestId('pf-save'));
+  expect(await screen.findByText('Each size needs a different name.', {}, SLOW)).toBeTruthy();
+  await type('pf-size-1-unit', '5 kg');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  const [p] = await find();
+  expect(p.sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 95, 25], ['5 kg', 450, 0]]);
+});
+
+it('edits sizes, adds one and removes one; restocking keeps unsaved edits', async () => {
+  const made = await shop.createProduct({ ...RICE, sizes: [...RICE.sizes, { unitLabel: '10 kg', price: 850, stock: 3 }] });
+  await openForm(made.id);
+  await screen.findByTestId('pf-size-2-price', {}, SLOW);
+  expect(screen.queryByTestId('pf-size-0-stock')).toBeNull(); // saved sizes change stock through the sheet
+  await type('pf-size-0-price', '120');
+  await press(screen.getByTestId('pf-size-1-adjust'));
+  await type('adjust-amount', '6');
+  await press(screen.getByTestId('adjust-save'));
+  await waitFor(async () => expect((await shop.getProduct(made.sizes[1].id)).availableQuantity).toBe(8), SLOW);
+  await waitFor(() => expect(screen.queryByTestId('adjust-save')).toBeNull(), SLOW);
+  expect(value('pf-size-0-price')).toBe('120');
+
+  await press(screen.getByTestId('pf-size-2-remove'));
+  await press(screen.getByText('Remove size'));
+  await waitFor(() => expect(screen.queryByTestId('pf-size-2-unit')).toBeNull(), SLOW);
+  await press(screen.getByTestId('pf-size-add'));
+  await type('pf-size-2-unit', '20 kg');
+  await type('pf-size-2-price', '1600');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect((await find())[0].sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 120, 25], ['5 kg', 450, 8], ['20 kg', 1600, 0]]);
+});
+
+it('gives a one-size product more sizes, and goes back when the new row is dropped', async () => {
+  const single = await shop.createProduct({ name: 'Gold Rice', unitLabel: '500 g', categoryId: 'cat_staples', description: '', price: 40, mrp: null, stock: 5 });
+  await openForm(single.id);
+  await press(await screen.findByTestId('pf-add-sizes', {}, SLOW));
+  expect(value('pf-size-0-unit')).toBe('500 g');
+  expect(screen.queryByTestId('pf-size-0-remove')).toBeNull(); // that would delete the product itself
+  await press(screen.getByTestId('pf-size-1-remove'));
+  expect(value('pf-unit')).toBe('500 g');
+  await press(screen.getByTestId('pf-add-sizes'));
+  await type('pf-size-1-unit', '1 kg');
+  await type('pf-size-1-price', '75');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  const [p] = await find();
+  expect([p.id, p.sizes.map((s) => s.unitLabel)]).toEqual([single.id, ['500 g', '1 kg']]);
+});
+
+it('becomes an ordinary product when the shown size is removed and one is left; delete removes every size', async () => {
+  const made = await shop.createProduct(RICE);
+  const { rerender } = await openForm(made.id);
+  nav.setParams.mockImplementation(({ id }) => rerender(<SignedIn><ProductFormScreen navigation={nav} route={{ params: { id } }} /></SignedIn>));
+  await press(await screen.findByTestId('pf-size-0-remove', {}, SLOW));
+  await press(screen.getByText('Remove size'));
+  await waitFor(() => expect(value('pf-unit')).toBe('5 kg'), SLOW);
+  expect(value('pf-price')).toBe('450');
+  expect((await find()).map((p) => [p.unitLabel, p.sizes])).toEqual([['5 kg', []]]);
+  await auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
+  const again = await shop.updateProduct(made.sizes[1].id, { sizes: [{ unitLabel: '2 kg', price: 180, stock: 1 }] });
+  await shop.deleteProduct(again.id, { allSizes: true });
+  expect(await find()).toEqual([]);
+});
+
+it('Products shows one row with the price range; Add stock asks for the size; the switch covers all sizes', async () => {
+  const made = await shop.createProduct(RICE);
+  await render(<SignedIn><ShopProductsScreen navigation={nav} route={{}} /></SignedIn>, { wrapper: providers });
+  await screen.findByTestId('product-search', {}, SLOW);
+  await type('product-search', 'Gold Rice');
+  expect(await screen.findByText(/^2 sizes · ₹95 – ₹450$/, {}, SLOW)).toBeTruthy();
+  expect(screen.getByText('1 size low or out of stock')).toBeTruthy();
+  await press(screen.getByTestId(`product-stock-${made.id}`));
+  await type('adjust-amount', '7');
+  await press(screen.getByTestId('adjust-save')); // no size chosen yet: nothing happens
+  expect((await shop.getProduct(made.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 2]);
+  await press(screen.getByTestId(`adjust-size-${made.sizes[1].id}`));
+  await press(screen.getByTestId('adjust-save'));
+  await waitFor(async () => expect((await shop.getProduct(made.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 9]), SLOW);
+  await act(async () => fireEvent(screen.getByLabelText('Show Gold Rice to customers'), 'valueChange', false));
+  await waitFor(async () => expect((await shop.getProduct(made.id)).sizes.map((s) => s.isActive)).toEqual([false, false]), SLOW);
+});
+
+it('checks every size and sends only what each one may change', () => {
+  const row = { unitLabel: '1 kg', price: '95', mrp: '', stock: '3', lowStockThreshold: '5', isActive: true };
+  const form = (sizes) => ({ name: 'Gold Rice', brand: '', categoryId: 'cat_staples', description: '', subcategory: '', imageUrl: null, several: true, sizes });
+  const paths = (sizes) => productSizesSchema.safeParse(form(sizes)).error?.issues.map((i) => i.path.join('.')) ?? [];
+  expect(paths([row])).toEqual(['sizes']);
+  expect(paths(Array.from({ length: 11 }, (_, i) => ({ ...row, unitLabel: `${i}` })))).toEqual(['sizes']);
+  expect(paths([{ ...row, price: '0' }, { ...row, unitLabel: '5 kg', mrp: '10', stock: 'x' }])).toEqual(expect.arrayContaining(['sizes.0.price', 'sizes.1.mrp', 'sizes.1.stock']));
+  const ok = productSizesSchema.parse(form([{ ...row, id: 'sp_1' }, { ...row, unitLabel: '5 kg' }]));
+  const sent = sizesPayload(ok).sizes;
+  expect(sent[0]).toEqual({ id: 'sp_1', unitLabel: '1 kg', price: 95, mrp: null, lowStockThreshold: 5, isActive: true });
+  expect(sent[1]).toEqual({ unitLabel: '5 kg', price: 95, mrp: null, stock: 3, lowStockThreshold: 5, isActive: true });
+  expect(sizesPayload(ok, { isBlocked: true }).sizes[0]).not.toHaveProperty('isActive');
+});

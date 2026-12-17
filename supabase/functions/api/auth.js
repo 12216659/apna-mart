@@ -1,5 +1,7 @@
 // /auth and /users/me – phone-OTP sign-up and login, password login, password reset and change.
 import { PASSWORD_RE, PHONE_RE, USERNAME_RE, checkPassword, constantTimeEqual, fail, hashPassword, invalid, invalidField, maskPhone, newId, ok, pick, randomDigits, randomHex, settings, sha256, text } from './lib.js';
+import { callerAddress, forgetOldLimits, limit } from './limits.js';
+import { notify } from './notifications.js';
 import { createSession, createUser, endSessions, hasGoodsInHand, loadUser, publicUser, requireUser, suspendedResponse } from './session.js';
 
 const OTP_TTL_S = 300;
@@ -7,12 +9,14 @@ const RESEND_AFTER_S = 30;
 const MAX_ATTEMPTS = 5;
 const MAX_FAILED_LOGINS = 10;
 const LOCK_MINUTES = 15;
+// Codes cost money and land on real phones: at most this many per number in an hour.
+const CODES_PER_HOUR = 10;
 const TEMP_PASSWORD_TTL_MS = 72 * 3600 * 1000;
 const PHONE_EXISTS_MSG = 'You already have an account with this mobile number. Please login instead.';
 const USERNAME_TAKEN_MSG = 'Username already taken. Please choose another username.';
 
-const phoneExists = () => fail(409, 'PHONE_EXISTS', PHONE_EXISTS_MSG, { fieldErrors: { phone: PHONE_EXISTS_MSG } });
-const usernameTaken = () => fail(409, 'USERNAME_TAKEN', USERNAME_TAKEN_MSG, { fieldErrors: { username: USERNAME_TAKEN_MSG } });
+export const phoneExists = () => fail(409, 'PHONE_EXISTS', PHONE_EXISTS_MSG, { fieldErrors: { phone: PHONE_EXISTS_MSG } });
+export const usernameTaken = () => fail(409, 'USERNAME_TAKEN', USERNAME_TAKEN_MSG, { fieldErrors: { username: USERNAME_TAKEN_MSG } });
 
 /** There is no SMS gateway yet. When the log_sms development switch is on, the text goes to the server log. */
 export async function sendSms(c, phone, message) {
@@ -22,6 +26,8 @@ export async function sendSms(c, phone, message) {
 const codeHash = (id, code) => sha256(`${id}:${code}`);
 
 export async function startVerification(c, { userId = null, applicationId = null, phone, purpose }) {
+  await forgetOldLimits(c.db);
+  await limit(c.db, 'code', phone, CODES_PER_HOUR, 3600);
   const id = newId('ver');
   const code = randomDigits(6);
   const at = Date.now();
@@ -72,6 +78,18 @@ async function checkCode(db, v, code) {
 const lockVerification = (db, id) => db.one('select * from app.verifications where id = $1 for update', [text(id)]);
 const dropVerification = (db, id) => db.q('delete from app.verifications where id = $1', [id]);
 
+/** Codes of a signed-in account (profile.js). They are never accepted by the public /auth/otp/verify. */
+const ACCOUNT_PURPOSES = ['change_phone', 'set_password', 'delete_account'];
+/** Uses up a code sent to this user for this purpose → { verification } or { error }. */
+export async function takeCode(db, { verificationId, code }, purpose, userId) {
+  const v = await lockVerification(db, verificationId);
+  if (!v || v.purpose !== purpose || v.user_id !== userId) return { error: expired() };
+  const error = await checkCode(db, v, code);
+  if (error) return { error };
+  await dropVerification(db, v.id);
+  return { verification: v };
+}
+
 /** OTP purposes handled by other modules: purpose → async (c, verification) => response. */
 const verifyHandlers = {};
 export const onVerified = (purpose, fn) => {
@@ -96,10 +114,12 @@ export async function issueTemporaryPassword(db, userId) {
   return { temporaryPassword, expiresAt };
 }
 
-async function setPassword(db, userId, password) {
+export async function setPassword(db, userId, password) {
   await db.q('update app.users set password_hash = $2, must_change_password = false, temp_password_expires_at = null, failed_logins = 0, locked_until = null where id = $1', [userId, await hashPassword(password)]);
   await endSessions(db, userId);
 }
+
+const welcome = (db, user) => notify(db, user.id, 'welcome', { title: 'Welcome to Apna Mart', body: `Hi ${user.full_name}, your account is ready.`, params: { name: user.full_name } });
 
 async function registerWithOtp(c) {
   const { db, body } = c;
@@ -120,6 +140,7 @@ async function registerWithOtp(c) {
   await db.q("delete from app.users where phone = $1 and not phone_verified and role = 'customer'", [v.phone]);
   if (await db.one('select 1 as x from app.users where phone = $1', [v.phone])) return phoneExists();
   const user = await createUser(db, { role: 'customer', status: 'active', fullName: text(body.fullName), username, phone: v.phone, phoneVerified: true, acceptedTermsAt: new Date().toISOString() });
+  await welcome(db, user);
   return signIn(c, user, 201);
 }
 
@@ -168,7 +189,7 @@ async function verifyOtp(c) {
   const { db, body } = c;
   const v = await lockVerification(db, body.verificationId);
   // A sign-up code is only ever used by POST /auth/register, together with the account details.
-  if (v?.purpose === 'register') return expired();
+  if (v?.purpose === 'register' || ACCOUNT_PURPOSES.includes(v?.purpose)) return expired();
   const wrong = await checkCode(db, v, body.code);
   if (wrong) return wrong;
   await dropVerification(db, v.id);
@@ -184,6 +205,7 @@ async function verifyOtp(c) {
   if (!user) return v.purpose === 'phone_login' ? fail(404, 'NO_ACCOUNT', 'There is no account with this mobile number. Create one to continue.') : expired();
   if (await blockedFromLogin(db, user)) return suspendedResponse(user);
   await db.q('update app.users set phone_verified = true where id = $1', [user.id]);
+  if (!user.phone_verified && user.role === 'customer') await welcome(db, user);
   return signIn(c, { ...user, phone_verified: true });
 }
 
@@ -200,10 +222,21 @@ async function changePassword(c) {
   return ok({ ...(await createSession(db, user.id)), user: publicUser({ ...user, must_change_password: false }) });
 }
 
+/** path → [most requests, within seconds] */
+const ADDRESS_LIMITS = {
+  '/auth/login': [300, 900],
+  '/auth/register': [100, 3600],
+  '/auth/otp/request': [100, 3600],
+  '/auth/password/forgot': [100, 3600],
+};
+
 export async function handleAuth(c) {
   const { db, body, query, method, path } = c;
   if (method === 'GET' && path === '/users/me') return ok(publicUser(await requireUser(c)));
   if (!path.startsWith('/auth/')) return null;
+
+  // Per address as well, so one machine can't work through many numbers or accounts.
+  if (method === 'POST' && ADDRESS_LIMITS[path]) await limit(db, path, callerAddress(c), ...ADDRESS_LIMITS[path]);
 
   switch (`${method} ${path}`) {
     case 'GET /auth/username-available': {

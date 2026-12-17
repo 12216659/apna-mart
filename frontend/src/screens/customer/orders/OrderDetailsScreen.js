@@ -14,6 +14,7 @@ import OrderTimeline from '../../../components/order/OrderTimeline';
 import PaymentInfoCard from '../../../components/order/PaymentInfoCard';
 import { slotLabel } from '../../../components/order/PickupSlots';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
+import RateStoreCard from '../../../components/order/RateStoreCard';
 import StatusBadge, { shownStatus } from '../../../components/order/StatusBadge';
 import { PENDING_PAYMENT, buildSteps, isActive, progressStages, useCancelOrder, useOrder, useReorder, useTracking } from '../../../hooks/useOrders';
 import useExternalApps from '../../../hooks/useExternalApps';
@@ -91,7 +92,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
   const doReorder = async () => {
     try {
       const { storeId, unavailable, added } = await reorder.mutateAsync(o.id);
-      const missing = unavailable.map((i) => i.name).join(', ');
+      const missing = unavailable.map((i) => [i.name, o.items.find((x) => x.productId === i.productId)?.unitLabel].filter(Boolean).join(' ')).join(', ');
       if (missing) toast.show(t('orders.reorder.missing', { items: missing }), 'info', 5000);
       else if (added.some((i) => i.reduced)) toast.show(t('orders.reorder.reduced'), 'info', 5000);
       navigation.navigate('ShopCart', { storeId });
@@ -242,10 +243,12 @@ export default function OrderDetailsScreen({ navigation, route }) {
           <SectionHeader title={t('checkout.payment')} />
           <PaymentInfoCard order={o} />
 
+          <RateStoreCard order={o} style={styles.gapLg} />
+
           {over ? (
             <View style={styles.after}>
               <Button title={t('orders.reorder.cta')} icon="refresh" onPress={doReorder} loading={reorder.isPending} testID="order-reorder" />
-              <Button title={t('orders.getHelp')} variant="outline" icon="help-circle-outline" onPress={() => navigation.navigate('Help', { orderNumber: o.orderNumber, storeName: o.store.name })} testID="order-help" />
+              <Button title={t('orders.getHelp')} variant="outline" icon="help-circle-outline" onPress={() => navigation.navigate('Help', { orderId: o.id, orderNumber: o.orderNumber, storeName: o.store.name })} testID="order-help" />
             </View>
           ) : null}
 

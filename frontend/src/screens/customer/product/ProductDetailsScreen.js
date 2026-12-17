@@ -2,6 +2,7 @@
 // thumbnail strip, name + price pill, stats card (stock / pack size / brand / store), seller card,
 // description, "More from this store" rail of Home product cards, bottom action bar (Add / stepper).
 // Price, stock and limits are store-specific and come from the backend (the store's service range applies).
+// A product sold in several sizes has size buttons; they change price, stock and what "Add" adds.
 // params: { storeId, productId }
 import { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -13,12 +14,14 @@ import { ScreenLayoutContext, useSafeInsets } from '../../../components/common/l
 import PricePill from '../../../components/product/PricePill';
 import ProductCard from '../../../components/product/ProductCard';
 import QuantityStepper from '../../../components/product/QuantityStepper';
+import SizeOptions from '../../../components/product/SizeOptions';
 import StockBadge from '../../../components/product/StockBadge';
 import OpenStatusBadge from '../../../components/store/OpenStatusBadge';
 import useCartActions from '../../../hooks/useCartActions';
 import useFavourites from '../../../hooks/useFavourites';
 import { flattenPages, useStore, useStoreProduct, useStoreProducts } from '../../../hooks/useCatalog';
 import { discountPercent, formatCurrency, formatDistance } from '../../../utils/format';
+import { asSize, onlyThisSize } from '../../../utils/sizes';
 import { colors, radius, shadows, spacing } from '../../../theme';
 
 export { discountPercent }; // kept for existing imports/tests
@@ -62,12 +65,16 @@ export default function ProductDetailsScreen({ navigation, route }) {
   const { t } = useTranslation();
   const product = useStoreProduct(storeId, productId);
   const store = useStore(storeId);
-  const p = product.data;
+  const sizes = product.data?.variants || [];
+  const [sizeId, setSizeId] = useState(null); // productId of the size chosen here; null = the one opened
+  const chosen = sizes.find((v) => v.productId === sizeId);
+  // `p` is always one exact size, so cart and favourites act on that one.
+  const p = product.data && (chosen ? asSize(product.data, chosen) : onlyThisSize(product.data));
   const more = useStoreProducts(p ? storeId : null, {
     categoryId: p?.categoryId,
   }); // waits for the product
   const moreList = flattenPages(more.data)
-    .filter((x) => x.productId !== productId)
+    .filter((x) => x.productId !== productId && !sizes.some((v) => v.productId === x.productId))
     .slice(0, 10);
   const cart = useCartActions();
   const favourites = useFavourites();
@@ -198,6 +205,15 @@ export default function ProductDetailsScreen({ navigation, route }) {
             ) : null}
           </View>
 
+          {sizes.length ? (
+            <View style={styles.gapLg}>
+              <AppText variant="label" color={colors.textSecondary} style={styles.sizesLabel}>
+                {t('product.chooseSize')}
+              </AppText>
+              <SizeOptions sizes={sizes} value={p.productId} onChange={(v) => setSizeId(v.productId)} />
+            </View>
+          ) : null}
+
           {closed ? <InlineAlert tone="warning" message={t('store.closedBanner')} style={styles.gapLg} /> : null}
 
           <View style={styles.stats}>
@@ -271,6 +287,7 @@ export default function ProductDetailsScreen({ navigation, route }) {
                   outOfStock={item.stockStatus === 'out_of_stock'}
                   addDisabled={closed}
                   maxQuantity={Math.min(item.availableQuantity, item.maxPerOrder ?? Infinity)}
+                  variants={item.variants}
                   quantityInCart={cart.quantityOf(item)}
                   busy={cart.isBusy(item)}
                   onPress={() =>
@@ -407,6 +424,7 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   storeMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  sizesLabel: { marginBottom: spacing.sm },
   desc: { marginTop: spacing.xs, lineHeight: 22 },
   more: { marginTop: spacing.xl },
   moreList: {

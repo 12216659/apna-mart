@@ -1,0 +1,190 @@
+// Products sold in several sizes (1 kg / 5 kg): one entry per product for shop, customer and admin,
+// while price, stock, cart and orders stay per size. Runs against the mock and the real backend.
+import '../i18n';
+import * as admin from '../services/adminService';
+import * as auth from '../services/authService';
+import * as cart from '../services/cartService';
+import * as orders from '../services/orderService';
+import * as shop from '../services/shopService';
+import * as stores from '../services/storeService';
+import api from '../services/apiClient';
+import { resetMockDb } from '../services/devMocks/mockAuth';
+import { DEV_AREA } from '../services/devMocks/seedStores';
+import { DEV_PASSWORD } from '../services/devMocks/seed';
+import { orderPickup } from '../testing/shopping';
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { extra: { appEnv: 'development', enableDevMocks: true } } },
+}));
+jest.setTimeout(60000);
+
+const STORE = 'st_dev2';
+const as = async (identifier) => {
+  await auth.logout().catch(() => {});
+  return auth.login({ identifier, password: DEV_PASSWORD });
+};
+const RICE = {
+  name: 'Sona Rice Gold',
+  brand: 'Test',
+  categoryId: 'cat_staples',
+  description: 'Aged rice',
+  sizes: [
+    { unitLabel: '1 kg', price: 95, mrp: 100, stock: 25 },
+    { unitLabel: '5 kg', price: 450, stock: 8 },
+    { unitLabel: '10 kg', price: 850, stock: 0 },
+  ],
+};
+const at = { query: { lat: DEV_AREA.latitude, lng: DEV_AREA.longitude } };
+const find = async (path, query = {}) => {
+  const res = await api.get(path, { query: { ...at.query, ...query } });
+  return (res.data ?? res).items.filter((p) => p.name.startsWith('Sona Rice Gold'));
+};
+const inStore = (query) => find(`/stores/${STORE}/products`, { q: 'Sona Rice Gold', ...query });
+const fieldErrors = (promise) => promise.then(() => null, (e) => e.fieldErrors);
+const labels = (list) => list.map((s) => s.unitLabel);
+
+let rice;
+beforeEach(async () => {
+  await resetMockDb();
+  await as('shop_dev');
+  rice = await shop.createProduct(RICE);
+});
+
+describe('shopkeeper', () => {
+  it('adds a product with its sizes and sees one row, counted once', async () => {
+    expect(rice).toMatchObject({ name: 'Sona Rice Gold', unitLabel: '1 kg', price: 95, isCustom: true });
+    expect(rice.sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity, s.lowStockThreshold, s.isActive])).toEqual([
+      ['1 kg', 95, 25, 5, true],
+      ['5 kg', 450, 8, 5, true],
+      ['10 kg', 850, 0, 5, true],
+    ]);
+    const rows = (await shop.getProducts({ q: 'Sona Rice Gold' })).items;
+    expect(rows).toHaveLength(1);
+    expect(labels(rows[0].sizes)).toEqual(['1 kg', '5 kg', '10 kg']);
+    // A filter finds the product when any size matches.
+    expect((await shop.getProducts({ q: 'Sona Rice Gold', stock: 'out' })).items).toHaveLength(1);
+    expect((await shop.getDashboard()).totals.products).toBe(29);
+  });
+
+  it('refuses wrong sizes and says which one', async () => {
+    const make = (sizes) => fieldErrors(shop.createProduct({ ...RICE, sizes }));
+    const [one, five] = RICE.sizes;
+    expect(await make([one])).toHaveProperty('sizes');
+    expect(await make([])).toHaveProperty('sizes');
+    expect(await make(Array.from({ length: 11 }, (_, i) => ({ ...one, unitLabel: `${i} kg` })))).toHaveProperty('sizes');
+    expect(Object.keys(await make([one, { ...five, unitLabel: ' 1 KG ' }]))).toEqual(['sizes.1.unitLabel']);
+    expect(Object.keys(await make([{ ...one, price: 0 }, { ...five, mrp: 10, stock: -1 }])).sort()).toEqual(['sizes.0.price', 'sizes.1.mrp', 'sizes.1.stock']);
+    expect(Object.keys(await fieldErrors(shop.createProduct({ ...RICE, name: 'x' })))).toEqual(['name']);
+  });
+
+  it('edits details once for all sizes, and prices per size, in one save', async () => {
+    const [one, five, ten] = rice.sizes;
+    const saved = await shop.updateProduct(rice.id, {
+      name: 'Sona Rice Gold New',
+      sizes: [{ id: one.id, unitLabel: '5 kg', price: 90 }, { id: five.id, unitLabel: '1 kg', isActive: false }, { unitLabel: '20 kg', price: 1600, stock: 3 }],
+    });
+    expect(saved.sizes.map((s) => [s.unitLabel, s.price, s.isActive])).toEqual([['5 kg', 90, true], ['1 kg', 450, false], ['10 kg', 850, true], ['20 kg', 1600, true]]);
+    for (const s of saved.sizes) expect((await shop.getProduct(s.id)).name).toBe('Sona Rice Gold New');
+    expect(await fieldErrors(shop.updateProduct(ten.id, { unitLabel: '20 KG' }))).toHaveProperty('unitLabel');
+    expect(await fieldErrors(shop.updateProduct(rice.id, { sizes: [{ id: 'sp_other', price: 5 }] }))).toHaveProperty('sizes');
+    // Nothing was half-saved by the refused changes.
+    expect((await shop.getProduct(rice.id)).sizes).toEqual(saved.sizes);
+  });
+
+  it('turns a product sold in one size into several; catalogue products can not', async () => {
+    const single = await shop.createProduct({ name: 'Plain Poha', unitLabel: '500 g', categoryId: 'cat_staples', description: '', price: 40, mrp: null, stock: 5 });
+    expect(single.sizes).toEqual([]);
+    const grown = await shop.updateProduct(single.id, { sizes: [{ id: single.id }, { unitLabel: '1 kg', price: 75, stock: 4 }] });
+    expect(labels(grown.sizes)).toEqual(['500 g', '1 kg']);
+    expect(grown.id).toBe(single.id);
+    const catalogue = (await shop.getProducts({ pageSize: 50 })).items.find((p) => !p.isCustom);
+    expect(await fieldErrors(shop.updateProduct(catalogue.id, { sizes: [{ id: catalogue.id }, { unitLabel: '9 kg', price: 75, stock: 4 }] }))).toHaveProperty('sizes');
+  });
+
+  it('removes one size, can add it again, and removes the product with every size', async () => {
+    await shop.deleteProduct(rice.sizes[0].id);
+    const left = (await shop.getProducts({ q: 'Sona Rice Gold' })).items[0];
+    expect(labels(left.sizes)).toEqual(['5 kg', '10 kg']);
+    const again = await shop.updateProduct(left.id, { sizes: [{ unitLabel: '1 kg', price: 99, stock: 1 }] });
+    expect(labels(again.sizes)).toEqual(['5 kg', '10 kg', '1 kg']);
+    await shop.deleteProduct(left.id, { allSizes: true });
+    expect((await shop.getProducts({ q: 'Sona Rice Gold' })).items).toEqual([]);
+  });
+
+  it('restocks one size only', async () => {
+    const five = rice.sizes[1];
+    await shop.adjustStock(five.id, { change: 4, reason: 'restock' });
+    expect((await shop.getProduct(rice.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 12, 0]);
+  });
+});
+
+describe('customer', () => {
+  it('sees one entry with its sizes in the store, in search and on the product page', async () => {
+    await as('customer_dev');
+    for (const list of [await inStore(), await inStore({ sort: 'price_desc' }), await find('/search', { q: 'sona rice gold' })]) {
+      expect(list).toHaveLength(1);
+      expect(list[0]).toMatchObject({ unitLabel: '1 kg', price: 95 }); // in stock first, then the cheapest
+      expect(list[0].variants.map((v) => [v.unitLabel, v.price, v.stockStatus])).toEqual([['1 kg', 95, 'in_stock'], ['5 kg', 450, 'in_stock'], ['10 kg', 850, 'out_of_stock']]);
+    }
+    const five = await stores.getStoreProduct(STORE, rice.sizes[1].productId, DEV_AREA);
+    expect(five).toMatchObject({ unitLabel: '5 kg', price: 450 });
+    expect(labels(five.variants)).toEqual(['1 kg', '5 kg', '10 kg']);
+    const other = (await stores.getStoreProducts(STORE, DEV_AREA, {}, { pageSize: 50 })).items.find((p) => p.id !== rice.id);
+    expect(other.variants).toEqual([]);
+  });
+
+  it('does not see hidden sizes; with one left it is an ordinary product', async () => {
+    const [one, five] = rice.sizes;
+    await shop.updateProduct(rice.id, { sizes: [{ id: one.id, isActive: false }] });
+    expect(labels((await inStore())[0].variants)).toEqual(['5 kg', '10 kg']);
+    await shop.updateProduct(rice.id, { sizes: [{ id: five.id, isActive: false }] });
+    expect((await inStore())[0]).toMatchObject({ unitLabel: '10 kg', variants: [] });
+  });
+
+  it('buys two sizes as two lines; only those sizes lose stock, and cancelling gives it back', async () => {
+    await as('customer_dev');
+    const [one, five] = rice.sizes;
+    await cart.addItem({ storeId: STORE, productId: one.productId, quantity: 2, fulfilment: 'pickup' }, DEV_AREA);
+    const carts = await cart.addItem({ storeId: STORE, productId: five.productId, quantity: 1, fulfilment: 'pickup' }, DEV_AREA);
+    expect(carts.shops[0].items.map((i) => [i.unitLabel, i.quantity, i.lineTotal])).toEqual([['1 kg', 2, 190], ['5 kg', 1, 450]]);
+    const order = await orderPickup(STORE);
+    expect(labels(order.items)).toEqual(['1 kg', '5 kg']);
+    const stock = async () => (await stores.getStoreProduct(STORE, one.productId, DEV_AREA)).variants.map((v) => v.availableQuantity);
+    expect(await stock()).toEqual([23, 7, 0]);
+    await orders.cancelOrder(order.id, 'Changed my mind');
+    expect(await stock()).toEqual([25, 8, 0]);
+  });
+});
+
+describe('admin', () => {
+  const rows = async () => (await admin.getProducts({ q: 'Sona Rice Gold' })).items;
+
+  it('sees one product with its sizes; edits, hiding and removing cover them all', async () => {
+    await as('admin_dev');
+    const [row] = await rows();
+    expect(await rows()).toHaveLength(1);
+    expect(row).toMatchObject({ productId: rice.productId, sizesCount: 3, storesCount: 1, minPrice: 95, maxPrice: 850, stock: 33 });
+    const detail = await admin.getProduct(row.productId);
+    expect(labels(detail.sizes)).toEqual(['1 kg', '5 kg', '10 kg']);
+    expect(detail.stores).toHaveLength(1);
+
+    const edited = await admin.updateProduct(row.productId, { name: 'Sona Rice Gold Star', unitLabel: '1 kg', mrp: 120 });
+    expect(edited.sizes.map((s) => s.mrp)).toEqual([120, 450, 850]);
+    expect(await fieldErrors(admin.updateProduct(row.productId, { unitLabel: '5 kg' }))).toHaveProperty('unitLabel');
+    expect((await stores.getStoreProduct(STORE, rice.sizes[1].productId, DEV_AREA)).name).toBe('Sona Rice Gold Star');
+
+    await admin.setProductBlocked(row.productId, true, 'Wrong label');
+    expect(await inStore()).toEqual([]);
+    // A size added while the product is hidden stays hidden too.
+    await as('shop_dev');
+    await shop.updateProduct(rice.id, { sizes: [{ unitLabel: '2 kg', price: 180, stock: 5 }] });
+    expect(await inStore()).toEqual([]);
+    await as('admin_dev');
+    await admin.setProductBlocked(row.productId, false);
+    expect(labels((await inStore())[0].variants)).toEqual(['1 kg', '5 kg', '10 kg', '2 kg']);
+    await admin.removeProduct(row.productId, 'Not allowed here');
+    expect(await rows()).toEqual([]);
+    expect(await inStore()).toEqual([]);
+  });
+});
