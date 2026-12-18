@@ -188,7 +188,14 @@ export default function AdminApplicationScreen({ navigation, route }) {
           rows={[
             [t('shop.reg.storeName'), a.store.name],
             [t('admin.store.category'), a.store.categoryLabel],
-            [t('shop.reg.storeAddress'), a.store.address],
+            // Applications sent before the address was split into lines have only `address`.
+            ...(a.store.addressLine1
+              ? [
+                  [t('shop.reg.addressLine1'), a.store.addressLine1],
+                  [t('shop.reg.addressLine2'), a.store.addressLine2 || '—'],
+                  [t('shop.reg.area'), a.store.area || '—'],
+                ]
+              : [[t('shop.reg.storeAddress'), a.store.address]]),
             [t('shop.reg.city'), a.store.city || '—'],
             [t('shop.reg.state'), a.store.state || '—'],
             [t('shop.reg.pincode'), a.store.pincode || '—'],

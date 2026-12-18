@@ -53,7 +53,7 @@ const APPLICATION = {
   fullName: 'Ravi Kumar',
   phone: '+919876512345',
   email: 'ravi@example.com',
-  store: { name: 'Ravi Kirana', category: 'grocery', address: '4-2-11, Main Road, Ameerpet', state: 'Telangana', city: 'Hyderabad', pincode: '500016', latitude: DEV_AREA.latitude + 0.0012, longitude: DEV_AREA.longitude + 0.0012, serviceRadiusMetres: 500 },
+  store: { name: 'Ravi Kirana', categories: ['grocery'], addressLine1: '4-2-11, Main Road', area: 'Ameerpet', state: 'Telangana', city: 'Hyderabad', pincode: '500016', latitude: DEV_AREA.latitude + 0.0012, longitude: DEV_AREA.longitude + 0.0012, serviceRadiusMetres: 500 },
   business: { fssai: '12345678901234' },
 };
 

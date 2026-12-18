@@ -3,6 +3,8 @@
 import { z } from 'zod';
 
 import { isValidIndianMobile, sanitizePhoneInput } from '../utils/phone';
+import { gstinProblem } from '../utils/gstin';
+import { citiesOf, INDIAN_STATES } from '../utils/indianPlaces';
 
 /** Store types offered at registration (codes sent to the backend). */
 export const SHOP_CATEGORIES = ['grocery', 'supermarket', 'general', 'fruits_veg', 'dairy', 'bakery', 'meat_fish', 'pharmacy'];
@@ -17,30 +19,61 @@ const optionalText = (re, msg) =>
     .transform((v) => v.toUpperCase())
     .refine((v) => v === '' || re.test(v), msg);
 
+/** "City not listed": the seller types the city instead (cityName). */
+export const CITY_OTHER = '__other__';
+
+// Seller registration limits (the backend applies the same ones).
+export const REG_LIMITS = { fullName: 20, storeName: 30, addressLine: 30, area: 40, cityName: 40 };
+const LETTERS = /^[\p{L}\p{M} ]+$/u;
+const STORE_NAME_CHARS = /^[\p{L}\p{M}\p{N} .,&'’()\-/#@+]+$/u;
+const CITY_CHARS = /^[\p{L}\p{M} .'’()-]+$/u;
+
+const optionalGstin = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .refine((v) => v === '' || gstinProblem(v) !== 'format', 'shop.v.gstin')
+  .refine((v) => v === '' || gstinProblem(v) !== 'check', 'shop.v.gstinCheck');
+
+const cityNameOk = (v) => typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= REG_LIMITS.cityName && CITY_CHARS.test(v.trim());
+
 /**
  * Store application (no username/password: the admin allocates them after approval).
  * The map pin is checked by the screen; the backend re-validates everything.
  */
-export const shopApplicationSchema = z.object({
-  fullName: z.string().trim().min(2, 'validation.nameMin').max(60, 'validation.nameMax'),
-  phone: z.string().transform(sanitizePhoneInput).refine(isValidIndianMobile, 'validation.phoneInvalid'),
-  email: z
-    .string()
-    .trim()
-    .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), 'validation.emailInvalid'),
-  storeName: z.string().trim().min(2, 'shop.v.storeName').max(60, 'shop.v.storeName'),
-  storeCategory: z.enum(SHOP_CATEGORIES, { message: 'shop.v.storeCategory' }),
-  storeAddress: z.string().trim().min(8, 'shop.v.storeAddress').max(200, 'shop.v.storeAddress'),
-  state: z.string().trim().min(2, 'shop.v.state').max(40, 'shop.v.state'),
-  city: z.string().trim().min(2, 'shop.v.city').max(40, 'shop.v.city'),
-  pincode: z
-    .string()
-    .trim()
-    .regex(/^[1-9]\d{5}$/, 'shop.v.pincode'),
-  serviceRadiusMetres: z.number({ message: 'shop.v.serviceRadius' }).refine((n) => SERVICE_RANGES.includes(n), 'shop.v.serviceRadius'),
-  gstin: optionalText(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'shop.v.gstin'),
-  fssai: optionalText(/^\d{14}$/, 'shop.v.fssai'),
-});
+export const shopApplicationSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'validation.nameMin').max(REG_LIMITS.fullName, 'shop.v.applicantNameMax').regex(LETTERS, 'shop.v.applicantNameLetters'),
+    phone: z.string().transform(sanitizePhoneInput).refine(isValidIndianMobile, 'validation.phoneInvalid'),
+    email: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), 'validation.emailInvalid'),
+    storeName: z.string().trim().min(2, 'shop.v.regStoreName').max(REG_LIMITS.storeName, 'shop.v.regStoreName').regex(STORE_NAME_CHARS, 'shop.v.storeNameChars'),
+    storeCategories: z
+      .array(z.enum(SHOP_CATEGORIES), { message: 'shop.v.storeTypes' })
+      .min(1, 'shop.v.storeTypes')
+      .refine((list) => new Set(list).size === list.length, 'shop.v.storeTypes'),
+    state: z.string().refine((v) => INDIAN_STATES.includes(v), 'shop.v.stateSelect'),
+    city: z.string(),
+    cityName: z.string(),
+    area: z.string().trim().min(2, 'shop.v.area').max(REG_LIMITS.area, 'shop.v.area'),
+    pincode: z
+      .string()
+      .trim()
+      .regex(/^[1-9]\d{5}$/, 'shop.v.pincode'),
+    addressLine1: z.string().trim().min(3, 'shop.v.addressLine1').max(REG_LIMITS.addressLine, 'shop.v.addressLine1'),
+    addressLine2: z.string().trim().max(REG_LIMITS.addressLine, 'shop.v.addressLine2'),
+    serviceRadiusMetres: z.number({ message: 'shop.v.serviceRadius' }).refine((n) => SERVICE_RANGES.includes(n), 'shop.v.serviceRadius'),
+    gstin: optionalGstin,
+    fssai: optionalText(/^\d{14}$/, 'shop.v.fssai'),
+  })
+  // `when` runs these even when other fields have errors, so every problem shows at once.
+  .refine((v) => v.city === CITY_OTHER || citiesOf(v.state).includes(v.city), { path: ['city'], message: 'shop.v.citySelect', when: () => true })
+  .refine((v) => v.city !== CITY_OTHER || cityNameOk(v.cityName), { path: ['cityName'], message: 'shop.v.cityName', when: () => true });
+
+/** The city the seller chose or typed. */
+export const applicationCity = (v) => (v.city === CITY_OTHER ? v.cityName.trim() : v.city);
 
 // Number fields are typed as text in forms; these parse them strictly.
 const money = (msg, { min = 1, max = 100000 } = {}) =>

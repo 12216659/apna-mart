@@ -1,19 +1,20 @@
 // Store application: owner details + store details + store pin + service range → OTP on the
 // owner's number → application submitted (status PENDING). The applicant never picks a username or
 // password: an Apna Mart admin allocates the username and the backend sends a temporary password.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, AuthLayout, Button, Chip, FormField, InlineAlert } from '../../components/common';
+import { AppText, AuthLayout, Button, Chip, FormField, InlineAlert, SelectField } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from '../../context/LocationContext';
 import * as shopService from '../../services/shopService';
-import { SHOP_CATEGORIES, shopApplicationSchema } from '../../validation/shopSchemas';
+import { applicationCity, CITY_OTHER, REG_LIMITS, SHOP_CATEGORIES, shopApplicationSchema } from '../../validation/shopSchemas';
+import { citiesOf, INDIAN_STATES } from '../../utils/indianPlaces';
 import { sanitizePhoneInput, toE164 } from '../../utils/phone';
 import { applyServerErrors } from '../../utils/serverErrors';
 import { errorMessage } from '../../utils/errorMessage';
@@ -26,6 +27,7 @@ const SERVER_FIELD_CODES = {
 };
 // Server field names → form field names.
 const FIELD_ALIASES = { serviceRadius: 'serviceRadiusMetres' };
+const STATE_OPTIONS = INDIAN_STATES.map((s) => ({ value: s, label: s }));
 
 function FieldError({ message }) {
   const { t } = useTranslation();
@@ -46,13 +48,28 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
   const pin = draftPick && Number.isFinite(draftPick.latitude) ? draftPick : null;
   const ranges = useQuery({ queryKey: ['shop', 'serviceRangeOptions'], queryFn: ({ signal }) => shopService.getServiceRangeOptions({ signal }), staleTime: 5 * 60_000 });
 
-  const { control, handleSubmit, setError, setValue, formState } = useForm({
+  const { control, handleSubmit, setError, setValue, clearErrors, formState } = useForm({
     resolver: zodResolver(shopApplicationSchema),
-    defaultValues: { fullName: '', phone: '', email: '', storeName: '', storeCategory: '', storeAddress: '', state: '', city: '', pincode: '', serviceRadiusMetres: undefined, gstin: '', fssai: '' },
+    defaultValues: { fullName: '', phone: '', email: '', storeName: '', storeCategories: [], state: '', city: '', cityName: '', area: '', pincode: '', addressLine1: '', addressLine2: '', serviceRadiusMetres: undefined, gstin: '', fssai: '' },
     mode: 'onTouched',
   });
-  const category = useWatch({ control, name: 'storeCategory' });
+  const categories = useWatch({ control, name: 'storeCategories' });
   const radiusM = useWatch({ control, name: 'serviceRadiusMetres' });
+  const state = useWatch({ control, name: 'state' });
+  const city = useWatch({ control, name: 'city' });
+  const cityOptions = useMemo(() => citiesOf(state).map((c) => ({ value: c, label: c })), [state]);
+
+  const toggleCategory = (c) => {
+    const next = categories.includes(c) ? categories.filter((x) => x !== c) : [...categories, c];
+    setValue('storeCategories', next, { shouldValidate: true, shouldTouch: true });
+  };
+  const chooseState = (s) => {
+    if (s === state) return;
+    setValue('state', s, { shouldValidate: true, shouldTouch: true });
+    setValue('city', ''); // the old city belongs to the old state
+    setValue('cityName', '');
+    clearErrors(['city', 'cityName']);
+  };
 
   const openPin = () => {
     setPinError(false);
@@ -72,10 +89,12 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
         email: v.email,
         store: {
           name: v.storeName,
-          category: v.storeCategory,
-          address: v.storeAddress,
+          categories: v.storeCategories,
           state: v.state,
-          city: v.city,
+          city: applicationCity(v),
+          area: v.area,
+          addressLine1: v.addressLine1,
+          addressLine2: v.addressLine2 || undefined,
           pincode: v.pincode,
           latitude: pin.latitude,
           longitude: pin.longitude,
@@ -89,6 +108,8 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
     } catch (e) {
       if (e?.fieldErrors?.storeLocation) setPinError(true);
       if (e?.fieldErrors) Object.entries(FIELD_ALIASES).forEach(([from, to]) => e.fieldErrors[from] && setError(to, { message: e.fieldErrors[from] }));
+      // A typed city comes back as `city`; show it on the box the seller typed in.
+      if (e?.fieldErrors?.city && city === CITY_OTHER) setError('cityName', { message: e.fieldErrors.city });
       if (!applyServerErrors(e, setError, t, SERVER_FIELD_CODES)) setFormError(errorMessage(e, t));
     }
   });
@@ -102,7 +123,7 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
       <AppText variant="h3" style={styles.section}>
         {t('shop.reg.aboutYou')}
       </AppText>
-      <FormField control={control} name="fullName" label={t('auth.fullNameLabel')} placeholder={t('auth.fullNamePlaceholder')} leftIcon="person-outline" testID="shopreg-name" />
+      <FormField control={control} name="fullName" label={t('auth.fullNameLabel')} placeholder={t('auth.fullNamePlaceholder')} leftIcon="person-outline" maxLength={REG_LIMITS.fullName} testID="shopreg-name" />
       <FormField control={control} name="phone" label={t('auth.phoneLabel')} placeholder={t('auth.phonePlaceholder')} prefix="+91" keyboardType="phone-pad" transform={sanitizePhoneInput} testID="shopreg-phone" />
       <FormField
         control={control}
@@ -119,28 +140,77 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
       <AppText variant="h3" style={styles.section}>
         {t('shop.reg.yourStore')}
       </AppText>
-      <FormField control={control} name="storeName" label={t('shop.reg.storeName')} placeholder={t('shop.reg.storeNamePlaceholder')} leftIcon="storefront-outline" testID="shopreg-store" />
+      <FormField control={control} name="storeName" label={t('shop.reg.storeName')} placeholder={t('shop.reg.storeNamePlaceholder')} leftIcon="storefront-outline" maxLength={REG_LIMITS.storeName} testID="shopreg-store" />
 
-      <AppText variant="label" style={styles.label}>
+      <AppText variant="label" style={styles.labelTight}>
         {t('shop.reg.storeType')}
       </AppText>
-      <View style={styles.chips} accessibilityRole="radiogroup">
+      <AppText variant="caption" color={colors.textSecondary} style={styles.label}>
+        {categories.length ? t('shop.reg.storeTypesChosen', { count: categories.length }) : t('shop.reg.storeTypesHint')}
+      </AppText>
+      <View style={styles.chips}>
         {SHOP_CATEGORIES.map((c) => (
-          <Chip key={c} label={t(`shop.categories.${c}`)} selected={category === c} onPress={() => setValue('storeCategory', c, { shouldValidate: true })} testID={`shopreg-cat-${c}`} />
+          <Chip key={c} label={t(`shop.categories.${c}`)} icon={categories.includes(c) ? 'checkmark' : undefined} selected={categories.includes(c)} onPress={() => toggleCategory(c)} testID={`shopreg-cat-${c}`} />
         ))}
       </View>
-      <FieldError message={formState.errors.storeCategory?.message} />
+      <FieldError message={formState.errors.storeCategories?.message} />
 
-      <FormField control={control} name="storeAddress" label={t('shop.reg.storeAddress')} placeholder={t('shop.reg.storeAddressPlaceholderShort')} multiline testID="shopreg-address" />
+      <AppText variant="h3" style={styles.section}>
+        {t('shop.reg.storeAddress')}
+      </AppText>
+      <Controller
+        control={control}
+        name="state"
+        render={({ field: { onBlur }, fieldState: { error } }) => (
+          <SelectField
+            label={t('shop.reg.state')}
+            value={state}
+            options={STATE_OPTIONS}
+            onSelect={chooseState}
+            onClose={onBlur}
+            placeholder={t('shop.reg.statePlaceholder')}
+            searchPlaceholder={t('shop.reg.searchState')}
+            error={error?.message ? t(error.message, { defaultValue: error.message }) : undefined}
+            testID="shopreg-state"
+          />
+        )}
+      />
+      <Controller
+        control={control}
+        name="city"
+        render={({ field: { onBlur }, fieldState: { error } }) => (
+          <SelectField
+            label={t('shop.reg.city')}
+            value={city}
+            options={cityOptions}
+            onSelect={(c) => {
+              setValue('city', c, { shouldValidate: true, shouldTouch: true });
+              if (c !== CITY_OTHER) setValue('cityName', '');
+            }}
+            onClose={onBlur}
+            disabled={!state}
+            placeholder={state ? t('shop.reg.cityPlaceholder') : t('shop.reg.chooseStateFirst')}
+            searchPlaceholder={t('shop.reg.searchCity')}
+            footerOption={{ value: CITY_OTHER, label: t('shop.reg.cityNotListed'), icon: 'create-outline' }}
+            error={error?.message ? t(error.message, { defaultValue: error.message }) : undefined}
+            testID="shopreg-city"
+          />
+        )}
+      />
+      {city === CITY_OTHER ? (
+        <FormField control={control} name="cityName" label={t('shop.reg.cityName')} placeholder={t('shop.reg.cityNamePlaceholder')} maxLength={REG_LIMITS.cityName} testID="shopreg-city-name" />
+      ) : null}
       <View style={styles.row}>
-        <View style={styles.flex}>
-          <FormField control={control} name="city" label={t('shop.reg.city')} placeholder={t('shop.reg.cityPlaceholder')} testID="shopreg-city" />
+        <View style={styles.wide}>
+          <FormField control={control} name="area" label={t('shop.reg.area')} placeholder={t('shop.reg.areaPlaceholder')} maxLength={REG_LIMITS.area} testID="shopreg-area" />
         </View>
-        <View style={styles.flex}>
+        <View style={styles.narrow}>
           <FormField control={control} name="pincode" label={t('shop.reg.pincode')} placeholder="500001" keyboardType="number-pad" maxLength={6} transform={(x) => x.replace(/\D/g, '')} testID="shopreg-pincode" />
         </View>
       </View>
-      <FormField control={control} name="state" label={t('shop.reg.state')} placeholder={t('shop.reg.statePlaceholder')} testID="shopreg-state" />
+      <FormField control={control} name="addressLine1" label={t('shop.reg.addressLine1')} placeholder={t('shop.reg.addressLine1Placeholder')} maxLength={REG_LIMITS.addressLine} testID="shopreg-line1" />
+      <FormField control={control} name="addressLine2" label={t('shop.reg.addressLine2Optional')} placeholder={t('shop.reg.addressLine2Placeholder')} maxLength={REG_LIMITS.addressLine} testID="shopreg-line2" />
+
 
       <AppText variant="label" style={styles.label}>
         {t('shop.reg.storeLocation')}
@@ -188,7 +258,7 @@ export default function ShopkeeperRegisterScreen({ navigation }) {
       <AppText variant="h3" style={styles.section}>
         {t('shop.reg.business')}
       </AppText>
-      <FormField control={control} name="gstin" label={t('shop.reg.gstinOptional')} placeholder="22AAAAA0000A1Z5" autoCapitalize="characters" maxLength={15} testID="shopreg-gstin" />
+      <FormField control={control} name="gstin" label={t('shop.reg.gstinOptional')} placeholder="22AAAAA0000A1ZC" autoCapitalize="characters" maxLength={15} testID="shopreg-gstin" />
       <FormField control={control} name="fssai" label={t('shop.reg.fssaiOptional')} placeholder={t('shop.reg.fssaiPlaceholder')} keyboardType="number-pad" maxLength={14} transform={(x) => x.replace(/\D/g, '')} testID="shopreg-fssai" />
 
       <InlineAlert tone="info" message={t('shop.reg.reviewNoteApply')} style={styles.note} />
@@ -210,6 +280,8 @@ const styles = StyleSheet.create({
   error: { marginTop: -spacing.md, marginBottom: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.md },
   flex: { flex: 1 },
+  wide: { flex: 3 },
+  narrow: { flex: 2 },
   pin: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, marginBottom: spacing.lg },
   pinError: { borderColor: colors.danger },
   note: { marginBottom: spacing.lg },

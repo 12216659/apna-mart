@@ -221,9 +221,9 @@ describe('helpers & schemas', () => {
   });
 
   it('the store application needs store details and a service range, and has no credential fields', () => {
-    const r = shopApplicationSchema.safeParse({ fullName: 'Ravi K', phone: '9876543210', email: 'bad', storeName: 'R', storeCategory: '', storeAddress: 'short', state: '', city: '', pincode: '012345', gstin: 'x', fssai: '' });
+    const r = shopApplicationSchema.safeParse({ fullName: 'Ravi K', phone: '9876543210', email: 'bad', storeName: 'R', storeCategories: [], state: '', city: '', cityName: '', area: '', addressLine1: '', addressLine2: '', pincode: '012345', gstin: 'x', fssai: '' });
     const fields = r.error.issues.map((i) => i.path[0]);
-    expect(fields).toEqual(expect.arrayContaining(['email', 'storeName', 'storeCategory', 'storeAddress', 'state', 'city', 'pincode', 'serviceRadiusMetres', 'gstin']));
+    expect(fields).toEqual(expect.arrayContaining(['email', 'storeName', 'storeCategories', 'state', 'city', 'area', 'addressLine1', 'pincode', 'serviceRadiusMetres', 'gstin']));
     expect(Object.keys(shopApplicationSchema.shape)).not.toEqual(expect.arrayContaining(['username']));
     expect(Object.keys(shopApplicationSchema.shape).some((k) => /password|username/i.test(k))).toBe(false);
   });

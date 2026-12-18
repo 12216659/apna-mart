@@ -10,6 +10,8 @@
 import { fail, issueTemporaryPassword, maskPhone, ok, PHONE_RE, randomIdFor, registerVerifyHandler, save, sendSms, startVerification, USERNAME_RE } from './mockAuth';
 import { notify } from './mockNotify';
 import { platformSettings, SERVICE_RANGE_OPTIONS, syncCatalog } from './mockCatalog';
+import { gstinProblem } from '../../utils/gstin';
+import { INDIAN_STATES } from '../../utils/indianPlaces';
 
 export const SHOP_CATEGORY_CODES = ['grocery', 'supermarket', 'general', 'fruits_veg', 'dairy', 'bakery', 'meat_fish', 'pharmacy'];
 export const CATEGORY_LABEL = { grocery: 'Grocery', supermarket: 'Supermarket', general: 'General store', fruits_veg: 'Fruits & vegetables', dairy: 'Dairy', bakery: 'Bakery', meat_fish: 'Meat & fish', pharmacy: 'Pharmacy' };
@@ -17,8 +19,14 @@ const OPEN = ['pending', 'under_review'];
 const STATUS_TOKEN_TTL_MS = 30 * 60 * 1000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PINCODE_RE = /^[1-9]\d{5}$/;
-const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const FSSAI_RE = /^\d{14}$/;
+const LETTERS = /^[\p{L}\p{M} ]+$/u;
+const STORE_NAME_CHARS = /^[\p{L}\p{M}\p{N} .,&'’()\-/#@+]+$/u;
+const CITY_CHARS = /^[\p{L}\p{M} .'’()-]+$/u;
+
+/** Store types of an application: a list now; one `category` in applications sent before that. */
+const categoriesOf = (store) => (Array.isArray(store.categories) ? store.categories : [store.category].filter(Boolean));
+const categoryLabelOf = (store) => categoriesOf(store).map((c) => CATEGORY_LABEL[c] || c).join(', ');
 
 const nowIso = () => new Date().toISOString();
 const text = (v) => String(v ?? '').trim();
@@ -59,19 +67,26 @@ function validateApplication(db, body) {
   const st = body.store || {};
   const biz = body.business || {};
   const max = platformSettings(db).maxServiceRadiusMetres;
-  if (text(body.fullName).length < 2 || text(body.fullName).length > 60) e.fullName = 'Enter your full name.';
+  const between = (v, min, most) => text(v).length >= min && text(v).length <= most;
+  const types = st.categories;
+  if (!between(body.fullName, 2, 20)) e.fullName = 'Enter your full name (2–20 characters).';
+  else if (!LETTERS.test(text(body.fullName))) e.fullName = 'Use letters and spaces only.';
   if (!PHONE_RE.test(body.phone || '')) e.phone = 'Enter a valid mobile number.';
   if (text(body.email) && !EMAIL_RE.test(text(body.email))) e.email = 'Enter a valid email address.';
-  if (text(st.name).length < 2 || text(st.name).length > 60) e.storeName = 'Enter your store name.';
-  if (!SHOP_CATEGORY_CODES.includes(st.category)) e.storeCategory = 'Choose a store type.';
-  if (text(st.address).length < 8 || text(st.address).length > 200) e.storeAddress = 'Enter the full store address.';
-  if (text(st.state).length < 2 || text(st.state).length > 40) e.state = 'Enter the state.';
-  if (text(st.city).length < 2 || text(st.city).length > 40) e.city = 'Enter the city.';
+  if (!between(st.name, 2, 30)) e.storeName = 'Store name must be 2–30 characters.';
+  else if (!STORE_NAME_CHARS.test(text(st.name))) e.storeName = "Use letters, numbers, spaces and . , & ' - ( ) / # @ + only.";
+  if (!Array.isArray(types) || !types.length || !types.every((c) => SHOP_CATEGORY_CODES.includes(c)) || new Set(types).size !== types.length) e.storeCategories = 'Choose at least one store type, each once.';
+  if (!INDIAN_STATES.includes(st.state)) e.state = 'Select your state.';
+  if (!between(st.city, 2, 40) || !CITY_CHARS.test(text(st.city))) e.city = 'Enter your city (2–40 letters).';
+  if (!between(st.area, 2, 40)) e.area = 'Enter your area or locality (2–40 characters).';
+  if (!between(st.addressLine1, 3, 30)) e.addressLine1 = 'Enter address line 1 (3–30 characters).';
+  if (text(st.addressLine2).length > 30) e.addressLine2 = 'Address line 2 can be at most 30 characters.';
   if (!PINCODE_RE.test(text(st.pincode))) e.pincode = 'Enter a valid 6-digit PIN code.';
   if (!Number.isFinite(st.latitude) || !Number.isFinite(st.longitude) || Math.abs(st.latitude) > 90 || Math.abs(st.longitude) > 180) e.storeLocation = 'Pin your store on the map.';
   if (!SERVICE_RANGE_OPTIONS.includes(st.serviceRadiusMetres)) e.serviceRadius = 'Choose a service range.';
   else if (st.serviceRadiusMetres > max) e.serviceRadius = `Apna Mart currently allows up to ${max >= 1000 ? `${max / 1000} km` : `${max} m`}.`;
-  if (text(biz.gstin) && !GSTIN_RE.test(text(biz.gstin).toUpperCase())) e.gstin = 'Enter a valid 15-character GSTIN.';
+  const gstin = text(biz.gstin) && gstinProblem(text(biz.gstin).toUpperCase());
+  if (gstin) e.gstin = gstin === 'format' ? 'Enter a valid 15-character GSTIN.' : 'This GSTIN is not valid. Please check each character.';
   if (text(biz.fssai) && !FSSAI_RE.test(text(biz.fssai))) e.fssai = 'Enter the 14-digit FSSAI licence number.';
   return e;
 }
@@ -100,9 +115,13 @@ async function submit(db, body) {
     applicant: { fullName: text(body.fullName), phone: body.phone, email: text(body.email) || null },
     store: {
       name: text(st.name),
-      category: st.category,
-      address: text(st.address),
-      state: text(st.state),
+      categories: st.categories,
+      category: st.categories[0], // first type, for readers of the older one-type shape
+      addressLine1: text(st.addressLine1),
+      addressLine2: text(st.addressLine2) || null,
+      area: text(st.area),
+      address: [text(st.addressLine1), text(st.addressLine2), text(st.area)].filter(Boolean).join(', '),
+      state: st.state,
       city: text(st.city),
       pincode: text(st.pincode),
       latitude: st.latitude,
@@ -216,7 +235,7 @@ export function adminStoreApplication(db, a, { full = false } = {}) {
     reason: a.reason ?? null,
     awaitingApplicant: Boolean(openInfo),
     applicant: { id: user?.id ?? null, name: who.fullName, phoneMasked: maskPhone(who.phone), username: user?.username ?? null },
-    store: { ...a.store, categoryLabel: CATEGORY_LABEL[a.store.category] || a.store.category },
+    store: { ...a.store, categories: categoriesOf(a.store), categoryLabel: categoryLabelOf(a.store) },
     storeId: a.storeId ?? null,
   };
   if (!full) return row;
@@ -254,7 +273,7 @@ async function approve(db, admin, a, body) {
   db.extraStores.push({
     id: storeId,
     name: s.name,
-    category: CATEGORY_LABEL[s.category] || s.category,
+    category: categoryLabelOf(s),
     latitude: s.latitude,
     longitude: s.longitude,
     isOpen: false, // the shop opens it from their dashboard once set up

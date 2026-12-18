@@ -6,6 +6,7 @@ import { PHONE_RE, USERNAME_RE, audit, fail, invalid, invalidField, iso, json, l
 import { issueTemporaryPassword, onVerified, sendSms, startPhoneVerification, startVerification } from './auth.js';
 import { DAYS, SERVICE_RANGE_OPTIONS } from './catalog.js';
 import { notify } from './notifications.js';
+import { gstinProblem, INDIAN_STATES } from './places.js';
 import { formatRange, rangeOptions } from './range.js';
 import { createUser } from './session.js';
 
@@ -13,8 +14,15 @@ const CATEGORY_LABEL = { grocery: 'Grocery', supermarket: 'Supermarket', general
 export const OPEN = ['pending', 'under_review'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PINCODE_RE = /^[1-9]\d{5}$/;
-const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const FSSAI_RE = /^\d{14}$/;
+// Seller registration limits (the app applies the same ones: frontend/src/validation/shopSchemas.js).
+const LETTERS = /^[\p{L}\p{M} ]+$/u;
+const STORE_NAME_CHARS = /^[\p{L}\p{M}\p{N} .,&'’()\-/#@+]+$/u;
+const CITY_CHARS = /^[\p{L}\p{M} .'’()-]+$/u;
+
+/** Store types of an application: a list now; one `category` in applications sent before that. */
+const categoriesOf = (store) => (Array.isArray(store.categories) ? store.categories : [store.category].filter(Boolean));
+const categoryLabelOf = (store) => categoriesOf(store).map((c) => CATEGORY_LABEL[c] || c).join(', ');
 
 // `suspended` = an approved account that is suspended now.
 const APPLICATION = `select a.*, u.username, u.status as user_status, u.must_change_password,
@@ -31,19 +39,25 @@ function applicationProblems(body, max) {
   const st = body.store || {};
   const biz = body.business || {};
   const between = (v, min, most) => text(v).length >= min && text(v).length <= most;
-  if (!between(body.fullName, 2, 60)) e.fullName = 'Enter your full name.';
+  const types = st.categories;
+  if (!between(body.fullName, 2, 20)) e.fullName = 'Enter your full name (2–20 characters).';
+  else if (!LETTERS.test(text(body.fullName))) e.fullName = 'Use letters and spaces only.';
   if (!PHONE_RE.test(body.phone || '')) e.phone = 'Enter a valid mobile number.';
   if (text(body.email) && !EMAIL_RE.test(text(body.email))) e.email = 'Enter a valid email address.';
-  if (!between(st.name, 2, 60)) e.storeName = 'Enter your store name.';
-  if (!CATEGORY_LABEL[st.category]) e.storeCategory = 'Choose a store type.';
-  if (!between(st.address, 8, 200)) e.storeAddress = 'Enter the full store address.';
-  if (!between(st.state, 2, 40)) e.state = 'Enter the state.';
-  if (!between(st.city, 2, 40)) e.city = 'Enter the city.';
+  if (!between(st.name, 2, 30)) e.storeName = 'Store name must be 2–30 characters.';
+  else if (!STORE_NAME_CHARS.test(text(st.name))) e.storeName = "Use letters, numbers, spaces and . , & ' - ( ) / # @ + only.";
+  if (!Array.isArray(types) || !types.length || !types.every((c) => CATEGORY_LABEL[c]) || new Set(types).size !== types.length) e.storeCategories = 'Choose at least one store type, each once.';
+  if (!INDIAN_STATES.includes(st.state)) e.state = 'Select your state.';
+  if (!between(st.city, 2, 40) || !CITY_CHARS.test(text(st.city))) e.city = 'Enter your city (2–40 letters).';
+  if (!between(st.area, 2, 40)) e.area = 'Enter your area or locality (2–40 characters).';
+  if (!between(st.addressLine1, 3, 30)) e.addressLine1 = 'Enter address line 1 (3–30 characters).';
+  if (text(st.addressLine2).length > 30) e.addressLine2 = 'Address line 2 can be at most 30 characters.';
   if (!PINCODE_RE.test(text(st.pincode))) e.pincode = 'Enter a valid 6-digit PIN code.';
   if (!Number.isFinite(st.latitude) || !Number.isFinite(st.longitude) || Math.abs(st.latitude) > 90 || Math.abs(st.longitude) > 180) e.storeLocation = 'Pin your store on the map.';
   if (!SERVICE_RANGE_OPTIONS.includes(st.serviceRadiusMetres)) e.serviceRadius = 'Choose a service range.';
   else if (st.serviceRadiusMetres > max) e.serviceRadius = `Apna Mart currently allows up to ${formatRange(max)}.`;
-  if (text(biz.gstin) && !GSTIN_RE.test(text(biz.gstin).toUpperCase())) e.gstin = 'Enter a valid 15-character GSTIN.';
+  const gstin = text(biz.gstin) && gstinProblem(text(biz.gstin).toUpperCase());
+  if (gstin) e.gstin = gstin === 'format' ? 'Enter a valid 15-character GSTIN.' : 'This GSTIN is not valid. Please check each character.';
   if (text(biz.fssai) && !FSSAI_RE.test(text(biz.fssai))) e.fssai = 'Enter the 14-digit FSSAI licence number.';
   return Object.keys(e).length ? e : null;
 }
@@ -60,7 +74,20 @@ async function submit(c) {
   await db.q("delete from app.store_applications where applicant_phone = $1 and status = 'unverified'", [body.phone]); // an unfinished attempt is replaced
   const st = body.store;
   const biz = body.business || {};
-  const store = { name: text(st.name), category: st.category, address: text(st.address), state: text(st.state), city: text(st.city), pincode: text(st.pincode), latitude: st.latitude, longitude: st.longitude, serviceRadiusMetres: st.serviceRadiusMetres };
+  const lines = { addressLine1: text(st.addressLine1), addressLine2: text(st.addressLine2) || null, area: text(st.area) };
+  const store = {
+    name: text(st.name),
+    categories: st.categories,
+    category: st.categories[0], // first type, for readers of the older one-type shape
+    ...lines,
+    address: [lines.addressLine1, lines.addressLine2, lines.area].filter(Boolean).join(', '),
+    state: st.state,
+    city: text(st.city),
+    pincode: text(st.pincode),
+    latitude: st.latitude,
+    longitude: st.longitude,
+    serviceRadiusMetres: st.serviceRadiusMetres,
+  };
   const id = newId('app');
   const reference = `AMS-${pick('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 6)}`;
   await db.q('insert into app.store_applications (id, reference, applicant_name, applicant_phone, applicant_email, store, business) values ($1, $2, $3, $4, $5, $6::text::jsonb, $7::text::jsonb)', [
@@ -152,7 +179,7 @@ const storeRow = (a) => ({
   reason: a.reason,
   awaitingApplicant: Boolean(openRequest(a)),
   applicant: { id: a.user_id, name: a.applicant_name, phoneMasked: maskPhone(a.applicant_phone), username: a.username },
-  store: { ...a.store, categoryLabel: CATEGORY_LABEL[a.store.category] || a.store.category },
+  store: { ...a.store, categories: categoriesOf(a.store), categoryLabel: categoryLabelOf(a.store) },
   storeId: a.store_id,
 });
 const storeDetail = (a) => ({
@@ -230,7 +257,7 @@ async function approveStore(c, admin, a) {
   const { id: storeId } = await db.one(
     `insert into app.stores (id, owner_id, name, category, address, state, city, pincode, latitude, longitude, service_radius_metres, hours)
      values ('st_' || nextval('app.store_number_seq'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text::jsonb) returning id`,
-    [userId, s.name, CATEGORY_LABEL[s.category] || s.category, s.address, s.state, s.city, s.pincode, s.latitude, s.longitude, s.serviceRadiusMetres ?? 500, json(DAYS.map((day) => ({ day, open: '09:00', close: '21:00' })))]
+    [userId, s.name, categoryLabelOf(s), s.address, s.state, s.city, s.pincode, s.latitude, s.longitude, s.serviceRadiusMetres ?? 500, json(DAYS.map((day) => ({ day, open: '09:00', close: '21:00' })))]
   );
   const { temporaryPassword, expiresAt } = await issueTemporaryPassword(db, userId);
   await sendSms(c, a.applicant_phone, `Apna Mart: your store "${s.name}" is approved. Username: ${username}. Temporary password: ${temporaryPassword} (valid 72 h). You will set your own password at first login.`);
