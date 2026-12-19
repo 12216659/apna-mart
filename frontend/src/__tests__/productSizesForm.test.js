@@ -132,20 +132,13 @@ it('becomes an ordinary product when the shown size is removed and one is left; 
   expect(await find()).toEqual([]);
 });
 
-it('Products shows one row with the price range; Add stock asks for the size; the switch covers all sizes', async () => {
+it('Products shows one row with the price range; the switch covers all sizes', async () => {
   const made = await shop.createProduct(RICE);
   await render(<SignedIn><ShopProductsScreen navigation={nav} route={{}} /></SignedIn>, { wrapper: providers });
   await screen.findByTestId('product-search', {}, SLOW);
   await type('product-search', 'Gold Rice');
   expect(await screen.findByText(/^2 sizes · ₹95 – ₹450$/, {}, SLOW)).toBeTruthy();
   expect(screen.getByText('1 size low or out of stock')).toBeTruthy();
-  await press(screen.getByTestId(`product-stock-${made.id}`));
-  await type('adjust-amount', '7');
-  await press(screen.getByTestId('adjust-save')); // no size chosen yet: nothing happens
-  expect((await shop.getProduct(made.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 2]);
-  await press(screen.getByTestId(`adjust-size-${made.sizes[1].id}`));
-  await press(screen.getByTestId('adjust-save'));
-  await waitFor(async () => expect((await shop.getProduct(made.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 9]), SLOW);
   await act(async () => fireEvent(screen.getByLabelText('Show Gold Rice to customers'), 'valueChange', false));
   await waitFor(async () => expect((await shop.getProduct(made.id)).sizes.map((s) => s.isActive)).toEqual([false, false]), SLOW);
 });

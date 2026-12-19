@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, AsyncContent, Button, Chip, Header, ImageWithFallback, Screen, SearchBar, SkeletonStoreRow, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
-import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import useDebounce from '../../hooks/useDebounce';
 import { flattenPages, useCategories } from '../../hooks/useCatalog';
 import { useShopMutations, useShopProducts } from '../../hooks/useShop';
@@ -80,7 +79,6 @@ export default function ShopProductsScreen({ navigation, route }) {
   const q = useDebounce(text.trim(), SEARCH_DEBOUNCE_MS);
   const [filter, setFilter] = useState(route.params?.filter ?? 'all');
   const [categoryId, setCategoryId] = useState(null);
-  const [stockFor, setStockFor] = useState(null);
   // Follow the filter sent by the dashboard (render-time adjustment, no effect).
   const [seen, setSeen] = useState(route.params);
   if (route.params !== seen) {
@@ -176,7 +174,6 @@ export default function ShopProductsScreen({ navigation, route }) {
                     onPress={() => navigation.navigate('ProductForm', { id: item.id })}
                     testID={`product-edit-${item.id}`}
                   />
-                  <Button title={t('shop.products.addStock')} icon="add" size="sm" fullWidth={false} onPress={() => setStockFor(item)} testID={`product-stock-${item.id}`} />
                 </View>
               }
               right={
@@ -198,7 +195,6 @@ export default function ShopProductsScreen({ navigation, route }) {
           )}
         />
       </AsyncContent>
-      {stockFor ? <StockAdjustSheet key={stockFor.id} product={stockFor} askSize onClose={() => setStockFor(null)} /> : null}
     </Screen>
   );
 }

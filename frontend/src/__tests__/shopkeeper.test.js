@@ -271,17 +271,15 @@ describe('stock without an Inventory tab', () => {
     await press(screen.getByTestId('adjust-save'));
   };
 
-  it('Refill on the dashboard restocks in place; low stock opens Products filtered', async () => {
+  it('A low-stock row on the dashboard restocks in place', async () => {
     await asShop();
     const worst = (await shop.getDashboard()).lowStock[0];
     const nav = navigation();
     await render(<ShopDashboardScreen navigation={nav} />, { wrapper: providers });
-    await press(await screen.findByTestId('shop-refill', {}, { timeout: 8000 }));
+    await press((await screen.findAllByText(worst.name, {}, { timeout: 8000 }))[0]);
     await addStock('9');
     await waitFor(async () => expect((await shop.getProduct(worst.id)).availableQuantity).toBe(worst.availableQuantity + 9), { timeout: 8000 });
     expect(nav.navigate).not.toHaveBeenCalled();
-    await press(screen.getByLabelText(/^Low stock: /));
-    expect(nav.navigate).toHaveBeenCalledWith('ShopProducts', { filter: 'lowOrOut' });
   });
 
   it('Products opened from the dashboard lists only low and out-of-stock items', async () => {
@@ -290,8 +288,8 @@ describe('stock without an Inventory tab', () => {
     const low = all.filter((p) => p.isLowStock);
     const fine = all.find((p) => p.isActive && !p.isLowStock);
     await render(<ShopProductsScreen navigation={navigation()} route={{ params: { filter: 'lowOrOut' } }} />, { wrapper: providers });
-    expect(await screen.findByTestId(`product-stock-${low[0].id}`, {}, { timeout: 8000 })).toBeTruthy();
-    expect(screen.queryByTestId(`product-stock-${fine.id}`)).toBeNull();
+    expect(await screen.findByTestId(`product-edit-${low[0].id}`, {}, { timeout: 8000 })).toBeTruthy();
+    expect(screen.queryByTestId(`product-edit-${fine.id}`)).toBeNull();
     await press(screen.getByTestId('product-add')); // a new product must not stay hidden by this filter
     expect(screen.queryByTestId('product-filter-lowOrOut')).toBeNull();
   });

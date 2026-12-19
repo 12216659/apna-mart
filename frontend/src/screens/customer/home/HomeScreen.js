@@ -13,7 +13,6 @@ import { useTranslation } from 'react-i18next';
 
 import {
   AppText,
-  BannerCarousel,
   CartButton,
   EmptyState,
   ErrorState,
@@ -29,7 +28,6 @@ import CategoryTile from '../../../components/product/CategoryTile';
 import ProductCard from '../../../components/product/ProductCard';
 import CategoryTabs from '../../../components/home/CategoryTabs';
 import DealHero from '../../../components/home/DealHero';
-import OfferStrip from '../../../components/home/OfferStrip';
 import StoreSpotlightTile from '../../../components/home/StoreSpotlightTile';
 import BrandFooter from '../../../components/home/BrandFooter';
 import { useHome, usePopularSearches } from '../../../hooks/useCatalog';
@@ -135,10 +133,6 @@ export default function HomeScreen({ navigation }) {
       productId: p.productId,
     });
   const openCategory = (c) => navigation.navigate('StoresTab', { categoryId: c.id });
-  const openBanner = ({ target }) => {
-    if (target?.type === 'store') openStore(target.id);
-    else if (target?.type === 'category') openCategory({ id: target.id });
-  };
 
   return (
     <View style={styles.root}>
@@ -187,9 +181,6 @@ export default function HomeScreen({ navigation }) {
                   {t('home.tagline')}
                 </AppText>
                 <DealHero topDeals={data.topDeals || []} categories={categories} onOpenProduct={openProduct} onOpenCategory={openCategory} />
-              </View>
-              <View style={styles.offers}>
-                <OfferStrip banners={data.banners || []} onPress={openBanner} />
               </View>
             </LinearGradient>
 
@@ -257,13 +248,6 @@ export default function HomeScreen({ navigation }) {
                 ))}
               </View>
 
-              {data.banners?.length ? (
-                <>
-                  <SectionHeader title={t('home.featured')} />
-                  <BannerCarousel banners={data.banners} onPress={openBanner} />
-                </>
-              ) : null}
-
               <SectionHeader title={t('home.spotlight')} subtitle={t('home.spotlightSub')} actionLabel={t('common.seeAll')} onAction={() => navigation.navigate('StoresTab')} />
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.products}>
@@ -326,7 +310,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   tagline: { marginBottom: spacing.md, fontSize: 24, lineHeight: 30 },
-  offers: { marginTop: spacing.md },
   dealBand: {
     backgroundColor: colors.dealBand,
     marginTop: spacing.lg,

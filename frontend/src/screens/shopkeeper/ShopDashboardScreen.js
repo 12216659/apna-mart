@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
+import { AppText, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import { useShopDashboard, useShopMutations } from '../../hooks/useShop';
@@ -66,8 +66,6 @@ export default function ShopDashboardScreen({ navigation }) {
     if (next === 'open') setAvailability('open');
     else setConfirmStatus(next);
   };
-  const worstLow = d?.lowStock?.[0]; // backend sorts lowest stock first
-  const worstName = worstLow?.sizes?.length ? `${worstLow.name} (${worstLow.unitLabel})` : worstLow?.name;
 
   const openOrders = (tab) => navigation.navigate('ShopOrders', { tab });
   const openLowStock = () => navigation.navigate('ShopProducts', { filter: 'lowOrOut' });
@@ -100,12 +98,6 @@ export default function ShopDashboardScreen({ navigation }) {
             </View>
           </Card>
 
-          {worstLow ? (
-            <InlineAlert tone="warning" message={worstLow.availableQuantity === 0 ? t('shop.dash.alertOut', { name: worstName }) : t('shop.dash.alertLow', { count: worstLow.availableQuantity, name: worstName })} style={styles.alert}>
-              <Button title={t('shop.dash.refill')} size="sm" fullWidth={false} icon="add" onPress={() => setStockFor(worstLow)} style={styles.refill} testID="shop-refill" />
-            </InlineAlert>
-          ) : null}
-
           {d.totals ? (
             <>
               <SectionHeader title={t('shop.dash.overview')} />
@@ -121,12 +113,10 @@ export default function ShopDashboardScreen({ navigation }) {
           <View style={styles.stats}>
             <Stat icon="receipt-outline" label={t('shop.dash.ordersToday')} value={d.today.orders} testID="stat-orders" />
             <Stat icon="cash-outline" label={t('shop.dash.revenueToday')} value={formatCurrency(d.today.revenue)} testID="stat-revenue" />
-            <Stat icon="checkmark-done-outline" label={t('shop.dash.completedToday')} value={d.today.completed} />
           </View>
           <View style={[styles.stats, styles.gapSm]}>
             <Stat icon="notifications-outline" tone={colors.accent} label={t('shop.dash.newOrders')} value={d.newOrders} onPress={() => openOrders('new')} testID="stat-new" />
             <Stat icon="time-outline" label={t('shop.dash.activeOrders')} value={d.activeOrders} onPress={() => openOrders('active')} />
-            <Stat icon="alert-circle-outline" tone={colors.danger} label={t('shop.dash.lowStock')} value={d.lowStockCount} onPress={openLowStock} testID="stat-low-stock" />
           </View>
 
           <SectionHeader title={t('shop.dash.newToAccept')} actionLabel={d.newOrders ? t('common.seeAll') : undefined} onAction={d.newOrders ? () => openOrders('new') : undefined} />
@@ -203,8 +193,6 @@ const styles = StyleSheet.create({
   closedCard: { borderLeftColor: colors.danger },
   pausedCard: { borderLeftColor: colors.accent },
   statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
-  alert: { marginTop: spacing.md, marginBottom: 0 },
-  refill: { alignSelf: 'flex-start', marginTop: spacing.sm },
   stats: { flexDirection: 'row', gap: spacing.sm },
   statWrap: { flex: 1 },
   stat: { flex: 1, minHeight: 104 },
