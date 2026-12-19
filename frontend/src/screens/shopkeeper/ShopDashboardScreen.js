@@ -1,5 +1,5 @@
-// Shop dashboard (F7): store status (open / closed / temporarily unavailable), all-time overview,
-// today's orders / revenue / completed, new orders to act on, low-stock alert + items.
+// Shop dashboard (F7): one store card (open / closed / temporarily unavailable, hours, link to Store
+// settings), all-time overview, today's orders / revenue, new orders to act on, low-stock items.
 // Everything comes from GET /shopkeeper/dashboard (refreshes every 30 s) – no figures are computed here.
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -87,7 +87,29 @@ export default function ShopDashboardScreen({ navigation }) {
           refreshControl={<RefreshControl refreshing={dash.isRefetching} onRefresh={dash.refetch} tintColor={colors.primary} />}
         >
           <Card elevated style={[styles.openCard, availability === 'closed' && styles.closedCard, availability === 'temporarily_unavailable' && styles.pausedCard]} testID="shop-status-card">
-            <AppText variant="h3">{t(`shop.dash.status.${availability}`)}</AppText>
+            <View style={styles.storeHead}>
+              <View style={styles.flex}>
+                <AppText variant="h3">{t(`shop.dash.status.${availability}`)}</AppText>
+                {d.store?.hoursLabel ? (
+                  <AppText variant="caption" color={colors.textSecondary}>
+                    {d.store.hoursLabel}
+                  </AppText>
+                ) : null}
+              </View>
+              <Pressable
+                onPress={() => navigation.navigate('StoreSettings')}
+                accessibilityRole="button"
+                accessibilityLabel={t('shop.settings.title')}
+                hitSlop={8}
+                style={({ pressed }) => [styles.settingsLink, pressed && styles.pressed]}
+                testID="shop-settings"
+              >
+                <Ionicons name="settings-outline" size={16} color={colors.primary} />
+                <AppText variant="label" color={colors.primary}>
+                  {t('shop.dash.settings')}
+                </AppText>
+              </Pressable>
+            </View>
             <AppText variant="caption" color={colors.textSecondary}>
               {t(`shop.dash.statusHint.${availability}`)}
             </AppText>
@@ -192,6 +214,8 @@ const styles = StyleSheet.create({
   openCard: { gap: spacing.xs, borderLeftWidth: 4, borderLeftColor: colors.primary },
   closedCard: { borderLeftColor: colors.danger },
   pausedCard: { borderLeftColor: colors.accent },
+  storeHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  settingsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.primaryTint },
   statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   stats: { flexDirection: 'row', gap: spacing.sm },
   statWrap: { flex: 1 },

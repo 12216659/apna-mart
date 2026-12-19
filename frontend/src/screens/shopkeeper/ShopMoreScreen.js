@@ -1,4 +1,4 @@
-// "More" tab for shopkeepers (F7): owner + store, Earnings, Store settings, language, logout.
+// "More" tab for shopkeepers (F7): owner + store, Earnings, language, logout. Store settings opens from the dashboard's store card.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
@@ -62,7 +62,6 @@ export default function ShopMoreScreen({ navigation }) {
       <SectionHeader title={t('shop.more.business')} />
       <Card padded={false}>
         <Row icon="wallet-outline" label={t('shop.earn.title')} hint={t('shop.more.earningsHint')} onPress={() => navigation.navigate('Earnings')} testID="more-earnings" />
-        <Row icon="settings-outline" label={t('shop.settings.title')} hint={t('shop.more.settingsHint')} onPress={() => navigation.navigate('StoreSettings')} testID="more-settings" />
       </Card>
 
       <SectionHeader title={t('profile.preferences')} />

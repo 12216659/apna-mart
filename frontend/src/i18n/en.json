@@ -1150,6 +1150,7 @@
       "openHint": "Customers in your service range can order now.",
       "closedHint": "Customers can browse but can't order until you open.",
       "openSwitch": "Store open for orders",
+      "settings": "Settings",
       "nowOpen": "Your store is open for orders",
       "nowClosed": "Your store is closed for orders",
       "closeTitle": "Close the store?",

@@ -1,5 +1,6 @@
-// Store settings (F7): name, phone, minimum order, weekly hours, home delivery (fee, text) and
-// store pickup (instructions). Address / map location are read-only: moving a store changes which
+// Store settings (F7): name, phone, minimum order, weekly hours, home delivery (fee) and store
+// pickup on/off. The delivery note and pickup instructions are no longer edited here; the saved
+// values are sent back unchanged. Address / map location are read-only: moving a store changes which
 // customers it serves, so it goes through admin re-approval. The service range is changed by
 // request (ServiceRangeCard → admin approval).
 import { useEffect, useState } from 'react';
@@ -73,7 +74,6 @@ export default function StoreSettingsScreen({ navigation }) {
   const { control, handleSubmit, reset, setError, formState } = useForm({ resolver: zodResolver(storeSettingsSchema), mode: 'onTouched' });
   const { fields } = useFieldArray({ control, name: 'hours' });
   const deliveryOn = useWatch({ control, name: 'deliveryAvailable' });
-  const pickupOn = useWatch({ control, name: 'pickupAvailable' });
   const hours = useWatch({ control, name: 'hours' });
 
   useEffect(() => {
@@ -180,14 +180,8 @@ export default function StoreSettingsScreen({ navigation }) {
       <SectionHeader title={t('shop.settings.fulfilment')} />
       <Card>
         <ToggleRow control={control} name="deliveryAvailable" label={t('store.delivery')} hint={t('shop.settings.deliveryHint')} />
-        {deliveryOn ? (
-          <>
-            <FormField control={control} name="deliveryFee" label={t('shop.settings.deliveryFee')} prefix="₹" keyboardType="number-pad" hint={t('shop.settings.deliveryFeeHint')} testID="ss-fee" />
-            <FormField control={control} name="deliveryDescription" label={t('shop.settings.deliveryDescription')} placeholder={t('shop.settings.deliveryDescriptionPlaceholder')} testID="ss-delivery-desc" />
-          </>
-        ) : null}
+        {deliveryOn ? <FormField control={control} name="deliveryFee" label={t('shop.settings.deliveryFee')} prefix="₹" keyboardType="number-pad" hint={t('shop.settings.deliveryFeeHint')} testID="ss-fee" /> : null}
         <ToggleRow control={control} name="pickupAvailable" label={t('store.pickup')} hint={t('shop.settings.pickupHint')} />
-        {pickupOn ? <FormField control={control} name="pickupInstructions" label={t('store.pickupInstructions')} placeholder={t('shop.settings.pickupPlaceholder')} multiline testID="ss-pickup" /> : null}
         {err('pickupAvailable') ? (
           <AppText variant="caption" color={colors.danger}>
             {t(err('pickupAvailable'))}
