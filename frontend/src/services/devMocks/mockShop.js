@@ -356,7 +356,10 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     if (query.stock === 'in') list = list.filter((i) => i.availableQuantity > 0);
     if (query.stock === 'low') list = list.filter((i) => i.availableQuantity > 0 && i.availableQuantity <= (i.lowStockThreshold ?? 5));
     if (query.stock === 'out') list = list.filter((i) => i.availableQuantity === 0);
-    if (query.categoryId) list = list.filter((i) => PRODUCT[i.productId].categoryId === query.categoryId);
+    if (query.categoryId) {
+      const cats = String(query.categoryId).split(','); // one or several, comma separated
+      list = list.filter((i) => cats.includes(PRODUCT[i.productId].categoryId));
+    }
     if (query.q) {
       const q = String(query.q).toLowerCase();
       list = list.filter((i) => `${PRODUCT[i.productId].name} ${PRODUCT[i.productId].brand || ''}`.toLowerCase().includes(q));

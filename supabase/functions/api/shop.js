@@ -220,7 +220,9 @@ async function listProducts(db, storeId, query) {
   if (query.stock === 'in') where.push('l.stock > 0');
   if (query.stock === 'low') where.push('l.stock > 0 and l.stock <= l.low_stock_threshold');
   if (query.stock === 'out') where.push('l.stock = 0');
-  if (query.categoryId) where.push(`l.category_id = ${p.add(query.categoryId)}`);
+  // categoryId: one id or several, comma separated (at most 20)
+  const cats = [...new Set(String(query.categoryId || '').split(',').map((c) => c.trim()).filter(Boolean))].slice(0, 20);
+  if (cats.length) where.push(`l.category_id in (${cats.map((c) => p.add(c)).join(', ')})`);
   if (text(query.q)) where.push(`(l.name || ' ' || coalesce(l.brand, '')) ilike ${p.add(like(text(query.q).slice(0, 60)))}`);
   const rows = await db.q(
     `select x.*, count(*) over () as total from (

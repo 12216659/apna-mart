@@ -15,6 +15,7 @@ import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Head
 import StockBadge from '../../components/product/StockBadge';
 import SizesEditor from '../../components/shop/SizesEditor';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
+import UnitField from '../../components/shop/UnitField';
 import { useCategories } from '../../hooks/useCatalog';
 import useImageUpload from '../../hooks/useImageUpload';
 import { useShopMutations, useShopProduct } from '../../hooks/useShop';
@@ -239,7 +240,7 @@ export default function ProductFormScreen({ navigation, route }) {
           <InlineAlert message={imageError} />
           <FormField control={control} name="name" label={t('shop.form.name')} placeholder={t('shop.form.namePlaceholder')} testID="pf-name" />
           <FormField control={control} name="brand" label={t('shop.form.brand')} placeholder={t('shop.form.optional')} testID="pf-brand" />
-          {several ? null : <FormField control={control} name="unitLabel" label={t('shop.form.unit')} placeholder={t('shop.form.unitPlaceholder')} testID="pf-unit" />}
+          {several ? null : <UnitField control={control} name="unitLabel" testID="pf-unit" />}
           <AppText variant="label" style={styles.label}>
             {t('shop.form.category')}
           </AppText>

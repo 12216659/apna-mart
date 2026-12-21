@@ -39,6 +39,9 @@ function Stat({ icon, label, value, tone = colors.primary, onPress, testID }) {
 }
 
 export const AVAILABILITY = ['open', 'closed', 'temporarily_unavailable'];
+/** Low-stock rows shown on the dashboard; "Show all" opens the full list on Products. */
+const LOW_STOCK_PREVIEW = 3;
+
 const availabilityOf = (store) => store?.availability ?? (store?.isOpen ? 'open' : 'closed');
 
 export default function ShopDashboardScreen({ navigation }) {
@@ -164,7 +167,7 @@ export default function ShopDashboardScreen({ navigation }) {
           <SectionHeader title={t('shop.dash.lowStock')} actionLabel={d.lowStockCount ? t('common.seeAll') : undefined} onAction={d.lowStockCount ? openLowStock : undefined} />
           {d.lowStock.length ? (
             <Card padded={false}>
-              {d.lowStock.map((p, i) => (
+              {d.lowStock.slice(0, LOW_STOCK_PREVIEW).map((p, i) => (
                 <Pressable
                   key={p.id}
                   onPress={() => setStockFor(p)}

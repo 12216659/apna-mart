@@ -44,6 +44,17 @@ const press = (node) => act(async () => fireEvent.press(node));
 const type = (id, value) => act(async () => fireEvent.changeText(screen.getByTestId(id), value));
 const value = (id) => screen.getByTestId(id).props.value;
 const find = async () => (await shop.getProducts({ q: 'Gold Rice' })).items;
+/** Chooses a weight from the dropdown; `shownUnit` is the one it shows. */
+const pickUnit = async (id, label) => {
+  await press(screen.getByTestId(id));
+  await press(screen.getByTestId(`${id}-option-${label}`));
+};
+/** Types one that isn't in the list. */
+const typeUnit = async (id, label) => {
+  await pickUnit(id, '__other__');
+  await type(`${id}-other`, label);
+};
+const shownUnit = (id) => screen.getByTestId(id).props.accessibilityValue.text;
 const RICE = { name: 'Gold Rice', categoryId: 'cat_staples', description: '', sizes: [{ unitLabel: '1 kg', price: 95, stock: 25 }, { unitLabel: '5 kg', price: 450, stock: 2 }] };
 
 beforeEach(async () => {
@@ -57,19 +68,23 @@ it('adds a product in several sizes, keeping what was typed for one size', async
   await openForm();
   await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
   await type('pf-name', 'Gold Rice');
-  await type('pf-unit', '1 kg');
+  await pickUnit('pf-unit', '1 kg');
   await type('pf-price', '95');
   await press(screen.getByTestId('pf-cat-cat_staples'));
   await press(screen.getByText('Several sizes'));
   expect(screen.queryByTestId('pf-price')).toBeNull();
-  expect([value('pf-size-0-unit'), value('pf-size-0-price')]).toEqual(['1 kg', '95']);
+  expect([shownUnit('pf-size-0-unit'), value('pf-size-0-price')]).toEqual(['1 kg', '95']);
   expect(screen.queryByText('Enter the size, e.g. 1 kg.')).toBeNull(); // a new row starts without errors
   await type('pf-size-0-stock', '25');
-  await type('pf-size-1-unit', '1 KG');
+  await press(screen.getByTestId('pf-size-1-unit'));
+  expect(screen.queryByTestId('pf-size-1-unit-option-1 kg')).toBeNull(); // the first size has it
+  await press(screen.getByTestId('pf-size-1-unit-option-__other__'));
+  await type('pf-size-1-unit-other', '1 KG');
   await type('pf-size-1-price', '450');
   await press(screen.getByTestId('pf-save'));
   expect(await screen.findByText('Each size needs a different name.', {}, SLOW)).toBeTruthy();
-  await type('pf-size-1-unit', '5 kg');
+  await pickUnit('pf-size-1-unit', '5 kg');
+  expect(screen.queryByTestId('pf-size-1-unit-other')).toBeNull();
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
   const [p] = await find();
@@ -93,7 +108,7 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
   await press(screen.getByText('Remove size'));
   await waitFor(() => expect(screen.queryByTestId('pf-size-2-unit')).toBeNull(), SLOW);
   await press(screen.getByTestId('pf-size-add'));
-  await type('pf-size-2-unit', '20 kg');
+  await typeUnit('pf-size-2-unit', '20 kg');
   await type('pf-size-2-price', '1600');
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
@@ -104,12 +119,12 @@ it('gives a one-size product more sizes, and goes back when the new row is dropp
   const single = await shop.createProduct({ name: 'Gold Rice', unitLabel: '500 g', categoryId: 'cat_staples', description: '', price: 40, mrp: null, stock: 5 });
   await openForm(single.id);
   await press(await screen.findByTestId('pf-add-sizes', {}, SLOW));
-  expect(value('pf-size-0-unit')).toBe('500 g');
+  expect(shownUnit('pf-size-0-unit')).toBe('500 g');
   expect(screen.queryByTestId('pf-size-0-remove')).toBeNull(); // that would delete the product itself
   await press(screen.getByTestId('pf-size-1-remove'));
-  expect(value('pf-unit')).toBe('500 g');
+  expect(shownUnit('pf-unit')).toBe('500 g');
   await press(screen.getByTestId('pf-add-sizes'));
-  await type('pf-size-1-unit', '1 kg');
+  await pickUnit('pf-size-1-unit', '1 kg');
   await type('pf-size-1-price', '75');
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
@@ -123,7 +138,7 @@ it('becomes an ordinary product when the shown size is removed and one is left; 
   nav.setParams.mockImplementation(({ id }) => rerender(<SignedIn><ProductFormScreen navigation={nav} route={{ params: { id } }} /></SignedIn>));
   await press(await screen.findByTestId('pf-size-0-remove', {}, SLOW));
   await press(screen.getByText('Remove size'));
-  await waitFor(() => expect(value('pf-unit')).toBe('5 kg'), SLOW);
+  await waitFor(() => expect(shownUnit('pf-unit')).toBe('5 kg'), SLOW);
   expect(value('pf-price')).toBe('450');
   expect((await find()).map((p) => [p.unitLabel, p.sizes])).toEqual([['5 kg', []]]);
   await auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
@@ -140,6 +155,9 @@ it('Products shows one row with the price range; the switch covers all sizes', a
   expect(await screen.findByText(/^2 sizes · ₹95 – ₹450$/, {}, SLOW)).toBeTruthy();
   expect(screen.getByText('1 size low or out of stock')).toBeTruthy();
   await act(async () => fireEvent(screen.getByLabelText('Show Gold Rice to customers'), 'valueChange', false));
+  expect(await screen.findByText('Hide Gold Rice?')).toBeTruthy(); // asks before hiding
+  expect((await shop.getProduct(made.id)).sizes.every((s) => s.isActive)).toBe(true);
+  await press(screen.getByText('Yes'));
   await waitFor(async () => expect((await shop.getProduct(made.id)).sizes.map((s) => s.isActive)).toEqual([false, false]), SLOW);
 });
 

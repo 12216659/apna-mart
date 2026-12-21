@@ -161,6 +161,15 @@ describe('products & stock', () => {
     const found = (await stores.getStoreProducts(STORE, DEV_AREA, { q: 'pickle' })).items;
     expect(found.map((x) => x.name)).toContain('Homemade Pickle');
   });
+
+  it('products can be filtered by several categories at once', async () => {
+    await asShop();
+    const ids = async (categoryId) => (await shop.getProducts({ categoryId, pageSize: 500 })).items.map((p) => p.id).sort();
+    const veg = await ids('cat_veg');
+    const dairy = await ids('cat_dairy');
+    expect(veg.length && dairy.length).toBeTruthy();
+    expect(await ids('cat_veg,cat_dairy')).toEqual([...veg, ...dairy].sort());
+  });
 });
 
 describe('store settings', () => {

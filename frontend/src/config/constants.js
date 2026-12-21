@@ -33,3 +33,10 @@ export const STORAGE_KEYS = Object.freeze({
 export const API_PATHS = Object.freeze({
   REFRESH: '/auth/refresh',
 });
+
+/** Weights and sizes offered when a shopkeeper adds a product (saved and shown to customers as written). */
+export const UNIT_LABELS = [
+  ...['50 g', '100 g', '200 g', '250 g', '500 g', '750 g', '1 kg', '2 kg', '3 kg', '5 kg', '10 kg', '25 kg'],
+  ...['100 ml', '200 ml', '250 ml', '500 ml', '750 ml', '1 L', '2 L', '5 L'],
+  ...['1 pc', '2 pcs', '4 pcs', '6 pcs', '12 pcs', '1 bunch', '1 pack'],
+];

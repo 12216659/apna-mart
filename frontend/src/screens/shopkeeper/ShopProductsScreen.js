@@ -2,10 +2,10 @@
 // category; per-product visibility switch, "Add stock", tap to edit, "Add product".
 // Prices, stock and stock status shown are the backend's. params: { filter? } (from the dashboard)
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, AsyncContent, Button, Chip, Header, ImageWithFallback, Screen, SearchBar, SkeletonStoreRow, useToast } from '../../components/common';
+import { AppText, AsyncContent, BottomSheet, Button, Chip, ConfirmDialog, Header, ImageWithFallback, Screen, SearchBar, SkeletonStoreRow, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
 import useDebounce from '../../hooks/useDebounce';
 import { flattenPages, useCategories } from '../../hooks/useCatalog';
@@ -78,22 +78,31 @@ export default function ShopProductsScreen({ navigation, route }) {
   const [text, setText] = useState('');
   const q = useDebounce(text.trim(), SEARCH_DEBOUNCE_MS);
   const [filter, setFilter] = useState(route.params?.filter ?? 'all');
-  const [categoryId, setCategoryId] = useState(null);
+  const [categoryIds, setCategoryIds] = useState([]); // several categories may be chosen; none = all
   // Follow the filter sent by the dashboard (render-time adjustment, no effect).
   const [seen, setSeen] = useState(route.params);
   if (route.params !== seen) {
     setSeen(route.params);
     if (route.params?.filter) {
       setFilter(route.params.filter);
-      setCategoryId(null);
+      setCategoryIds([]);
       setText('');
     }
   }
   const categories = useCategories();
   const query = PRODUCT_FILTERS.find(([k]) => k === filter)[1];
-  const products = useShopProducts({ q, ...query, categoryId: categoryId || undefined });
+  const products = useShopProducts({ q, ...query, categoryId: categoryIds.join(',') || undefined });
   const { saveProduct } = useShopMutations();
   const list = flattenPages(products.data);
+
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [confirmHide, setConfirmHide] = useState(null); // product waiting for "Yes" before it is hidden
+  const activeFilters = (filter !== 'all' ? 1 : 0) + categoryIds.length;
+  const toggleCategory = (id) => setCategoryIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const clearFilters = () => {
+    setFilter('all');
+    setCategoryIds([]);
+  };
 
   const addProduct = () => {
     if (filter === 'lowOrOut') setFilter('all'); // so the new product is in the list afterwards
@@ -116,20 +125,55 @@ export default function ShopProductsScreen({ navigation, route }) {
         title={t('shop.products.title')}
         right={<Button title={t('shop.products.add')} icon="add" size="sm" fullWidth={false} onPress={addProduct} testID="product-add" />}
       />
-      <SearchBar value={text} onChangeText={setText} placeholder={t('shop.products.search')} muted testID="product-search" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filterBar}>
-        {PRODUCT_FILTERS.filter(([f]) => f !== 'lowOrOut' || filter === f).map(([f]) => (
-          <Chip key={f} label={t(`shop.products.filters.${f}`)} selected={filter === f} onPress={() => setFilter(f)} testID={`product-filter-${f}`} />
-        ))}
-      </ScrollView>
-      {categories.data?.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.categoryBar}>
-          <Chip label={t('shop.products.allCategories')} selected={!categoryId} onPress={() => setCategoryId(null)} testID="product-cat-all" />
-          {categories.data.map((c) => (
-            <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} testID={`product-cat-${c.id}`} />
+      <View style={styles.searchWrap}>
+        <SearchBar
+          value={text}
+          onChangeText={setText}
+          placeholder={t('shop.products.search')}
+          muted
+          testID="product-search"
+          onFilterPress={() => setFiltersOpen(true)}
+          filterCount={activeFilters}
+          filterTestID="product-filters-open"
+        />
+      </View>
+      <BottomSheet
+        visible={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t('common.filter')}
+        footer={
+          <View style={styles.sheetActions}>
+            <View style={styles.flex}>
+              <Button title={t('common.clear')} variant="outline" onPress={clearFilters} disabled={!activeFilters} testID="product-filters-clear" />
+            </View>
+            <View style={styles.flex}>
+              <Button title={t('common.done')} onPress={() => setFiltersOpen(false)} testID="product-filters-done" />
+            </View>
+          </View>
+        }
+      >
+        <AppText variant="bodyMedium" style={styles.sheetHeading}>
+          {t('shop.products.filterStatus')}
+        </AppText>
+        <View style={styles.chipWrap}>
+          {PRODUCT_FILTERS.filter(([f]) => f !== 'lowOrOut' || filter === f).map(([f]) => (
+            <Chip key={f} label={t(`shop.products.filters.${f}`)} selected={filter === f} onPress={() => setFilter(f)} testID={`product-filter-${f}`} />
           ))}
-        </ScrollView>
-      ) : null}
+        </View>
+        {categories.data?.length ? (
+          <>
+            <AppText variant="bodyMedium" style={styles.sheetHeading}>
+              {t('shop.products.filterCategory')}
+            </AppText>
+            <View style={styles.chipWrap}>
+              <Chip label={t('shop.products.allCategories')} selected={!categoryIds.length} onPress={() => setCategoryIds([])} testID="product-cat-all" />
+              {categories.data.map((c) => (
+                <Chip key={c.id} label={c.name} selected={categoryIds.includes(c.id)} onPress={() => toggleCategory(c.id)} testID={`product-cat-${c.id}`} />
+              ))}
+            </View>
+          </>
+        ) : null}
+      </BottomSheet>
       <AsyncContent
         loading={products.isLoading}
         error={products.error}
@@ -144,7 +188,7 @@ export default function ShopProductsScreen({ navigation, route }) {
         empty={
           q
             ? { icon: 'search-outline', title: t('store.noProductsSearch', { q }), body: '' }
-            : filter !== 'all' || categoryId
+            : filter !== 'all' || categoryIds.length
               ? { icon: 'funnel-outline', title: t('shop.products.noneForFilter'), body: '' }
               : { icon: 'pricetags-outline', title: t('shop.products.empty'), body: '', actionLabel: t('shop.products.add'), onAction: () => navigation.navigate('ProductForm') }
         }
@@ -180,7 +224,7 @@ export default function ShopProductsScreen({ navigation, route }) {
                 <View style={styles.switchCol}>
                   <Switch
                     value={isOnSale(item)}
-                    onValueChange={() => toggle(item)}
+                    onValueChange={() => (isOnSale(item) ? setConfirmHide(item) : toggle(item))}
                     disabled={saveProduct.isPending || item.isBlocked}
                     trackColor={{ true: colors.primary, false: colors.border }}
                     thumbColor={colors.surface} activeThumbColor={colors.surface}
@@ -195,14 +239,29 @@ export default function ShopProductsScreen({ navigation, route }) {
           )}
         />
       </AsyncContent>
+      <ConfirmDialog
+        visible={Boolean(confirmHide)}
+        title={t('shop.products.hideTitle', { name: confirmHide?.name })}
+        message={t('shop.products.hideBody')}
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        destructive
+        onCancel={() => setConfirmHide(null)}
+        onConfirm={() => {
+          const p = confirmHide;
+          setConfirmHide(null);
+          toggle(p);
+        }}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  filterBar: { flexGrow: 0, flexShrink: 0, marginTop: spacing.md },
-  categoryBar: { flexGrow: 0, flexShrink: 0, marginTop: spacing.sm, marginBottom: spacing.md },
-  filters: { flexDirection: 'row', gap: spacing.sm },
+  searchWrap: { marginBottom: spacing.md },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sheetHeading: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  sheetActions: { flexDirection: 'row', gap: spacing.md },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   item: { paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   footer: { marginTop: spacing.sm, paddingLeft: 56 + spacing.md },

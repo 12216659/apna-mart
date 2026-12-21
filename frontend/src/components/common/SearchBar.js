@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
+import AppText from './AppText';
 import { useLanguage } from '../../context/LanguageContext';
 import { colors, fontFamilyFor, radius, shadows, spacing, MAX_FONT_SCALE } from '../../theme';
 
@@ -14,7 +15,7 @@ const ROTATE_MS = 2600;
  * Pass `onPress` (and no onChangeText) to use it as a tappable entry that opens the Search screen.
  * `hints` (e.g. backend popular searches) rotate as "Search for "milk"" while the field is empty.
  */
-export default function SearchBar({ value, onChangeText, onSubmit, onPress, onFilterPress, placeholder, hints, autoFocus, muted, elevated, testID }) {
+export default function SearchBar({ value, onChangeText, onSubmit, onPress, onFilterPress, filterCount, filterTestID, placeholder, hints, autoFocus, muted, elevated, testID }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const readOnly = Boolean(onPress && !onChangeText);
@@ -62,8 +63,15 @@ export default function SearchBar({ value, onChangeText, onSubmit, onPress, onFi
       {onFilterPress ? (
         <>
           <View style={styles.divider} />
-          <Pressable onPress={onFilterPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.filter')}>
-            <Ionicons name="options-outline" size={20} color={colors.textPrimary} />
+          <Pressable onPress={onFilterPress} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.filter')} testID={filterTestID}>
+            <Ionicons name="options-outline" size={20} color={filterCount ? colors.primary : colors.textPrimary} />
+            {filterCount ? (
+              <View style={styles.badge}>
+                <AppText variant="micro" color={colors.surface} style={styles.badgeText}>
+                  {filterCount}
+                </AppText>
+              </View>
+            ) : null}
           </Pressable>
         </>
       ) : null}
@@ -103,4 +111,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.border,
     marginHorizontal: spacing.xs,
   },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 10, lineHeight: 12 },
 });
