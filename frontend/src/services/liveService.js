@@ -8,13 +8,20 @@ const unwrap = (res) => res?.data ?? res;
 
 export const getLiveAddress = async ({ signal } = {}) => unwrap(await api.get('/notifications/live', { signal }));
 
-/** Runs `onChange` for every signal, and after each (re)connection for anything missed. Returns stop(). */
-export function listen({ url, key, topic }, onChange) {
+/**
+ * Runs `onChange` for every signal on this person's own topic, and `onShopChange` for every signal on the
+ * shared one (a shop's prices, stock, products or opening changed); each also after a (re)connection, for
+ * anything missed. Returns stop().
+ */
+export function listen({ url, key, topic, catalogTopic }, onChange, onShopChange) {
   const client = new RealtimeClient(`${url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: key } });
-  client
-    .channel(topic)
-    .on('broadcast', { event: 'changed' }, onChange)
-    .subscribe((status) => status === 'SUBSCRIBED' && onChange());
+  const join = (name, fn) =>
+    client
+      .channel(name)
+      .on('broadcast', { event: 'changed' }, fn)
+      .subscribe((status) => status === 'SUBSCRIBED' && fn());
+  join(topic, onChange);
+  if (catalogTopic && onShopChange) join(catalogTopic, onShopChange);
   return () => {
     client.removeAllChannels();
     client.disconnect();

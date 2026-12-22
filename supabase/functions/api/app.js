@@ -7,7 +7,7 @@ import { handleAuth } from './auth.js';
 import { handleCatalog } from './catalog.js';
 import { handleCustomer } from './customer.js';
 import { handleDelivery } from './delivery.js';
-import { signalAll } from './live.js';
+import { signalAll, signalChange } from './live.js';
 import { handleNotifications, pushAll } from './notifications.js';
 import { expirePayments, handleOrders } from './orders.js';
 import { handleProfile } from './profile.js';
@@ -59,7 +59,10 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
       if (/^\/(cart|checkout|orders|shopkeeper|admin\/products)/.test(path)) await expirePayments(root);
       const c = { method, path, query, headers, body, storage, config, live, log, db: root };
       // Every change is one transaction. A returned error keeps what was written (wrong-code counters); a thrown one rolls back.
-      return method === 'GET' ? await route(c) : await root.tx((t) => route({ ...c, db: t }));
+      if (method === 'GET') return await route(c);
+      const response = await root.tx((t) => route({ ...c, db: t }));
+      if (response.status < 300) await signalChange(root, live, config, path, log);
+      return response;
     } catch (error) {
       if (error instanceof Abort) return error.response;
       if (error instanceof URIError) return fail(400, 'VALIDATION_ERROR', 'The address is not valid.');

@@ -211,7 +211,7 @@ test('live updates: each change signals the people it concerns, on a topic only 
     signals.length = 0;
     const r = await action();
     assert.ok(r.status < 300, JSON.stringify(r.error));
-    return new Set(signals.flat());
+    return new Set(signals.flat().filter((x) => [customer, shop, rider].includes(x))); // admins and the shared channel: next test
   };
   let id;
   const placed = await signalled(async () => {
@@ -227,6 +227,37 @@ test('live updates: each change signals the people it concerns, on a topic only 
   signals.length = 0;
   assert.equal((await shopAction(api, t.shop, id, 'accept')).status, 409);
   assert.equal(signals.length, 0, 'nothing changed, nobody is told');
+});
+
+test('live updates: admins hear about new activity, and everyone hears about shop changes', async () => {
+  const live = async (token) => (await get('/notifications/live', token)).data;
+  const [mine, shop, admin] = [await live(), await live(t.shop), await live(t.admin)];
+  assert.match(mine.catalogTopic, /^[0-9a-f]{64}$/);
+  assert.equal(new Set([mine.catalogTopic, shop.catalogTopic, admin.catalogTopic]).size, 1); // one shared channel
+  assert.ok(![mine.topic, shop.topic, admin.topic].includes(mine.catalogTopic));
+  const catalog = mine.catalogTopic;
+
+  const signalled = async (action) => {
+    signals.length = 0;
+    const r = await action();
+    assert.ok(r.status < 300, JSON.stringify(r.error));
+    return new Set(signals.flat());
+  };
+  // A new order: customer and shop as before, plus the admins and the shared channel (stock changed).
+  assert.deepEqual(await signalled(() => placeOrder(api, t.customer)), new Set([mine.topic, shop.topic, admin.topic, catalog]));
+  // A shop changes a price or closes: everyone looking at shops refreshes; admins are not told.
+  assert.deepEqual(await signalled(() => api.call('PATCH', '/shopkeeper/products/sp_st_dev2_p_curd', { token: t.shop, body: { price: 33 } })), new Set([catalog]));
+  assert.deepEqual(await signalled(() => api.call('PATCH', '/shopkeeper/store', { token: t.shop, body: { availability: 'closed' } })), new Set([catalog]));
+  // A new customer signs up: the admins are told.
+  const signedUp = await signalled(async () => {
+    await signUp(); // checks its own result
+    return { status: 201 };
+  });
+  assert.ok(signedUp.has(admin.topic));
+  // A failed change tells nobody.
+  signals.length = 0;
+  assert.equal((await api.call('PATCH', '/shopkeeper/products/sp_st_dev2_p_curd', { token: t.shop, body: { price: -1 } })).status, 400);
+  assert.equal(signals.length, 0);
 });
 
 test('codes are limited per number, and log-ins per address', async () => {

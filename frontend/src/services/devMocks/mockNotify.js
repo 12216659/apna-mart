@@ -58,7 +58,7 @@ export function notify(db, userId, type, { title, body, params = {}, data = {} }
 
 export async function handleNotifications(method, path, { body = {}, query = {}, headers = {} }) {
   if (!path.startsWith('/notifications')) return null;
-  if (method === 'GET' && path === '/notifications/live') return ok({ url: null, key: null, topic: null }); // one device: polling is enough
+  if (method === 'GET' && path === '/notifications/live') return ok({ url: null, key: null, topic: null, catalogTopic: null }); // one device: polling is enough
   const db = await load();
   const user = userFromAuth(headers);
   if (!user) return fail(401, 'UNAUTHORIZED', 'Session expired.');
