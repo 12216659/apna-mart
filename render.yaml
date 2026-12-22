@@ -1,0 +1,30 @@
+# Render Blueprint: the Apna Mart API as a Node web service (code in supabase/, start file supabase/render/server.mjs).
+# The database, photo storage and live updates stay on Supabase. Values marked `sync: false` are secrets:
+# Render asks for them when the Blueprint is created; they are never stored in this file.
+services:
+  - type: web
+    name: apna-mart-api
+    runtime: node
+    region: singapore # closest Render region to the Supabase project in Mumbai
+    plan: starter # "free" works too, but sleeps after 15 minutes idle (first request then takes ~1 minute)
+    branch: claudedev-2
+    rootDir: supabase
+    buildCommand: npm ci --omit=dev
+    startCommand: node render/server.mjs
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SUPABASE_URL
+        value: https://lsszglgzwmuvapqubzhs.supabase.co
+      - key: EXPO_PUSH_ENABLED
+        value: "false"
+      - key: DATABASE_URL # Supabase -> Connect -> Transaction pooler (port 6543), with the database password
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY # Supabase -> Settings -> API Keys -> secret key
+        sync: false
+      - key: SUPABASE_ANON_KEY # Supabase -> Settings -> API Keys -> publishable key
+        sync: false
+      - key: OTP_SEAL_KEY # same value as the Supabase function's OTP_SEAL_KEY secret
+        sync: false

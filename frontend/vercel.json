@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "APP_ENV=${APP_ENV:-production} API_URL=${API_URL:-https://apna-mart-api.onrender.com/api/v1} ENABLE_DEV_MOCKS=false ENABLE_DEV_TOOLS=false MAP_STYLE_URL=${MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/liberty} GEOCODER_PROVIDER=${GEOCODER_PROVIDER:-photon} GEOCODER_URL=${GEOCODER_URL:-https://photon.komoot.io} npx expo export --platform web --output-dir dist",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }],
+  "headers": [
+    { "source": "/_expo/static/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}
