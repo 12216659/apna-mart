@@ -9,6 +9,9 @@ import { AppText, Button, Card, Illustration, LanguageMenu, Logo, SectionHeader 
 import env from '../../config/env';
 import { colors, radius, spacing } from '../../theme';
 
+// Delivery partner sign-up is hidden for now. Set to true to show the row again.
+const SHOW_DELIVER_CTA = false;
+
 function PartnerRow({ icon, label, onPress }) {
   return (
     <Card onPress={onPress} style={styles.partner} padded={false} accessibilityLabel={label}>
@@ -66,7 +69,9 @@ export default function LandingScreen({ navigation }) {
 
           <SectionHeader title={t('landing.partnerTitle')} />
           <PartnerRow icon="storefront-outline" label={t('landing.sellCta')} onPress={() => navigation.navigate('ShopkeeperRegister')} />
-          <PartnerRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
+          {SHOW_DELIVER_CTA && (
+            <PartnerRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
+          )}
           <PartnerRow icon="document-text-outline" label={t('landing.applicationStatusCta')} onPress={() => navigation.navigate('ShopApplicationStatus')} />
         </View>
       </ScrollView>
