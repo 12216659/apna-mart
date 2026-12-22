@@ -22,8 +22,9 @@ const MAX_BODY = 7 * 1024 * 1024; // a 5 MB photo as base64 (about 6.7 MB), plus
  * config: { otpKey }                        log: (text) → void
  * live: { url, key, publish(topics) }, optional: Supabase Realtime (live.js)
  * push: async (messages) → void, optional: sends Expo push messages
+ * sms: async (phone, code, minutes) → void, optional: texts a login code (msg91.js); throws when it was not accepted
  */
-export function createApp({ db, storage, config, live = /** @type {{ url: string, key: string, publish: (topics: string[]) => Promise<void> } | null} */ (null), push = /** @type {((messages: any[]) => Promise<void>) | null} */ (null), log = /** @type {(text: string) => void} */ (() => {}) }) {
+export function createApp({ db, storage, config, live = /** @type {{ url: string, key: string, publish: (topics: string[]) => Promise<void> } | null} */ (null), push = /** @type {((messages: any[]) => Promise<void>) | null} */ (null), sms = /** @type {((phone: string, code: string, minutes: number) => Promise<void>) | null} */ (null), log = /** @type {(text: string) => void} */ (() => {}) }) {
   const wrap = (d) => ({ q: (text, values = []) => d.q(text, values.map((v) => (v === undefined ? null : v))), one: async (text, values = []) => (await d.q(text, values.map((v) => (v === undefined ? null : v))))[0] ?? null });
   const root = {
     ...wrap(db),
@@ -57,7 +58,7 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'INVALID_JSON', 'The request body must be a JSON object.');
       if (/^\/(cart|checkout|orders|shopkeeper|admin\/products)/.test(path)) await expirePayments(root);
-      const c = { method, path, query, headers, body, storage, config, live, log, db: root };
+      const c = { method, path, query, headers, body, storage, config, live, sms, log, db: root };
       // Every change is one transaction. A returned error keeps what was written (wrong-code counters); a thrown one rolls back.
       if (method === 'GET') return await route(c);
       const response = await root.tx((t) => route({ ...c, db: t }));

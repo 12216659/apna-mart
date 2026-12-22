@@ -1,5 +1,5 @@
 // /auth and /users/me – phone-OTP sign-up and login, password login, password reset and change.
-import { PASSWORD_RE, PHONE_RE, USERNAME_RE, checkPassword, constantTimeEqual, fail, hashPassword, invalid, invalidField, maskPhone, newId, ok, pick, randomDigits, randomHex, settings, sha256, text } from './lib.js';
+import { Abort, PASSWORD_RE, PHONE_RE, USERNAME_RE, checkPassword, constantTimeEqual, fail, hashPassword, invalid, invalidField, maskPhone, newId, ok, pick, randomDigits, randomHex, settings, sha256, text } from './lib.js';
 import { callerAddress, forgetOldLimits, limit } from './limits.js';
 import { notify } from './notifications.js';
 import { createSession, createUser, endSessions, hasGoodsInHand, loadUser, publicUser, requireUser, suspendedResponse } from './session.js';
@@ -18,9 +18,20 @@ const USERNAME_TAKEN_MSG = 'Username already taken. Please choose another userna
 export const phoneExists = () => fail(409, 'PHONE_EXISTS', PHONE_EXISTS_MSG, { fieldErrors: { phone: PHONE_EXISTS_MSG } });
 export const usernameTaken = () => fail(409, 'USERNAME_TAKEN', USERNAME_TAKEN_MSG, { fieldErrors: { username: USERNAME_TAKEN_MSG } });
 
-/** There is no SMS gateway yet. When the log_sms development switch is on, the text goes to the server log. */
+/** Texts other than codes are not sent yet (each needs its own approved template). With the log_sms development switch on they go to the server log. */
 export async function sendSms(c, phone, message) {
   if ((await settings(c.db)).logSms) c.log(`[DEV SMS] to ${maskPhone(phone)}: ${message}`);
+}
+
+/** Texts the code to the phone when a gateway is set up. If that fails, the whole request is undone, so the user can simply try again. */
+async function sendCode(c, phone, code) {
+  if (!c.sms) return;
+  try {
+    await c.sms(phone, code, OTP_TTL_S / 60);
+  } catch (error) {
+    c.log(`SMS code to ${maskPhone(phone)} failed: ${error?.message || error}`);
+    throw new Abort(fail(502, 'SMS_FAILED', 'We could not send the code. Please try again in a moment.'));
+  }
 }
 
 const codeHash = (id, code) => sha256(`${id}:${code}`);
@@ -44,6 +55,7 @@ export async function startVerification(c, { userId = null, applicationId = null
     MAX_ATTEMPTS,
   ]);
   await sendSms(c, phone, `${purpose} code: ${code}`);
+  await sendCode(c, phone, code);
   return { verificationId: id, sent: true, phoneMasked: maskPhone(phone), expiresIn: OTP_TTL_S, resendAfter: RESEND_AFTER_S, attemptsLeft: MAX_ATTEMPTS };
 }
 

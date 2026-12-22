@@ -28,3 +28,7 @@ services:
         sync: false
       - key: OTP_SEAL_KEY # same value as the Supabase function's OTP_SEAL_KEY secret
         sync: false
+      - key: MSG91_AUTHKEY # MSG91 -> Authkey: texts the login codes
+        sync: false
+      - key: MSG91_TEMPLATE_ID # MSG91 -> OTP -> Templates: the approved template with ##OTP##
+        sync: false

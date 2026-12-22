@@ -9,10 +9,13 @@
 //   SUPABASE_ANON_KEY          publishable key: handed to the app to listen for live updates
 //   OTP_SEAL_KEY               must be the same value the Supabase function uses (delivery/pickup codes)
 //   EXPO_PUSH_ENABLED          "true" only with a build that has push credentials
+//   MSG91_AUTHKEY              secret: MSG91 key that texts the login codes
+//   MSG91_TEMPLATE_ID          MSG91 OTP template; no codes are texted until both are set
 //   PORT                       set by Render
 import { createServer } from 'node:http';
 
 import { createApp } from '../functions/api/app.js';
+import { msg91 } from '../functions/api/msg91.js';
 
 export const env = (name, fallback = '') => process.env[name] || fallback;
 const BUCKET = 'images';
@@ -69,6 +72,7 @@ export function makeHandler(sql, { log = (text) => console.log(text) } = {}) {
     config: { otpKey: env('OTP_SEAL_KEY', serviceKey) },
     live: publicKey ? { url, key: publicKey, publish } : null,
     push: env('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
+    sms: msg91(env('MSG91_AUTHKEY'), env('MSG91_TEMPLATE_ID')),
     log,
   });
 }
