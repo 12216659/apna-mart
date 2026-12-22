@@ -4,7 +4,8 @@
 // (uploaded first, then saved as imageUrl). Opening stock only on create; later changes go through
 // the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
 // Shop-created products can be sold in several sizes (components/shop/SizesEditor): details are shared,
-// price, MRP, stock and visibility are per size.
+// price, MRP, stock and visibility are per size. Sizes are picked from the list of the chosen measurement
+// (Weight / Volume / Count, a form-only field); a shop's own description is at most 30 characters.
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useForm, Controller, useFieldArray, useWatch } from 'react-hook-form';
@@ -15,17 +16,19 @@ import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Head
 import StockBadge from '../../components/product/StockBadge';
 import SizesEditor from '../../components/shop/SizesEditor';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
+import MeasureField from '../../components/shop/MeasureField';
 import UnitField from '../../components/shop/UnitField';
+import { measureOf } from '../../config/constants';
 import { useCategories } from '../../hooks/useCatalog';
 import useImageUpload from '../../hooks/useImageUpload';
 import { useShopMutations, useShopProduct } from '../../hooks/useShop';
 import * as shopService from '../../services/shopService';
-import { productSchema, productSizesSchema } from '../../validation/shopSchemas';
+import { DESCRIPTION_MAX, productSchema, productSizesSchemaFor } from '../../validation/shopSchemas';
 import { applyServerErrors } from '../../utils/serverErrors';
 import { errorMessage } from '../../utils/errorMessage';
 import { colors, radius, spacing } from '../../theme';
 
-const EMPTY = { name: '', brand: '', unitLabel: '', categoryId: '', subcategory: '', imageUrl: null, price: '', mrp: '', description: '', stock: '0', lowStockThreshold: '5', isActive: true, several: false, sizes: [] };
+const EMPTY = { name: '', brand: '', unitLabel: '', categoryId: '', subcategory: '', imageUrl: null, price: '', mrp: '', description: '', stock: '0', lowStockThreshold: '5', isActive: true, several: false, sizes: [], measure: '' };
 const EMPTY_SIZE = { id: undefined, unitLabel: '', price: '', mrp: '', stock: '0', lowStockThreshold: '5', isActive: true };
 
 /** One size in the form. An MRP that isn't above the price means the shop gave none. */
@@ -53,6 +56,7 @@ const toForm = (p) => ({
   isActive: p.isActive !== false,
   several: Boolean(p.sizes?.length),
   sizes: (p.sizes || []).map(toSize),
+  measure: measureOf(p.sizes?.[0]?.unitLabel || p.unitLabel),
 });
 
 /** Only send what this kind of product may change. */
@@ -99,15 +103,17 @@ export default function ProductFormScreen({ navigation, route }) {
   const loaded = useRef(false);
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
+  const descriptionMax = Math.max(DESCRIPTION_MAX, p?.isCustom ? (p.description || '').trim().length : 0); // an older, longer one may stay
 
   const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
-    resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchema : productSchema(creating))(values, ...rest),
+    resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchemaFor(descriptionMax) : productSchema(creating, { isCustom, descriptionMax }))(values, ...rest),
     defaultValues: EMPTY,
     mode: 'onTouched',
   });
   const categoryId = useWatch({ control, name: 'categoryId' });
   const imageUrl = useWatch({ control, name: 'imageUrl' });
   const several = useWatch({ control, name: 'several' });
+  const measure = useWatch({ control, name: 'measure' });
   const sizes = useFieldArray({ control, name: 'sizes', keyName: 'key' });
 
   /** One size ↔ several, keeping what was typed for the first one. */
@@ -185,6 +191,8 @@ export default function ProductFormScreen({ navigation, route }) {
     }
   });
 
+  const description = <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} maxLength={descriptionMax} hint={t('shop.form.descriptionHint', { max: DESCRIPTION_MAX })} testID="pf-description" />;
+
   if (!creating && existing.isLoading) {
     return (
       <Screen>
@@ -240,7 +248,6 @@ export default function ProductFormScreen({ navigation, route }) {
           <InlineAlert message={imageError} />
           <FormField control={control} name="name" label={t('shop.form.name')} placeholder={t('shop.form.namePlaceholder')} testID="pf-name" />
           <FormField control={control} name="brand" label={t('shop.form.brand')} placeholder={t('shop.form.optional')} testID="pf-brand" />
-          {several ? null : <UnitField control={control} name="unitLabel" testID="pf-unit" />}
           <AppText variant="label" style={styles.label}>
             {t('shop.form.category')}
           </AppText>
@@ -258,7 +265,7 @@ export default function ProductFormScreen({ navigation, route }) {
         </>
       )}
 
-      {isCustom && several ? <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline testID="pf-description" /> : null}
+      {isCustom && several ? description : null}
       {creating ? (
         <View style={styles.mode}>
           <AppText variant="label">{t('shop.sizes.mode')}</AppText>
@@ -272,9 +279,11 @@ export default function ProductFormScreen({ navigation, route }) {
           />
         </View>
       ) : null}
+      {isCustom && several ? <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={sizes.fields.map((_, i) => `sizes.${i}.unitLabel`)} /> : null}
       {several ? (
         <SizesEditor
           control={control}
+          measure={measure}
           fields={sizes.fields}
           saved={p?.sizes?.length ? p.sizes : p ? [p] : []}
           error={formState.errors.sizes?.message || formState.errors.sizes?.root?.message}
@@ -294,7 +303,13 @@ export default function ProductFormScreen({ navigation, route }) {
             </View>
           </View>
 
-          {isCustom ? <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline testID="pf-description" /> : null}
+          {isCustom ? (
+            <>
+              {description}
+              <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={['unitLabel']} />
+              <UnitField control={control} name="unitLabel" measure={measure} testID="pf-unit" />
+            </>
+          ) : null}
 
           <View style={styles.twoCol}>
             {creating ? (

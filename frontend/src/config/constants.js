@@ -34,9 +34,21 @@ export const API_PATHS = Object.freeze({
   REFRESH: '/auth/refresh',
 });
 
-/** Weights and sizes offered when a shopkeeper adds a product (saved and shown to customers as written). */
-export const UNIT_LABELS = [
-  ...['50 g', '100 g', '200 g', '250 g', '500 g', '750 g', '1 kg', '2 kg', '3 kg', '5 kg', '10 kg', '25 kg'],
-  ...['100 ml', '200 ml', '250 ml', '500 ml', '750 ml', '1 L', '2 L', '5 L'],
-  ...['1 pc', '2 pcs', '4 pcs', '6 pcs', '12 pcs', '1 bunch', '1 pack'],
-];
+/** The sizes a shop can pick for its own products, by measurement (saved and shown to customers as written). */
+export const MEASURES = Object.freeze({
+  weight: ['100 g', '250 g', '500 g', '1 kg', '2 kg', '3 kg', '4 kg', '5 kg'],
+  volume: ['100 ml', '250 ml', '500 ml', '1 L', '2 L', '3 L', '4 L', '5 L'],
+  count: ['2 pcs', '4 pcs', '6 pcs', '12 pcs', '24 pcs'],
+});
+export const MEASURE_KEYS = ['weight', 'volume', 'count'];
+/** Which measurement a saved size belongs to ('' for one not in the lists, e.g. "1 bunch"). Unlisted sizes go by their unit. */
+export function measureOf(label) {
+  const v = String(label || '').trim();
+  const listed = MEASURE_KEYS.find((k) => MEASURES[k].includes(v));
+  if (listed) return listed;
+  const unit = v.match(/^\d+(?:\.\d+)?\s*([a-z]+)$/i)?.[1]?.toLowerCase();
+  if (['g', 'gm', 'kg'].includes(unit)) return 'weight';
+  if (['ml', 'l', 'ltr'].includes(unit)) return 'volume';
+  if (['pc', 'pcs'].includes(unit)) return 'count';
+  return '';
+}

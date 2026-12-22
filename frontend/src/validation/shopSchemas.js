@@ -92,7 +92,12 @@ const wholeNumber = (msg, { min = 0, max = 10000 } = {}) =>
     .transform(Number)
     .refine((n) => n >= min && n <= max, msg);
 
-export const productSchema = (creating) =>
+/** Shop-written descriptions are short; one from Apna Mart's catalogue isn't edited or checked here.
+ * `max` is raised to the saved length for an older product written before the limit, so it still saves. */
+export const DESCRIPTION_MAX = 30;
+const shortDescription = (max = DESCRIPTION_MAX) => z.string().trim().max(max, 'shop.v.description');
+
+export const productSchema = (creating, { isCustom = true, descriptionMax = DESCRIPTION_MAX } = {}) =>
   z
     .object({
       name: z.string().trim().min(2, 'shop.v.productName').max(80, 'shop.v.productName'),
@@ -101,7 +106,7 @@ export const productSchema = (creating) =>
       categoryId: z.string().min(1, 'shop.v.category'),
       price: money('shop.v.price'),
       mrp: optionalMoney('shop.v.mrp'),
-      description: z.string().trim().max(500, 'shop.v.description'),
+      description: isCustom ? shortDescription(descriptionMax) : z.any(),
       subcategory: z.string().trim().max(40, 'shop.v.subcategory').optional().default(''),
       imageUrl: z.string().nullable().optional().default(null),
       stock: creating ? wholeNumber('shop.v.stock') : z.any(),
@@ -125,11 +130,11 @@ const sizeSchema = z
   .refine((v) => v.id || wholeNumber('shop.v.stock').safeParse(v.stock).success, { path: ['stock'], message: 'shop.v.stock' });
 
 /** A product sold in several sizes: shared details once, the rest per size. */
-export const productSizesSchema = z.object({
+export const productSizesSchemaFor = (descriptionMax = DESCRIPTION_MAX) => z.object({
   name: z.string().trim().min(2, 'shop.v.productName').max(80, 'shop.v.productName'),
   brand: z.string().trim().max(40, 'shop.v.brand'),
   categoryId: z.string().min(1, 'shop.v.category'),
-  description: z.string().trim().max(500, 'shop.v.description'),
+  description: shortDescription(descriptionMax),
   subcategory: z.string().trim().max(40, 'shop.v.subcategory').optional().default(''),
   imageUrl: z.string().nullable().optional().default(null),
   sizes: z
@@ -141,6 +146,8 @@ export const productSizesSchema = z.object({
       names.forEach((n, i) => names.indexOf(n) < i && ctx.addIssue({ code: 'custom', path: [i, 'unitLabel'], message: 'shop.v.sizeSame' }));
     }),
 });
+
+export const productSizesSchema = productSizesSchemaFor();
 
 export const STOCK_REASONS = ['restock', 'damaged', 'correction', 'returned', 'sold_offline'];
 /** Reasons that remove stock; the others add it. */

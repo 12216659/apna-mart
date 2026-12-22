@@ -1,4 +1,4 @@
-// The sizes of a product in the Add / Edit form: pack size, price, MRP, stock and visibility for each.
+// The sizes of a product in the Add / Edit form (sizes from the chosen measurement's list): pack size, price, MRP, stock and visibility for each.
 // Opening stock is typed only for a new size; a saved one is changed with the "Adjust stock" sheet.
 import { StyleSheet, Switch, View } from 'react-native';
 import { Controller, useWatch } from 'react-hook-form';
@@ -11,7 +11,7 @@ import { MAX_SIZES } from '../../validation/shopSchemas';
 import { colors, spacing } from '../../theme';
 
 /** `saved`: the sizes the backend has; `canRemove(size)` gets undefined for a row not saved yet. */
-export default function SizesEditor({ control, fields, saved = [], error, canRemove, onAdd, onRemove, onAdjust }) {
+export default function SizesEditor({ control, measure, fields, saved = [], error, canRemove, onAdd, onRemove, onAdjust }) {
   const { t } = useTranslation();
   const labels = (useWatch({ control, name: 'sizes' }) || []).map((s) => s?.unitLabel);
   return (
@@ -36,7 +36,7 @@ export default function SizesEditor({ control, fields, saved = [], error, canRem
               ) : null}
               {canRemove(size) ? <IconButton icon="trash-outline" variant="plain" size={36} onPress={() => onRemove(i, size)} accessibilityLabel={t('shop.sizes.removeNamed', { size: size?.unitLabel || name })} testID={`pf-size-${i}-remove`} /> : null}
             </View>
-            <UnitField onceTouched control={control} name={`sizes.${i}.unitLabel`} taken={labels.filter((_, j) => j !== i)} testID={`pf-size-${i}-unit`} />
+            <UnitField onceTouched control={control} measure={measure} name={`sizes.${i}.unitLabel`} taken={labels.filter((_, j) => j !== i)} testID={`pf-size-${i}-unit`} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
                 <FormField onceTouched control={control} name={`sizes.${i}.price`} label={t('shop.form.price')} prefix="₹" keyboardType="decimal-pad" testID={`pf-size-${i}-price`} />

@@ -14,6 +14,7 @@ import { ToastProvider } from '../components/common';
 import ProductFormScreen, { sizesPayload } from '../screens/shopkeeper/ProductFormScreen';
 import ShopProductsScreen from '../screens/shopkeeper/ShopProductsScreen';
 import { productSizesSchema } from '../validation/shopSchemas';
+import { measureOf } from '../config/constants';
 
 jest.mock('expo-constants', () => ({
   __esModule: true,
@@ -49,11 +50,8 @@ const pickUnit = async (id, label) => {
   await press(screen.getByTestId(id));
   await press(screen.getByTestId(`${id}-option-${label}`));
 };
-/** Types one that isn't in the list. */
-const typeUnit = async (id, label) => {
-  await pickUnit(id, '__other__');
-  await type(`${id}-other`, label);
-};
+const pickMeasure = (key) => press(screen.getByTestId(`pf-measure-${key}`));
+const measureChosen = (key) => screen.getByTestId(`pf-measure-${key}`).props.accessibilityState.selected;
 const shownUnit = (id) => screen.getByTestId(id).props.accessibilityValue.text;
 const RICE = { name: 'Gold Rice', categoryId: 'cat_staples', description: '', sizes: [{ unitLabel: '1 kg', price: 95, stock: 25 }, { unitLabel: '5 kg', price: 450, stock: 2 }] };
 
@@ -68,6 +66,7 @@ it('adds a product in several sizes, keeping what was typed for one size', async
   await openForm();
   await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
   await type('pf-name', 'Gold Rice');
+  await pickMeasure('weight');
   await pickUnit('pf-unit', '1 kg');
   await type('pf-price', '95');
   await press(screen.getByTestId('pf-cat-cat_staples'));
@@ -78,13 +77,11 @@ it('adds a product in several sizes, keeping what was typed for one size', async
   await type('pf-size-0-stock', '25');
   await press(screen.getByTestId('pf-size-1-unit'));
   expect(screen.queryByTestId('pf-size-1-unit-option-1 kg')).toBeNull(); // the first size has it
-  await press(screen.getByTestId('pf-size-1-unit-option-__other__'));
-  await type('pf-size-1-unit-other', '1 KG');
+  expect(screen.queryByTestId('pf-size-1-unit-option-1 L')).toBeNull(); // weights only
+  expect(screen.queryByTestId('pf-size-1-unit-option-__other__')).toBeNull(); // no typing your own
+  await press(screen.getByTestId('pf-size-1-unit-option-5 kg'));
+  expect(measureChosen('weight')).toBe(true); // kept from one size
   await type('pf-size-1-price', '450');
-  await press(screen.getByTestId('pf-save'));
-  expect(await screen.findByText('Each size needs a different name.', {}, SLOW)).toBeTruthy();
-  await pickUnit('pf-size-1-unit', '5 kg');
-  expect(screen.queryByTestId('pf-size-1-unit-other')).toBeNull();
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
   const [p] = await find();
@@ -108,11 +105,12 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
   await press(screen.getByText('Remove size'));
   await waitFor(() => expect(screen.queryByTestId('pf-size-2-unit')).toBeNull(), SLOW);
   await press(screen.getByTestId('pf-size-add'));
-  await typeUnit('pf-size-2-unit', '20 kg');
+  expect(shownUnit('pf-size-1-unit')).toBe('5 kg');
+  await pickUnit('pf-size-2-unit', '2 kg');
   await type('pf-size-2-price', '1600');
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
-  expect((await find())[0].sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 120, 25], ['5 kg', 450, 8], ['20 kg', 1600, 0]]);
+  expect((await find())[0].sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 120, 25], ['5 kg', 450, 8], ['2 kg', 1600, 0]]);
 });
 
 it('gives a one-size product more sizes, and goes back when the new row is dropped', async () => {
@@ -173,4 +171,93 @@ it('checks every size and sends only what each one may change', () => {
   expect(sent[0]).toEqual({ id: 'sp_1', unitLabel: '1 kg', price: 95, mrp: null, lowStockThreshold: 5, isActive: true });
   expect(sent[1]).toEqual({ unitLabel: '5 kg', price: 95, mrp: null, stock: 3, lowStockThreshold: 5, isActive: true });
   expect(sizesPayload(ok, { isBlocked: true }).sizes[0]).not.toHaveProperty('isActive');
+});
+
+it('works out the measurement of a saved size', () => {
+  expect([measureOf('500 g'), measureOf('2 L'), measureOf('24 pcs'), measureOf('50 g'), measureOf('10 kg'), measureOf('1 bunch')]).toEqual(['weight', 'volume', 'count', 'weight', 'weight', '']);
+});
+
+it('picks a measurement first; the size list follows it and a change clears the size', async () => {
+  await openForm();
+  await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
+  expect(screen.getByTestId('pf-unit').props.accessibilityState.disabled).toBe(true);
+  expect(shownUnit('pf-unit')).toBe('Choose weight, volume or count first');
+  await pickMeasure('volume');
+  await press(screen.getByTestId('pf-unit'));
+  expect(screen.getByTestId('pf-unit-option-100 ml')).toBeTruthy();
+  expect(screen.queryByTestId('pf-unit-option-100 g')).toBeNull();
+  await press(screen.getByTestId('pf-unit-option-1 L'));
+  expect(shownUnit('pf-unit')).toBe('1 L');
+  await pickMeasure('count');
+  expect(shownUnit('pf-unit')).toBe('Choose a size');
+  await press(screen.getByTestId('pf-unit'));
+  expect(screen.getAllByTestId(/^pf-unit-option-/).map((n) => n.props.testID.replace('pf-unit-option-', ''))).toEqual(['2 pcs', '4 pcs', '6 pcs', '12 pcs', '24 pcs']);
+});
+
+it('keeps the description of a shop product to 30 characters', async () => {
+  await openForm();
+  await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
+  await type('pf-name', 'Gold Rice');
+  await press(screen.getByTestId('pf-cat-cat_staples'));
+  await type('pf-price', '95');
+  await pickMeasure('weight');
+  await pickUnit('pf-unit', '1 kg');
+  await type('pf-description', 'x'.repeat(31));
+  await press(screen.getByTestId('pf-save'));
+  expect(await screen.findByText('Keep it to 30 characters.', {}, SLOW)).toBeTruthy();
+  await type('pf-description', 'Fresh from the farm');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect((await find())[0]).toMatchObject({ unitLabel: '1 kg', description: 'Fresh from the farm' });
+});
+
+it('saves an Apna Mart product whose description is long', async () => {
+  const { items } = await shop.getProducts({});
+  const details = await Promise.all(items.filter((p) => !p.isCustom).map((p) => shop.getProduct(p.id)));
+  const catalogue = details.find((p) => p.description.length > 30);
+  await openForm(catalogue.id);
+  await screen.findByTestId('pf-price', {}, SLOW);
+  await type('pf-price', String(catalogue.price + 1));
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect((await shop.getProduct(catalogue.id)).price).toBe(catalogue.price + 1);
+});
+
+it('opens an older product with a size that is not in the lists and saves it unchanged', async () => {
+  const old = await shop.createProduct({ name: 'Gold Rice', unitLabel: '50 g', categoryId: 'cat_staples', description: '', price: 10, mrp: null, stock: 5 });
+  await openForm(old.id);
+  await waitFor(() => expect(shownUnit('pf-unit')).toBe('50 g'), SLOW);
+  expect(measureChosen('weight')).toBe(true);
+  await type('pf-price', '8');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect((await shop.getProduct(old.id))).toMatchObject({ unitLabel: '50 g', price: 8 });
+});
+
+it('lets an older shop product keep a description longer than 30 characters', async () => {
+  const long = 'Hand-picked long grain rice from Telangana'; // 42 characters, saved before the limit
+  const old = await shop.createProduct({ name: 'Gold Rice', unitLabel: '1 kg', categoryId: 'cat_staples', description: long, price: 90, mrp: null, stock: 5 });
+  await openForm(old.id);
+  await waitFor(() => expect(value('pf-description')).toBe(long), SLOW);
+  await type('pf-price', '80');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect(await shop.getProduct(old.id)).toMatchObject({ description: long, price: 80 });
+});
+
+it('asks for a measurement when saving without one', async () => {
+  await openForm();
+  await screen.findByTestId('pf-cat-cat_staples', {}, SLOW);
+  await press(screen.getByTestId('pf-save'));
+  expect(await screen.findByText('Choose weight, volume or count first.', {}, SLOW)).toBeTruthy();
+});
+
+it('opens an older product sold as "1 bunch" and saves it unchanged', async () => {
+  const old = await shop.createProduct({ name: 'Gold Rice', unitLabel: '1 bunch', categoryId: 'cat_staples', description: '', price: 10, mrp: null, stock: 5 });
+  await openForm(old.id);
+  await waitFor(() => expect(shownUnit('pf-unit')).toBe('1 bunch'), SLOW);
+  await type('pf-price', '9');
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect(await shop.getProduct(old.id)).toMatchObject({ unitLabel: '1 bunch', price: 9 });
 });
