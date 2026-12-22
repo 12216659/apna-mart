@@ -1192,7 +1192,13 @@
       "overview": "स्टोर सारांश",
       "totalProducts": "उत्पाद",
       "totalOrders": "ऑर्डर",
-      "totalSales": "बिक्री"
+      "totalSales": "बिक्री",
+      "newWaiting_one": "{{count}} नया ऑर्डर इंतज़ार में",
+      "newWaiting_other": "{{count}} नए ऑर्डर इंतज़ार में",
+      "view": "देखें",
+      "notifications": "सूचनाएँ",
+      "notificationsUnread_one": "सूचनाएँ, {{count}} बिना पढ़ी",
+      "notificationsUnread_other": "सूचनाएँ, {{count}} बिना पढ़ी"
     },
     "orders": {
       "title": "ऑर्डर",

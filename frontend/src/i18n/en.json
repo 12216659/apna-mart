@@ -1192,7 +1192,13 @@
       "overview": "Store overview",
       "totalProducts": "Products",
       "totalOrders": "Orders",
-      "totalSales": "Sales"
+      "totalSales": "Sales",
+      "newWaiting_one": "{{count}} new order waiting",
+      "newWaiting_other": "{{count}} new orders waiting",
+      "view": "View",
+      "notifications": "Notifications",
+      "notificationsUnread_one": "Notifications, {{count}} unread",
+      "notificationsUnread_other": "Notifications, {{count}} unread"
     },
     "orders": {
       "title": "Orders",

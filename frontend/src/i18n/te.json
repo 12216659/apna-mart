@@ -1192,7 +1192,13 @@
       "overview": "స్టోర్ సారాంశం",
       "totalProducts": "ఉత్పత్తులు",
       "totalOrders": "ఆర్డర్లు",
-      "totalSales": "అమ్మకాలు"
+      "totalSales": "అమ్మకాలు",
+      "newWaiting_one": "{{count}} కొత్త ఆర్డర్ వేచి ఉంది",
+      "newWaiting_other": "{{count}} కొత్త ఆర్డర్లు వేచి ఉన్నాయి",
+      "view": "చూడండి",
+      "notifications": "నోటిఫికేషన్లు",
+      "notificationsUnread_one": "నోటిఫికేషన్లు, {{count}} చదవనివి",
+      "notificationsUnread_other": "నోటిఫికేషన్లు, {{count}} చదవనివి"
     },
     "orders": {
       "title": "ఆర్డర్లు",

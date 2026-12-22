@@ -18,6 +18,7 @@ import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LocationProvider } from '../context/LocationContext';
 import { CartProvider } from '../context/CartContext';
+import { NotificationProvider } from '../context/NotificationContext';
 import { ToastProvider } from '../components/common';
 import ShopOrderDetailsScreen, { primaryAction } from '../screens/shopkeeper/ShopOrderDetailsScreen';
 import { signedChange } from '../components/shop/StockAdjustSheet';
@@ -245,7 +246,9 @@ const providers = ({ children }) => (
         <AuthProvider>
           <LocationProvider>
             <CartProvider>
-              <ToastProvider>{children}</ToastProvider>
+              <NotificationProvider>
+                <ToastProvider>{children}</ToastProvider>
+              </NotificationProvider>
             </CartProvider>
           </LocationProvider>
         </AuthProvider>
@@ -267,6 +270,33 @@ describe('ShopOrderDetailsScreen', () => {
     });
     expect(await screen.findByTestId('order-start_preparing', {}, { timeout: 8000 })).toBeTruthy();
     await waitFor(async () => expect((await shop.getOrder(placed.id)).status).toBe('confirmed'));
+  });
+});
+
+describe('new orders on the shop home', () => {
+  const press = (node) => act(async () => fireEvent.press(node));
+
+  it('shows the bell count and an alert strip that opens New orders', async () => {
+    await customerOrder();
+    await auth.logout();
+    await asShop();
+    const nav = { navigate: jest.fn(), goBack: jest.fn() };
+    await render(<ShopDashboardScreen navigation={nav} />, { wrapper: providers });
+    const strip = await screen.findByTestId('shop-new-orders-alert', {}, { timeout: 8000 });
+    expect(screen.getByText('1 new order waiting')).toBeTruthy();
+    await press(strip);
+    expect(nav.navigate).toHaveBeenCalledWith('ShopOrders', { tab: 'new' });
+    await waitFor(() => expect(screen.getByLabelText('Notifications, 1 unread')).toBeTruthy(), { timeout: 8000 });
+    await press(screen.getByTestId('shop-notifications'));
+    expect(nav.navigate).toHaveBeenCalledWith('Notifications');
+  });
+
+  it('shows no strip when no orders are waiting', async () => {
+    await asShop();
+    await render(<ShopDashboardScreen navigation={{ navigate: jest.fn() }} />, { wrapper: providers });
+    await screen.findByTestId('shop-status-card', {}, { timeout: 8000 });
+    expect(screen.queryByTestId('shop-new-orders-alert')).toBeNull();
+    expect(screen.getByTestId('shop-notifications')).toBeTruthy();
   });
 });
 

@@ -3,17 +3,20 @@
 // Everything comes from GET /shopkeeper/dashboard (refreshes every 30 s) – no figures are computed here.
 // Boxes have soft tinted, textured backgrounds (components/shop/BoxTexture) in the app's own colours:
 // green, with orange only for new orders and low stock; the store card follows its open / closed status.
+// New orders: a bell in the header (unread notifications count → Notifications) and an orange strip
+// while orders wait to be accepted (→ Orders, New tab). Both refresh with their 30 s polling.
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
+import { AppText, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, IconButton, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
 import BoxTexture from '../../components/shop/BoxTexture';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import { useShopDashboard, useShopMutations } from '../../hooks/useShop';
 import { useAuth } from '../../context/AuthContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { errorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
@@ -61,6 +64,7 @@ export default function ShopDashboardScreen({ navigation }) {
   const { t } = useTranslation();
   const toast = useToast();
   const { user } = useAuth();
+  const { unreadCount } = useNotifications();
   const dash = useShopDashboard();
   const { updateStore } = useShopMutations();
   const [confirmStatus, setConfirmStatus] = useState(null); // 'closed' | 'temporarily_unavailable' awaiting confirmation
@@ -88,7 +92,20 @@ export default function ShopDashboardScreen({ navigation }) {
 
   return (
     <Screen scroll={false} edges={['top', 'left', 'right']}>
-      <Header title={t('shop.dash.hello', { name: user?.fullName?.split(' ')[0] ?? '' })} subtitle={d?.store?.name} large={false} />
+      <Header title={t('shop.dash.hello', { name: user?.fullName?.split(' ')[0] ?? '' })} subtitle={d?.store?.name}
+        large={false}
+        right={
+          <IconButton
+            icon="notifications-outline"
+            variant="onDark"
+            size={42}
+            badge={unreadCount || undefined}
+            onPress={() => navigation.navigate('Notifications')}
+            accessibilityLabel={unreadCount ? t('shop.dash.notificationsUnread', { count: unreadCount }) : t('shop.dash.notifications')}
+            testID="shop-notifications"
+          />
+        }
+      />
       {dash.error && !d ? (
         <ErrorState error={dash.error} onRetry={dash.refetch} />
       ) : !d ? (
@@ -102,6 +119,26 @@ export default function ShopDashboardScreen({ navigation }) {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={dash.isRefetching} onRefresh={dash.refetch} tintColor={colors.primary} />}
         >
+          {d.newOrders > 0 ? (
+            <Pressable
+              onPress={() => openOrders('new')}
+              accessibilityRole="button"
+              accessibilityLabel={t('shop.dash.newWaiting', { count: d.newOrders })}
+              style={({ pressed }) => [styles.alert, pressed && styles.alertPressed]}
+              testID="shop-new-orders-alert"
+            >
+              <View style={styles.alertIcon}>
+                <Ionicons name="notifications" size={18} color={colors.accent} />
+              </View>
+              <AppText variant="bodyMedium" color={colors.accentText} style={styles.flex}>
+                {t('shop.dash.newWaiting', { count: d.newOrders })}
+              </AppText>
+              <AppText variant="label" color={colors.accentText}>
+                {t('shop.dash.view')}
+              </AppText>
+              <Ionicons name="chevron-forward" size={16} color={colors.accentText} />
+            </Pressable>
+          ) : null}
           <Card tint={(STATUS_LOOK[availability] || STATUS_LOOK.open).tint} style={[styles.openCard, styles.textured, availability === 'closed' && styles.closedCard, availability === 'temporarily_unavailable' && styles.pausedCard]} testID="shop-status-card">
             <BoxTexture tone={(STATUS_LOOK[availability] || STATUS_LOOK.open).tone} icon="storefront-outline" />
             <View style={styles.storeHead}>
@@ -240,6 +277,9 @@ const styles = StyleSheet.create({
   stat: { flex: 1, minHeight: 104, overflow: 'hidden' },
   statIcon: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   textured: { overflow: 'hidden' },
+  alert: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.accentTint, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, marginBottom: spacing.md },
+  alertPressed: { opacity: 0.85 },
+  alertIcon: { width: 32, height: 32, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   statValue: { marginTop: spacing.xs },
   empty: { paddingVertical: spacing.lg },
   lowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
