@@ -492,7 +492,7 @@
       "not_eligible": "Can’t take deliveries"
     },
     "banner": {
-      "hint": "Shown at the top of the customer home page, in this order.",
+      "hint": "Not shown in the customer app right now: banners were removed from the home page. Saved banners are kept here for later.",
       "add": "Add banner",
       "addTitle": "New banner",
       "editTitle": "Edit banner",
@@ -545,7 +545,8 @@
         "date": "Use the format 2026-10-20.",
         "target": "Choose what the banner opens."
       }
-    }
+    },
+    "spentCompleted": "{{amount}} completed"
   },
   "store": {
     "open": "Open",
@@ -1159,7 +1160,7 @@
       "closeConfirm": "Close store",
       "today": "Today",
       "ordersToday": "Orders",
-      "revenueToday": "Sales",
+      "revenueToday": "Order value",
       "completedToday": "Completed",
       "newOrders": "New orders",
       "activeOrders": "In progress",
@@ -1192,7 +1193,7 @@
       "overview": "Store overview",
       "totalProducts": "Products",
       "totalOrders": "Orders",
-      "totalSales": "Sales",
+      "totalSales": "Completed sales",
       "newWaiting_one": "{{count}} new order waiting",
       "newWaiting_other": "{{count}} new orders waiting",
       "view": "View",

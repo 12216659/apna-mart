@@ -371,7 +371,7 @@ export function AdminCustomersScreen({ navigation }) {
             title={c.name}
             subtitle={[`@${c.username}`, c.phoneMasked, t('admin.user.joined', { date: formatDate(c.createdAt, lang) })].join(' · ')}
             pill={c.status === 'active' ? null : <AccountStatus status={c.status} />}
-            meta={`${t('admin.ordersCount', { count: c.orders })} · ${formatCurrency(c.spent)}`}
+            meta={`${t('admin.ordersCount', { count: c.orders })} · ${t('admin.spentCompleted', { amount: formatCurrency(c.spent) })}`}
             onPress={() => navigation.navigate('AdminUserDetail', { id: c.id })}
             testID={`customer-${c.id}`}
           />

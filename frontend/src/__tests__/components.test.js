@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import i18n from '../i18n';
 import { LanguageProvider } from '../context/LanguageContext';
@@ -36,6 +37,36 @@ describe('components', () => {
     await wrap(<QuantityStepper value={3} max={3} onIncrement={inc} onDecrement={() => {}} />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Increase quantity' }));
     expect(inc).not.toHaveBeenCalled();
+  });
+
+  it('QuantityStepper keeps taps made while a change is saving and sends them one by one', async () => {
+    const inc = jest.fn();
+    let finish; // the cart call in flight completes: quantity +1, saving ends (as CartContext does)
+    function Cart() {
+      const [qty, setQty] = useState(1);
+      const [busy, setBusy] = useState(true); // the first + is already saving
+      finish = () => {
+        setQty((q) => q + 1);
+        setBusy(false);
+      };
+      const onIncrement = () => {
+        inc();
+        setBusy(true);
+      };
+      return <QuantityStepper value={qty} max={10} busy={busy} onIncrement={onIncrement} onDecrement={() => {}} />;
+    }
+    await wrap(<Cart />);
+    const plus = await screen.findByRole('button', { name: 'Increase quantity' });
+    await fireEvent.press(plus);
+    await fireEvent.press(plus);
+    expect(inc).not.toHaveBeenCalled(); // nothing new starts while saving
+    await act(async () => finish());
+    expect(inc).toHaveBeenCalledTimes(1); // first kept tap sent
+    await act(async () => finish());
+    expect(inc).toHaveBeenCalledTimes(2); // second kept tap sent
+    await act(async () => finish());
+    expect(inc).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText('Quantity 4')).toBeTruthy(); // 1 + the saving tap + 2 kept taps
   });
 
   it('StoreCard hides rating and ETA when backend does not send them', async () => {
