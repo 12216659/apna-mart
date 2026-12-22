@@ -1310,7 +1310,7 @@
       "created": "उत्पाद जोड़ा गया",
       "saved": "उत्पाद सहेजा गया",
       "photo": "उत्पाद फ़ोटो",
-      "photoHint": "चौकोर फ़ोटो, JPG/PNG/WebP, 1 MB तक।",
+      "photoHint": "चौकोर फ़ोटो, JPG/PNG/WebP, 5 MB तक।",
       "choosePhoto": "फ़ोटो चुनें",
       "changePhoto": "फ़ोटो बदलें",
       "takePhoto": "फ़ोटो लें",

@@ -1310,7 +1310,7 @@
       "created": "Product added",
       "saved": "Product saved",
       "photo": "Product photo",
-      "photoHint": "Square photo, JPG/PNG/WebP, up to 1 MB.",
+      "photoHint": "Square photo, JPG/PNG/WebP, up to 5 MB.",
       "choosePhoto": "Choose photo",
       "changePhoto": "Change photo",
       "takePhoto": "Take photo",

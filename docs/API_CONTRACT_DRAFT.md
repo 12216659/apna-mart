@@ -307,7 +307,7 @@ Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: t
 | `GET /shopkeeper/products/:storeProductId` | – | ShopProduct + `description` | 404 |
 | `POST /shopkeeper/products` | `{ name, brand?, unitLabel, categoryId, subcategory?, imageUrl?, price, mrp?, description?, stock, lowStockThreshold?, isActive? }` | 201 ShopProduct | 400 `VALIDATION_ERROR` (`name, unitLabel, categoryId, subcategory, imageUrl, price, mrp, stock, description`) |
 | `DELETE /shopkeeper/products/:storeProductId` | – (app confirms first) | `{ id, deleted: true }` | 404 (other store's / already deleted) |
-| `POST /shopkeeper/uploads/product-image` | `{ contentType: image/jpeg|png|webp, base64 }` (≤ 1 MB decoded) | `{ imageUrl }` | 400 `VALIDATION_ERROR` (`fieldErrors.image`) · 413 |
+| `POST /shopkeeper/uploads/product-image` | `{ contentType: image/jpeg|png|webp, base64 }` (≤ 5 MB decoded) | `{ imageUrl }` | 400 `VALIDATION_ERROR` (`fieldErrors.image`) · 413 |
 | `PATCH /shopkeeper/products/:storeProductId` | partial, see above; `mrp ≥ price` | ShopProduct | 400 (details of catalogue products → `fieldErrors.name`) · 404 |
 | `POST /shopkeeper/products/:storeProductId/stock` | `{ change: ±int (≠0, |n| ≤ 10000), reason: restock|damaged|correction|returned|sold_offline, note? (≤120) }` | ShopProduct | 400 · **409 `STOCK_NEGATIVE`** (`details.available`) — stock never goes below 0 |
 | `GET /shopkeeper/products/:storeProductId/stock-history` | `page, pageSize` | Page<`{ id, at, change, reason, note, orderNumber, balance }`>, newest first | 404 |
@@ -329,7 +329,7 @@ Only products a shop adds itself. Each size is a product of its own (own `produc
 
 **Delete:** soft delete (`store_products.deleted_at`): hidden from the shop list and customers, dropped from carts at checkout, kept for past orders and history. Every product route filters `store_id = user.storeId`, so a shop can never read, edit, stock or delete another store's product (404).
 
-**Product images (real backend):** upload to object storage (S3/GCS) via the endpoint above or a pre-signed URL; validate type by magic bytes, re-encode/strip EXIF, max 1 MB; return a CDN URL. The dev mock returns a `data:` URL.
+**Product images (real backend):** upload to object storage (S3/GCS) via the endpoint above or a pre-signed URL; validate type by magic bytes, re-encode/strip EXIF, max 5 MB; return a CDN URL. The dev mock returns a `data:` URL.
 
 ### Orders
 `GET /shopkeeper/orders?status=new|active|completed|cancelled&page&pageSize` → Page<ShopOrderSummary `{ id, orderNumber, customerName, placedAt, itemCount, total, status, fulfilment, paymentStatusLabel, pickupVerified, pickupSlot, arrivedAt }`>, newest first. Orders in `pending_payment`, or cancelled before they were paid, are never returned (404 by id). Groups: new = placed · active = confirmed … out_for_delivery · completed = delivered, collected · cancelled = cancelled, rejected.
@@ -598,7 +598,7 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 | `POST /admin/products/:id/block` | `{ blocked, reason? }` (reason required to block) | product detail |
 | `GET /admin/banners` · `POST /admin/banners` · `PATCH`, `DELETE /admin/banners/:id` | `{ title (2–60), description (≤120), promoLabel (≤24), imageUrl, tone: green|orange, target: { type: none|category|store, id }, startsAt, endsAt, isActive }` | banner + `state: live|scheduled|ended|inactive, sortOrder`. `GET /home` returns live banners in this order; one linked to a store only where that store serves |
 | `POST /admin/banners/:id/move` | `{ direction: "up" | "down" }` | full banner list |
-| `POST /admin/uploads/image` | `{ base64, contentType: image/jpeg|png|webp, folder: banners|products }` (≤ 1 MB) | 201 `{ imageUrl }` |
+| `POST /admin/uploads/image` | `{ base64, contentType: image/jpeg|png|webp, folder: banners|products }` (≤ 5 MB) | 201 `{ imageUrl }` |
 
 - `GET /categories` (customers, shops) returns only **active** categories in admin order. Products in a **hidden category** disappear for customers.
 - A **blocked** product is hidden for customers in every store (lists, search, product page, cart add). Shops see it as `isBlocked: true`, inactive; trying to switch it back on returns 409 `PRODUCT_BLOCKED`.
@@ -633,7 +633,7 @@ Customers only, unless noted. Codes are 6 digits by SMS, last 5 minutes, allow 5
 | Method & path | Body | Success `data` | Errors |
 |---|---|---|---|
 | `PATCH /users/me` | `{ fullName?, username? }` | User | 409 `USERNAME_TAKEN` · 409 `USERNAME_CHANGE_TOO_SOON` (once per 30 days) |
-| `POST /users/me/avatar` | `{ base64, contentType }` (≤ 1 MB) | User | 400 · 413 `FILE_TOO_LARGE` |
+| `POST /users/me/avatar` | `{ base64, contentType }` (≤ 5 MB) | User | 400 · 413 `FILE_TOO_LARGE` |
 | `DELETE /users/me/avatar` | – | User | |
 | `POST /users/me/phone` | `{ phone }` | OTP object (sent to the **new** number) | 429 `OTP_RESEND_TOO_SOON` |
 | `POST /users/me/phone/confirm` | `{ verificationId, code }` | new tokens + `user`; all other sessions end | 409 `PHONE_EXISTS` (only after the code is right) |

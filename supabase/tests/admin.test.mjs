@@ -143,12 +143,15 @@ test('banner input is checked', async () => {
   assert.deepEqual(await bad({ title: 'Dates', startsAt: 'soon' }), ['startsAt']);
 });
 
-test('uploads: only real JPG, PNG and WebP photos up to 1 MB', async () => {
+test('uploads: only real JPG, PNG and WebP photos up to 5 MB', async () => {
   const up = (body) => admin('POST', '/admin/uploads/image', { body });
   assert.equal((await up({ contentType: 'image/svg+xml', base64: PNG })).status, 400);
   assert.equal((await up({ contentType: 'image/jpeg', base64: PNG })).status, 400); // a PNG that claims to be a JPG
   assert.equal((await up({ contentType: 'image/png', base64: 'not base64!' })).status, 400);
-  assert.equal((await up({ contentType: 'image/png', base64: 'A'.repeat(1500000) })).status, 413);
+  const photo = (mb) => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(Math.round(mb * 1024 * 1024) - 70)]).toString('base64');
+  assert.equal((await up({ contentType: 'image/png', base64: photo(4.9), folder: 'products' })).status, 201); // was refused at 1 MB
+  const tooBig = await up({ contentType: 'image/png', base64: photo(5.2), folder: 'products' });
+  assert.deepEqual([tooBig.status, tooBig.error.fieldErrors.image], [413, 'This photo is larger than 5 MB. Choose a smaller one.']);
 });
 
 test('products: search, filter by category, store and state, with prices and stock', async () => {

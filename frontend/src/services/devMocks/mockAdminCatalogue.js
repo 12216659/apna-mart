@@ -197,7 +197,7 @@ export async function handleAdminCatalogue(user, method, path, { body, query }, 
     const problem = (status, code, msg) => fail(status, code, msg, { fieldErrors: { image: msg } });
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(body.contentType)) return problem(400, 'VALIDATION_ERROR', 'Use a JPG, PNG or WebP photo.');
     if (!/^[A-Za-z0-9+/=]+$/.test(String(body.base64 || ''))) return problem(400, 'VALIDATION_ERROR', 'The photo could not be read.');
-    if (body.base64.length * 0.75 > 1024 * 1024) return problem(413, 'FILE_TOO_LARGE', 'This photo is larger than 1 MB. Choose a smaller one.');
+    if (body.base64.length * 0.75 > 5 * 1024 * 1024) return problem(413, 'FILE_TOO_LARGE', 'This photo is larger than 5 MB. Choose a smaller one.');
     return ok({ imageUrl: `data:${body.contentType};base64,${body.base64}` }, 201);
   }
   return (await handleBanners(db, method, path, body)) || handleProducts(db, user, method, path, body, query, paginate);

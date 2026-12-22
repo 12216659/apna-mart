@@ -149,14 +149,16 @@ const looksLike = {
   'image/webp': (b) => String.fromCharCode(...b.slice(0, 4)) === 'RIFF' && String.fromCharCode(...b.slice(8, 12)) === 'WEBP',
 };
 const UNREADABLE = 'The photo could not be read.';
-const TOO_LARGE = 'This photo is larger than 1 MB. Choose a smaller one.';
-/** Validates a base64 photo (type by content, not by name; ≤ 1 MB) and stores it. Returns a response. */
+/** Largest photo we store (decoded); the `images` bucket's file_size_limit matches it. */
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const TOO_LARGE = 'This photo is larger than 5 MB. Choose a smaller one.';
+/** Validates a base64 photo (type by content, not by name; ≤ 5 MB) and stores it. Returns a response. */
 export async function uploadImage(c, folder) {
   const type = text(c.body.contentType);
   const data = text(c.body.base64);
   if (!IMAGE_TYPES[type]) return invalidField('image', 'Use a JPG, PNG or WebP photo.');
   if (!data) return invalidField('image', UNREADABLE);
-  if (data.length * 0.75 > 1024 * 1024 + 3) return fail(413, 'FILE_TOO_LARGE', TOO_LARGE, { fieldErrors: { image: TOO_LARGE } });
+  if (data.length * 0.75 > MAX_IMAGE_BYTES + 3) return fail(413, 'FILE_TOO_LARGE', TOO_LARGE, { fieldErrors: { image: TOO_LARGE } });
   let bytes;
   try {
     bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));

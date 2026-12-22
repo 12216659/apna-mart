@@ -370,13 +370,13 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
   }
 
   // Product photo upload. Dev mock: returns a data URL (the real backend stores the file and
-  // returns its https URL – see the contract). JPEG/PNG/WebP, ≤ 1 MB.
+  // returns its https URL – see the contract). JPEG/PNG/WebP, ≤ 5 MB.
   if (method === 'POST' && path === '/shopkeeper/uploads/product-image') {
     const type = String(body.contentType || '');
     const data = String(body.base64 || '');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) return fail(400, 'VALIDATION_ERROR', 'Use a JPG, PNG or WebP photo.', { fieldErrors: { image: 'Use a JPG, PNG or WebP photo.' } });
     if (!data || !/^[A-Za-z0-9+/=]+$/.test(data)) return fail(400, 'VALIDATION_ERROR', 'The photo could not be read.', { fieldErrors: { image: 'The photo could not be read.' } });
-    if (data.length * 0.75 > 1024 * 1024) return fail(413, 'FILE_TOO_LARGE', 'This photo is larger than 1 MB. Choose a smaller one.', { fieldErrors: { image: 'This photo is larger than 1 MB. Choose a smaller one.' } });
+    if (data.length * 0.75 > 5 * 1024 * 1024) return fail(413, 'FILE_TOO_LARGE', 'This photo is larger than 5 MB. Choose a smaller one.', { fieldErrors: { image: 'This photo is larger than 5 MB. Choose a smaller one.' } });
     return ok({ imageUrl: `data:${type};base64,${data}` }, 201);
   }
 

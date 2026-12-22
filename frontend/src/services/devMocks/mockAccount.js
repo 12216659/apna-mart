@@ -61,7 +61,7 @@ async function handleMe(db, user, route, body) {
       return updateProfile(db, user, body);
     case 'POST /users/me/avatar':
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(body.contentType) || !body.base64) return invalid({ image: 'Use a JPG, PNG or WebP photo.' });
-      if (body.base64.length * 0.75 > 1024 * 1024) return fail(413, 'FILE_TOO_LARGE', 'This photo is larger than 1 MB. Choose a smaller one.');
+      if (body.base64.length * 0.75 > 5 * 1024 * 1024) return fail(413, 'FILE_TOO_LARGE', 'This photo is larger than 5 MB. Choose a smaller one.');
       user.avatarUrl = `data:${body.contentType};base64,${body.base64}`;
       await save();
       return ok(publicUser(user));

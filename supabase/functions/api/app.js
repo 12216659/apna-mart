@@ -15,7 +15,7 @@ import { handleShop } from './shop.js';
 import { handleSupport } from './support.js';
 
 const HANDLERS = [handleAuth, handleProfile, handleCatalog, handleCustomer, handleOrders, handleApplications, handleShop, handleDelivery, handleAdmin, handleNotifications, handleSupport];
-const MAX_BODY = 1.6 * 1024 * 1024; // a 1 MB photo as base64, plus the JSON around it
+const MAX_BODY = 7 * 1024 * 1024; // a 5 MB photo as base64 (about 6.7 MB), plus the JSON around it
 
 /**
  * db: { q(text, values) → rows, tx(fn) }    storage: { put(path, bytes, type) → url, remove(url) }
