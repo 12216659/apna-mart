@@ -1,6 +1,8 @@
 // Shop dashboard (F7): one store card (open / closed / temporarily unavailable, hours, link to Store
 // settings), all-time overview, today's orders / revenue, new orders to act on, low-stock items.
 // Everything comes from GET /shopkeeper/dashboard (refreshes every 30 s) – no figures are computed here.
+// Boxes have soft tinted, textured backgrounds (components/shop/BoxTexture) in the app's own colours:
+// green, with orange only for new orders and low stock; the store card follows its open / closed status.
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Card, Chip, ConfirmDialog, EmptyState, ErrorState, Header, Screen, SectionHeader, Skeleton, useToast } from '../../components/common';
 import OrderCard from '../../components/order/OrderCard';
+import BoxTexture from '../../components/shop/BoxTexture';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
 import { useShopDashboard, useShopMutations } from '../../hooks/useShop';
 import { useAuth } from '../../context/AuthContext';
@@ -15,10 +18,20 @@ import { errorMessage } from '../../utils/errorMessage';
 import { formatCurrency } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
 
-function Stat({ icon, label, value, tone = colors.primary, onPress, testID }) {
+/** Store card tint and texture colour by availability. */
+const STATUS_LOOK = {
+  open: { tint: colors.primaryTint, tone: colors.primary },
+  temporarily_unavailable: { tint: colors.accentTint, tone: colors.accent },
+  closed: { tint: colors.dangerTint, tone: colors.danger },
+};
+
+function Stat({ icon, label, value, tone = colors.primary, tint = colors.primaryTint, onPress, testID }) {
   const body = (
-    <Card style={styles.stat} testID={testID}>
-      <Ionicons name={icon} size={20} color={tone} />
+    <Card tint={tint} style={styles.stat} testID={testID}>
+      <BoxTexture tone={tone} icon={icon} />
+      <View style={styles.statIcon}>
+        <Ionicons name={icon} size={18} color={tone} />
+      </View>
       <AppText variant="h2" style={styles.statValue}>
         {value}
       </AppText>
@@ -89,7 +102,8 @@ export default function ShopDashboardScreen({ navigation }) {
           contentContainerStyle={styles.scroll}
           refreshControl={<RefreshControl refreshing={dash.isRefetching} onRefresh={dash.refetch} tintColor={colors.primary} />}
         >
-          <Card elevated style={[styles.openCard, availability === 'closed' && styles.closedCard, availability === 'temporarily_unavailable' && styles.pausedCard]} testID="shop-status-card">
+          <Card tint={(STATUS_LOOK[availability] || STATUS_LOOK.open).tint} style={[styles.openCard, styles.textured, availability === 'closed' && styles.closedCard, availability === 'temporarily_unavailable' && styles.pausedCard]} testID="shop-status-card">
+            <BoxTexture tone={(STATUS_LOOK[availability] || STATUS_LOOK.open).tone} icon="storefront-outline" />
             <View style={styles.storeHead}>
               <View style={styles.flex}>
                 <AppText variant="h3">{t(`shop.dash.status.${availability}`)}</AppText>
@@ -140,7 +154,7 @@ export default function ShopDashboardScreen({ navigation }) {
             <Stat icon="cash-outline" label={t('shop.dash.revenueToday')} value={formatCurrency(d.today.revenue)} testID="stat-revenue" />
           </View>
           <View style={[styles.stats, styles.gapSm]}>
-            <Stat icon="notifications-outline" tone={colors.accent} label={t('shop.dash.newOrders')} value={d.newOrders} onPress={() => openOrders('new')} testID="stat-new" />
+            <Stat icon="notifications-outline" tone={colors.accent} tint={colors.accentTint} label={t('shop.dash.newOrders')} value={d.newOrders} onPress={() => openOrders('new')} testID="stat-new" />
             <Stat icon="time-outline" label={t('shop.dash.activeOrders')} value={d.activeOrders} onPress={() => openOrders('active')} />
           </View>
 
@@ -166,7 +180,8 @@ export default function ShopDashboardScreen({ navigation }) {
 
           <SectionHeader title={t('shop.dash.lowStock')} actionLabel={d.lowStockCount ? t('common.seeAll') : undefined} onAction={d.lowStockCount ? openLowStock : undefined} />
           {d.lowStock.length ? (
-            <Card padded={false}>
+            <Card tint={colors.accentTint} padded={false} style={styles.textured}>
+              <BoxTexture tone={colors.accent} />
               {d.lowStock.slice(0, LOW_STOCK_PREVIEW).map((p, i) => (
                 <Pressable
                   key={p.id}
@@ -218,11 +233,13 @@ const styles = StyleSheet.create({
   closedCard: { borderLeftColor: colors.danger },
   pausedCard: { borderLeftColor: colors.accent },
   storeHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  settingsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.primaryTint },
+  settingsLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radius.pill, backgroundColor: colors.surface },
   statusChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   stats: { flexDirection: 'row', gap: spacing.sm },
   statWrap: { flex: 1 },
-  stat: { flex: 1, minHeight: 104 },
+  stat: { flex: 1, minHeight: 104, overflow: 'hidden' },
+  statIcon: { width: 34, height: 34, borderRadius: radius.pill, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  textured: { overflow: 'hidden' },
   statValue: { marginTop: spacing.xs },
   empty: { paddingVertical: spacing.lg },
   lowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
