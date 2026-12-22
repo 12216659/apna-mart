@@ -257,6 +257,9 @@ export default function ShopProductsScreen({ navigation, route }) {
   );
 }
 
+/** Product photo box in each row (the Update button lines up after it). */
+const IMAGE_SIZE = 92;
+
 const styles = StyleSheet.create({
   searchWrap: { marginBottom: spacing.md },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -264,14 +267,14 @@ const styles = StyleSheet.create({
   sheetActions: { flexDirection: 'row', gap: spacing.md },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   item: { paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
-  footer: { marginTop: spacing.sm, paddingLeft: 56 + spacing.md },
+  footer: { marginTop: spacing.sm, paddingLeft: IMAGE_SIZE + spacing.md }, // lines up with the name
   list: { paddingBottom: spacing.xxxl },
   more: { marginVertical: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   info: { flex: 1, flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   pressed: { opacity: 0.8 },
-  img: { width: 56, height: 56, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  imgInner: { width: '80%', height: '80%' },
+  img: { width: IMAGE_SIZE, height: IMAGE_SIZE, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, // big enough to recognise the product at a glance
+  imgInner: { width: '90%', height: '90%' },
   dim: { opacity: 0.45 },
   flex: { flex: 1 },
   badges: { flexDirection: 'row', marginTop: spacing.xs },
