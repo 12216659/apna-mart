@@ -38,6 +38,7 @@ import LandingScreen from '../screens/auth/LandingScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import OtpScreen from '../screens/auth/OtpScreen';
 import ResetPasswordScreen from '../screens/auth/ResetPasswordScreen';
+import ShopManagerOptionsScreen from '../screens/auth/ShopManagerOptionsScreen';
 import ShopkeeperRegisterScreen from '../screens/auth/ShopkeeperRegisterScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
@@ -251,6 +252,7 @@ const signedOut = [
   ['Otp', OtpScreen, { phone: '9876543210', purpose: 'signup' }],
   ['Forgot password', ForgotPasswordScreen],
   ['Reset password', ResetPasswordScreen, { phone: '9876543210', resetToken: 'x' }],
+  ['Shop manager options', ShopManagerOptionsScreen],
   ['Shopkeeper register', ShopkeeperRegisterScreen],
   ['Delivery register', DeliveryRegisterScreen],
 ];

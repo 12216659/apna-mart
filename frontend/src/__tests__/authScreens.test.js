@@ -5,6 +5,8 @@ import '../i18n';
 import { LanguageProvider } from '../context/LanguageContext';
 import { AuthProvider } from '../context/AuthContext';
 import { ToastProvider } from '../components/common';
+import LandingScreen from '../screens/auth/LandingScreen';
+import ShopManagerOptionsScreen from '../screens/auth/ShopManagerOptionsScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
 import { load, resetMockDb } from '../services/devMocks/mockAuth';
@@ -43,6 +45,26 @@ afterEach(() => jest.restoreAllMocks());
 const sentCode = () => console.log.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('[DEV MOCK SMS]')).at(-1).match(/(\d{6})\s*$/)[1];
 const slow = { timeout: 4000 };
 jest.setTimeout(30000);
+
+describe('Sell on Apna Mart', () => {
+  it('opens the shop manager options from Landing, which no longer lists the application check', async () => {
+    const navigation = nav();
+    await renderWith(LandingScreen, navigation);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sell on Apna Mart' }));
+    expect(navigation.navigate).toHaveBeenCalledWith('ShopManagerOptions');
+    expect(screen.queryByText('Check my store application')).toBeNull();
+  });
+
+  it.each([
+    ['Register as Shop Manager', 'ShopkeeperRegister'],
+    ['Check my store application', 'ShopApplicationStatus'],
+  ])('"%s" opens %s', async (name, route) => {
+    const navigation = nav();
+    await renderWith(ShopManagerOptionsScreen, navigation);
+    await fireEvent.press(await screen.findByRole('button', { name }));
+    expect(navigation.navigate).toHaveBeenCalledWith(route);
+  });
+});
 
 describe('LoginScreen with mobile number + OTP', () => {
   it('validates the number before asking for a code', async () => {

@@ -2,29 +2,14 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Illustration, LanguageMenu, Logo, SectionHeader } from '../../components/common';
+import { AppText, Button, Illustration, LanguageMenu, Logo, OptionRow, SectionHeader } from '../../components/common';
 import env from '../../config/env';
 import { colors, radius, spacing } from '../../theme';
 
 // Delivery partner sign-up is hidden for now. Set to true to show the row again.
 const SHOW_DELIVER_CTA = false;
-
-function PartnerRow({ icon, label, onPress }) {
-  return (
-    <Card onPress={onPress} style={styles.partner} padded={false} accessibilityLabel={label}>
-      <View style={styles.partnerIcon}>
-        <Ionicons name={icon} size={20} color={colors.primary} />
-      </View>
-      <AppText variant="bodyMedium" style={styles.flex}>
-        {label}
-      </AppText>
-      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
-    </Card>
-  );
-}
 
 export default function LandingScreen({ navigation }) {
   const { t } = useTranslation();
@@ -68,11 +53,10 @@ export default function LandingScreen({ navigation }) {
           </View>
 
           <SectionHeader title={t('landing.partnerTitle')} />
-          <PartnerRow icon="storefront-outline" label={t('landing.sellCta')} onPress={() => navigation.navigate('ShopkeeperRegister')} />
+          <OptionRow icon="storefront-outline" label={t('landing.sellCta')} onPress={() => navigation.navigate('ShopManagerOptions')} testID="landing-sell" />
           {SHOW_DELIVER_CTA && (
-            <PartnerRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
+            <OptionRow icon="bicycle-outline" label={t('landing.deliverCta')} onPress={() => navigation.navigate('DeliveryRegister')} />
           )}
-          <PartnerRow icon="document-text-outline" label={t('landing.applicationStatusCta')} onPress={() => navigation.navigate('ShopApplicationStatus')} />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -106,20 +90,4 @@ const styles = StyleSheet.create({
   },
   body: { marginTop: spacing.sm },
   actions: { gap: spacing.md, marginTop: spacing.xxl },
-  partner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  partnerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.primaryTint,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  flex: { flex: 1 },
 });

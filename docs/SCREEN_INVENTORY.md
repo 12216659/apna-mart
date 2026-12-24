@@ -10,6 +10,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 1 | Splash | all | F2 | — | session restore (auth), role | ☑ |
 | 2 | Onboarding ×3 | all | F2 | — | local flag | ☑ |
 | 3 | Landing | all | F2 | C header style | – | ☑ |
+| + | Shop manager options | all | F2 | — | opened by "Sell on Apna Mart": register a shop, check an application | ☑ |
 | 4 | Location permission & picker | customer | F3 | — + glass map cards | device GPS, geocode (location), addresses | ☑ |
 | 5 | Login | all | F2 | — | auth | ☑ |
 | 6 | Signup | customer | F2 | — | auth, username check | ☑ |
