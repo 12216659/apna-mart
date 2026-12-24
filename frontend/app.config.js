@@ -55,9 +55,6 @@ module.exports = () => ({
       geocoderUrl: process.env.GEOCODER_URL || '',
       geocoderProvider: process.env.GEOCODER_PROVIDER || 'photon',
       routingUrl: process.env.ROUTING_URL || '',
-      googleAndroidClientId: process.env.GOOGLE_ANDROID_CLIENT_ID || '',
-      googleIosClientId: process.env.GOOGLE_IOS_CLIENT_ID || '',
-      googleWebClientId: process.env.GOOGLE_WEB_CLIENT_ID || '',
       enableDevTools: APP_ENV === 'development' && process.env.ENABLE_DEV_TOOLS === 'true',
       // Dev-only in-app fake backend (src/services/devMocks). Never true outside development.
       enableDevMocks: APP_ENV === 'development' && process.env.ENABLE_DEV_MOCKS === 'true',

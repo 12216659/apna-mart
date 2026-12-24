@@ -139,5 +139,5 @@ supabase/
 - Deploy the backend, create your admin, and build the app with `ENABLE_DEV_MOCKS=false`.
 - Connect an SMS gateway for OTPs and a payment gateway for UPI / card, including refunds (rules in `docs/API_CONTRACT_DRAFT.md` › Payments).
 - Replace the free development map and geocoding services (OpenFreeMap, Photon) with production providers, and add a routing provider (travel times are distance-based estimates today).
-- Add the Google OAuth client IDs and the EAS project ID; make a development build for push notifications and the native map.
+- Add the EAS project ID; make a development build for push notifications and the native map.
 - Have native speakers review the Hindi and Telugu strings; finalise the legal text and support contacts.

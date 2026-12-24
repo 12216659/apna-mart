@@ -122,7 +122,6 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 ## 7. Platform notes that affect the architecture
 - **MapLibre**: `@maplibre/maplibre-react-native` needs a **development build** (not Expo Go) and has no web support. `components/map/MapView` will therefore have `MapView.native.js` (MapLibre RN) and `MapView.web.js` (`maplibre-gl`) behind one API.
 - **Admin on web**: delivered via Expo web (react-native-web) from the same codebase, using the same navigator/theme/services. SecureStore is not available on web → `storageService` uses an in-memory access token + httpOnly refresh cookie on web (needs backend support – **Question Q7**).
-- **Google Sign-In**: `expo-auth-session` / `@react-native-google-signin` needs OAuth client IDs (Android, iOS, Web) – you must create them.
 
 ## 8. Implementation notes from F1 (small, within the approved structure)
 - `src/config/errorCodes.js` holds the normalised error codes so UI helpers can use them without importing a service.
@@ -138,7 +137,6 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - Contract the frontend expects: `docs/API_CONTRACT_DRAFT.md` (backend should implement it, or we change both sides).
 - Pending OTP verification and reset tokens are kept **in AuthContext memory**, not in route params (on web, params become URL query strings).
 - `selectNavigator` now also returns `'pending'` (shopkeeper/delivery not yet approved) and holds the splash until its animation ends.
-- Google Sign-In: `services/googleAuthService.js` adapter + `hooks/useGoogleSignIn.js`. Inactive until `@react-native-google-signin/google-signin` is added with OAuth client IDs (expo-auth-session's Google provider is deprecated in SDK 58).
 
 ## 10. Implementation notes from F3
 - **Map**: `components/map/AppMap.native.js` (MapLibre RN v11) and `AppMap.web.js` (maplibre-gl v6) share one API (`initialCenter`, `onCenterChange`, `ref.flyTo`). Without `MAP_STYLE_URL`, in Expo Go, or if tiles fail, `MapUnavailable` is shown and search/GPS still work.

@@ -86,7 +86,7 @@ export function AuthProvider({ children }) {
     return () => setSessionExpiredHandler(null);
   }, [runRestore]);
 
-  /** Accepts a user from login/OTP/Google and routes by role. Unknown roles are rejected. */
+  /** Accepts a user from login/OTP and routes by role. Unknown roles are rejected. */
   const startSession = useCallback(
     async (nextUser) => {
       if (!VALID_ROLES.has(nextUser?.role)) {
@@ -103,11 +103,6 @@ export function AuthProvider({ children }) {
 
   const signIn = useCallback(async ({ identifier, password }) => {
     const data = await authService.login({ identifier, password });
-    return startSession(data.user);
-  }, [startSession]);
-
-  const signInWithGoogle = useCallback(async (idToken) => {
-    const data = await authService.loginWithGoogle(idToken);
     return startSession(data.user);
   }, [startSession]);
 
@@ -186,7 +181,6 @@ export function AuthProvider({ children }) {
       completeOnboarding,
       previewRole,
       signIn,
-      signInWithGoogle,
       verifyOtp,
       refreshUser,
       updateUser,
@@ -206,7 +200,7 @@ export function AuthProvider({ children }) {
       applicationAccess,
       setApplicationAccess,
     }),
-    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, signInWithGoogle, verifyOtp, signUpWithOtp, refreshUser, updateUser, accountDeleted, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
+    [status, user, role, onboarded, restoreError, restore, logout, completeOnboarding, previewRole, signIn, verifyOtp, signUpWithOtp, refreshUser, updateUser, accountDeleted, pendingVerification, setPendingVerification, resetToken, changePassword, applicationAccess]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

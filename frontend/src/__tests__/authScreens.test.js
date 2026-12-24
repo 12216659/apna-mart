@@ -105,10 +105,10 @@ describe('LoginScreen with a password', () => {
     expect(await screen.findByText('Incorrect username/phone or password.', {}, { timeout: 3000 })).toBeTruthy();
   });
 
-  it('explains that Google sign-in is not set up yet', async () => {
+  it('offers no Google sign-in', async () => {
     await renderWith(LoginScreen, nav());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Google' }));
-    expect(await screen.findByText(/Google sign-in isn't set up yet/)).toBeTruthy();
+    expect(await screen.findByTestId('login-method')).toBeTruthy();
+    expect(screen.queryByText(/Google/)).toBeNull();
   });
 });
 

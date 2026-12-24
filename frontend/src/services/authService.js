@@ -46,10 +46,6 @@ export async function login({ identifier, password }) {
   return persistSession(unwrap(await api.post('/auth/login', { identifier, password }, noAuth)));
 }
 
-export async function loginWithGoogle(idToken) {
-  return persistSession(unwrap(await api.post('/auth/google', { idToken }, noAuth)));
-}
-
 export async function forgotPassword(phone) {
   return unwrap(await api.post('/auth/password/forgot', { phone }, noAuth));
 }

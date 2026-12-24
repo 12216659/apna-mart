@@ -1,13 +1,12 @@
-// Log in with a mobile number + OTP (default) or with username/phone + password. Google below both.
+// Log in with a mobile number + OTP (default) or with username/phone + password.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, AuthLayout, Button, FormField, GoogleButton, InlineAlert, PhoneOtpPanel, useToast } from '../../components/common';
+import { AppText, AuthLayout, Button, FormField, InlineAlert, PhoneOtpPanel } from '../../components/common';
 import { useAuth } from '../../context/AuthContext';
-import useGoogleSignIn from '../../hooks/useGoogleSignIn';
 import usePhoneOtp from '../../hooks/usePhoneOtp';
 import { loginSchema, phoneLoginSchema } from '../../validation/authSchemas';
 import { normaliseIdentifier, sanitizePhoneInput, toE164 } from '../../utils/phone';
@@ -162,23 +161,7 @@ function PasswordLogin({ navigation }) {
 
 export default function LoginScreen({ navigation }) {
   const { t } = useTranslation();
-  const toast = useToast();
-  const google = useGoogleSignIn();
   const [method, setMethod] = useState('otp'); // 'otp' | 'password'
-  const [googleError, setGoogleError] = useState('');
-
-  const onGoogle = async () => {
-    if (!google.configured) {
-      toast.show(t('auth.googleNotConfigured'), 'info', 4000);
-      return;
-    }
-    setGoogleError('');
-    try {
-      await google.signIn();
-    } catch (e) {
-      setGoogleError(errorMessage(e, t));
-    }
-  };
 
   return (
     <AuthLayout
@@ -199,16 +182,6 @@ export default function LoginScreen({ navigation }) {
     >
       {method === 'otp' ? <PhoneLogin navigation={navigation} /> : <PasswordLogin navigation={navigation} />}
       <Button title={t(method === 'otp' ? 'auth.usePassword' : 'auth.useOtp')} variant="ghost" onPress={() => setMethod(method === 'otp' ? 'password' : 'otp')} style={styles.toggle} testID="login-method" />
-
-      <View style={styles.orRow}>
-        <View style={styles.line} />
-        <AppText variant="caption" color={colors.textSecondary} style={styles.or}>
-          {t('auth.or')}
-        </AppText>
-        <View style={styles.line} />
-      </View>
-      <InlineAlert message={googleError} />
-      <GoogleButton onPress={onGoogle} loading={google.loading} />
     </AuthLayout>
   );
 }
@@ -217,8 +190,5 @@ const styles = StyleSheet.create({
   alertAction: { marginTop: spacing.sm },
   forgot: { alignSelf: 'flex-end', marginTop: -spacing.sm, marginBottom: spacing.xl },
   toggle: { marginTop: spacing.sm },
-  orRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm, marginBottom: spacing.xl },
-  line: { flex: 1, height: 1, backgroundColor: colors.border },
-  or: { marginHorizontal: spacing.md },
   footerRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' },
 });

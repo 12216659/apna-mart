@@ -378,8 +378,6 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
       return ok({ ...tokens, user: publicUser(user) });
     }
 
-    case 'POST /auth/google':
-      return fail(501, 'GOOGLE_NOT_AVAILABLE', 'Google sign-in is not available in the dev mock.');
 
     case 'POST /auth/password/forgot': {
       const user = db.users.find((u) => u.phone === body.phone);
