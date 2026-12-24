@@ -26,7 +26,6 @@ import { CartProvider } from '../context/CartContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { ToastProvider } from '../components/common';
 
-import AdminBannersScreen from '../screens/admin/AdminBannersScreen';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
 import AdminProductScreen from '../screens/admin/AdminProductScreen';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
@@ -320,7 +319,6 @@ const byRole = {
     ['Admin customers', AdminCustomersScreen],
     ['Admin customer detail', AdminUserDetailScreen, () => ({ id: ids.customerId })],
     ['Admin order detail', AdminOrderDetailScreen, () => ({ orderId: ids.orderId, id: ids.orderId })],
-    ['Admin banners', AdminBannersScreen],
     ['Admin products', AdminCatalogueScreen],
     ['Admin store products', AdminCatalogueScreen, () => ({ tab: 'products', storeId: STORE, storeName: 'Store' })],
     ['Admin categories', AdminCatalogueScreen, () => ({ tab: 'categories' })],

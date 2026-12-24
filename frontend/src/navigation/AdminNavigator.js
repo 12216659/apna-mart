@@ -16,7 +16,6 @@ import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import { AdminCustomersScreen, AdminPartnersScreen, AdminStoresScreen } from '../screens/admin/AdminListsScreens';
 import { AdminOrderDetailScreen, AdminStoreDetailScreen, AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
 import { AdminReportsScreen, AdminSettingsScreen } from '../screens/admin/AdminMoneyScreens';
-import AdminBannersScreen from '../screens/admin/AdminBannersScreen';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
 import AdminProductScreen from '../screens/admin/AdminProductScreen';
 import AdminApplicationScreen from '../screens/admin/AdminApplicationScreen';
@@ -26,7 +25,6 @@ const Drawer = createDrawerNavigator();
 // [route, i18n key, icon, component, pendingKey]
 const MENU = [
   ['AdminDashboard', 'dashboard', 'grid-outline', AdminDashboardScreen],
-  ['AdminBanners', 'banners', 'images-outline', AdminBannersScreen],
   ['AdminProducts', 'products', 'pricetags-outline', AdminCatalogueScreen],
   ['AdminStores', 'shopkeepers', 'storefront-outline', AdminStoresScreen, 'stores'],
   ['AdminDelivery', 'delivery', 'bicycle-outline', AdminPartnersScreen, 'partners'],

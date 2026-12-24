@@ -5,7 +5,7 @@
 import { fail, load, ok, save, userFromAuth } from './mockAuth';
 import { DEFAULT_SERVICE_RADIUS_M, distanceMetres, effectiveRadius, serves } from './mockGeo';
 import { SEED_STORES } from './seedStores';
-import { POPULAR_SEARCHES, SEED_BANNERS, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
+import { POPULAR_SEARCHES, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
 import { devImage } from './devImages';
 import { cartsOf } from './mockCarts';
 
@@ -307,12 +307,6 @@ export function checkQuantity(inv, quantity) {
   return null;
 }
 
-/** The admin's banner list (db.banners), in display order; starts as the sample banners. */
-export function homeBanners(db) {
-  db.banners = db.banners || SEED_BANNERS.map((b) => ({ ...b, isActive: true }));
-  return db.banners;
-}
-
 export async function handleCatalog(method, path, { body = {}, query = {}, headers = {} }) {
   const isCatalog = /^\/(home|categories|stores|search|cart)(\/|$)/.test(path);
   if (!isCatalog) return null;
@@ -321,13 +315,6 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
   const at = point(query);
 
   const categories = () => categoryList().map(({ sortOrder: _s, isActive: _a, ...c }) => ({ ...c, imageUrl: devImage(c.id) }));
-  const now = Date.now();
-  // Live banners whose link leads somewhere this customer can go.
-  const banners = () =>
-    homeBanners(db)
-      .filter((b) => b.isActive !== false && !(b.startsAt && Date.parse(b.startsAt) > now) && !(b.endsAt && Date.parse(b.endsAt) <= now))
-      .filter((b) => !b.target || (b.target.type === 'store' ? storesServing(at).some((s) => s.id === b.target.id) : CATEGORY[b.target.id]?.isActive !== false))
-      .map((b) => ({ id: b.id, title: b.title, subtitle: b.subtitle || '', promoLabel: b.promoLabel || null, imageUrl: b.imageUrl || devImage(b.id), tone: b.tone, target: b.target || null }));
 
   if (method === 'GET' && path === '/categories') return ok(categories());
 
@@ -350,7 +337,6 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
       .filter((sp, idx, arr) => arr.findIndex((x) => familyOf(x.productId) === familyOf(sp.productId)) === idx)
       .slice(0, 5);
     return ok({
-      banners: stores.length ? banners() : [],
       categories: categories(),
       nearbyStores: stores.slice(0, 10),
       popularProducts: popular,

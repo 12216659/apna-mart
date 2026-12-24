@@ -87,7 +87,7 @@ Log in with the **username or the phone number**.
 | Shopkeeper (pending) | `shop_pending` | +91 90000 00003 | Waiting for admin approval |
 | Delivery partner | `rider_dev` | +91 90000 00004 | Go online to see delivery requests within 3 km |
 | Delivery partner (pending) | `rider_pending` | +91 90000 00006 | Waiting for admin approval |
-| Admin | `admin_dev` | +91 90000 00005 | Banners, products, shopkeepers, delivery partners, customers, reports, settings |
+| Admin | `admin_dev` | +91 90000 00005 | Products, shopkeepers, delivery partners, customers, reports, settings |
 
 Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. The local server prints them in its own terminal. A live backend never logs codes.
 

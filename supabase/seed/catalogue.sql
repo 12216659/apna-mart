@@ -1,5 +1,5 @@
 -- Sample catalogue for development and demos (Ameerpet / SR Nagar, Hyderabad): 4 stores, 8 categories,
--- 28 products, their prices and stock, and 2 banners. Safe to run twice: rows that exist are left alone.
+-- 28 products, their prices and stock. Safe to run twice: rows that exist are left alone.
 -- Everything here can be edited or removed in the admin panel. It creates no accounts.
 
 insert into app.categories (id, slug, name, is_new, sort_order) values
@@ -150,9 +150,4 @@ insert into app.store_products (id, store_id, product_id, price, stock) values
   ('sp_st_dev4_p_rusk', 'st_dev4', 'p_rusk', 43, 33),
   ('sp_st_dev4_p_detergent', 'st_dev4', 'p_detergent', 135, 42),
   ('sp_st_dev4_p_floor', 'st_dev4', 'p_floor', 102, 42)
-on conflict do nothing;
-
-insert into app.banners (id, title, description, tone, target_type, target_id, sort_order) values
-  ('bn_veg', 'Fresh vegetables daily', 'From kirana stores near you', 'green', 'category', 'cat_veg', 0),
-  ('bn_staples', 'Stock up on staples', 'Atta, rice & dal at store prices', 'orange', 'category', 'cat_staples', 1)
 on conflict do nothing;

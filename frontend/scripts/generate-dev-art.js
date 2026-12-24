@@ -1,6 +1,6 @@
 /* eslint-disable */
 // Generates ORIGINAL vector illustrations (no stock photos, no brand marks, no text) for the
-// dev mock catalogue: products, categories, store fronts/logos and banner art.
+// dev mock catalogue: products, categories, and store fronts/logos.
 // Output: assets/dev-catalog/*.png – used only by the dev mock backend (src/services/devMocks).
 //
 // Usage (needs the `sharp` renderer, not a project dependency):
@@ -215,12 +215,6 @@ function storeCover(s, id) {
     <rect y="392" width="1024" height="8" fill="#BCAAA4"/>`);
 }
 
-// ---------- banners (side art, 400 x 400) ----------
-const BANNERS = {
-  bn_veg: `<circle cx="200" cy="210" r="170" fill="#fff" opacity="0.15"/><g transform="translate(-20 0) scale(0.5)">${PRODUCTS.p_coriander()}</g><g transform="translate(150 10) scale(0.5)">${PRODUCTS.p_apple()}</g><g transform="translate(60 120) scale(0.6)">${PRODUCTS.p_tomato()}</g>`,
-  bn_staples: `<circle cx="200" cy="210" r="170" fill="#fff" opacity="0.2"/><g transform="translate(-10 40) scale(0.55)">${PRODUCTS.p_rice()}</g><g transform="translate(160 40) scale(0.55)">${PRODUCTS.p_toordal()}</g><g transform="translate(70 110) scale(0.6)">${PRODUCTS.p_atta()}</g>`,
-};
-
 // ---------- render ----------
 async function out(name, svgText, width) {
   await sharp(Buffer.from(svgText)).resize({ width }).png({ compressionLevel: 9, palette: true, quality: 90 }).toFile(path.join(OUT, `${name}.png`));
@@ -233,7 +227,6 @@ async function out(name, svgText, width) {
     await out(`${id}_logo`, storeLogo(s), 192);
     await out(`${id}_cover`, storeCover(s, id), 900);
   }
-  for (const [id, body] of Object.entries(BANNERS)) await out(id, svg(400, 400, body), 280);
   const files = fs.readdirSync(OUT);
   const kb = files.reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0) / 1024;
   console.log(`wrote ${files.length} images (${kb.toFixed(0)} KB) to ${OUT}`);

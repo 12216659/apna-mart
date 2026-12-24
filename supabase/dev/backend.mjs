@@ -40,7 +40,6 @@ export async function createBackend({ dataDir, imageBase = 'http://localhost:543
     await pg.exec(`
       update app.products set image_url = '${imageBase}/dev-catalog/' || id || '.png' where image_url is null and owner_store_id is null;
       update app.categories set image_url = '${imageBase}/dev-catalog/' || id || '.png' where image_url is null;
-      update app.banners set image_url = '${imageBase}/dev-catalog/' || id || '.png' where image_url is null;
       update app.stores set logo_url = '${imageBase}/dev-catalog/' || id || '_logo.png', cover_url = '${imageBase}/dev-catalog/' || id || '_cover.png' where id like 'st_dev%';`);
     await seedAccounts(db.q, DEV_PASSWORD);
     if (devSwitches) await pg.exec('update app.platform_settings set log_sms = true, test_payments = true');

@@ -3,7 +3,7 @@ import { Animated, Platform, Pressable } from 'react-native';
 
 /**
  * Pressable that springs down slightly while pressed (identity v3 micro-interaction for tiles,
- * cards and banners). Same props as Pressable. `style` is the animated (visible) box;
+ * cards). Same props as Pressable. `style` is the animated (visible) box;
  * `containerStyle` sizes the touch target (width / flex in grids and rails).
  */
 export default function PressableScale({ style, containerStyle, scaleTo = 0.96, children, onPressIn, onPressOut, ...rest }) {

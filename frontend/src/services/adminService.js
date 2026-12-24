@@ -54,13 +54,5 @@ export const getProduct = async (id, { signal } = {}) => unwrap(await api.get(`/
 export const updateProduct = async (id, patch) => unwrap(await api.patch(`/admin/products/${enc(id)}`, patch));
 export const removeProduct = async (id, reason) => unwrap(await api.post(`/admin/products/${enc(id)}/remove`, { reason }));
 
-// ---- home page banners ----
-export const getBanners = async ({ signal } = {}) => unwrap(await api.get('/admin/banners', { signal }));
-/** Creates a banner, or changes the given fields when `id` is set. */
-export const saveBanner = async ({ id, ...values }) => unwrap(await (id ? api.patch(`/admin/banners/${enc(id)}`, values) : api.post('/admin/banners', values)));
-export const deleteBanner = async (id) => unwrap(await api.delete(`/admin/banners/${enc(id)}`));
-/** direction: up | down. Returns the whole list in its new order. */
-export const moveBanner = async (id, direction) => unwrap(await api.post(`/admin/banners/${enc(id)}/move`, { direction }));
-
-/** folder: banners | products. Returns { imageUrl }. */
-export const uploadImage = async ({ base64, contentType, folder }) => unwrap(await api.post('/admin/uploads/image', { base64, contentType, folder }, { timeout: 60_000 }));
+/** Product photo. Returns { imageUrl }. */
+export const uploadImage = async ({ base64, contentType }) => unwrap(await api.post('/admin/uploads/image', { base64, contentType }, { timeout: 60_000 }));

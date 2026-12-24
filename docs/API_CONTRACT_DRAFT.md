@@ -121,15 +121,12 @@ Every store/product query carries the customer's selected point as `lat` & `lng`
 { "id": "sp_1", "productId": "p_tomato", "storeId": "st_1", "storeName": "…", "name": "Tomato", "brand": null,
   "unitLabel": "1 kg", "description": "…", "imageUrl": null, "images": [], "categoryId": "cat_veg",
   "price": 32, "mrp": 40, "stockStatus": "in_stock | low_stock | out_of_stock", "availableQuantity": 18, "maxPerOrder": 10 }
-
-// Banner (admin-managed promotions)
-{ "id": "bn_1", "title": "Fresh vegetables", "subtitle": "From stores near you", "imageUrl": "https://… (illustration shown beside the title)", "tone": "green | orange", "target": { "type": "category", "id": "cat_veg" } }
 ```
 Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 20, "total": 57, "hasMore": true }`.
 
 | Method & path | Query | Success `data` |
 |---|---|---|
-| `GET /home` | `lat,lng` | `{ banners: Banner[], categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), topDeals: StoreProduct[] (≤5), serviceable, message }` (`radiusMetres` removed 2026-12-05: every store has its own range; `message` is the no-store text when `nearbyStores` is empty) – `topDeals`: in-stock products at open in-range stores with the biggest discount (`mrp` vs `price`) that was live at any point in the **last 5 days**, biggest first, one entry per product. The window and ranking are server-side; the app shows them as-is in the Home hero carousel. (Dev mock keeps no price history, so it ranks current prices.) |
+| `GET /home` | `lat,lng` | `{ categories: Category[], nearbyStores: StoreSummary[] (≤10), popularProducts: StoreProduct[] (≤10), topDeals: StoreProduct[] (≤5), serviceable, message }` (`radiusMetres` removed 2026-12-05: every store has its own range; `message` is the no-store text when `nearbyStores` is empty) – `topDeals`: in-stock products at open in-range stores with the biggest discount (`mrp` vs `price`) that was live at any point in the **last 5 days**, biggest first, one entry per product. The window and ranking are server-side; the app shows them as-is in the Home hero carousel. (Dev mock keeps no price history, so it ranks current prices.) |
 | `GET /categories` | – | Category[] |
 | `GET /stores/nearby` | `lat,lng,categoryId?,openNow?,delivery?,pickup?,sort=distance,page,pageSize` | Page<StoreSummary> |
 | `GET /stores/:id` | `lat,lng` | Store. 404 `STORE_NOT_FOUND`; 403 `STORE_OUT_OF_RANGE` (`details: { distanceMetres, serviceRadiusMetres }`) if the store's range does not cover `lat,lng` |
@@ -558,7 +555,7 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 
 | Method & path | Body / query | Success `data` |
 |---|---|---|
-| `GET /admin/dashboard` | – | `{ stats: { users: { total, active, suspended }, customers, shopkeepers, stores: { total, active, suspended }, partners: { total, active }, products: { total, blocked }, banners: { total, active } }, pending: { stores, partners, rangeRequests }, queue: Application[] (≤10) }`. No live orders: the admin panel doesn't run them |
+| `GET /admin/dashboard` | – | `{ stats: { users: { total, active, suspended }, customers, shopkeepers, stores: { total, active, suspended }, partners: { total, active }, products: { total, blocked } }, pending: { stores, partners, rangeRequests }, queue: Application[] (≤10) }`. No live orders: the admin panel doesn't run them |
 | `GET /admin/applications` | `type=store|partner, status=pending|approved|rejected, page, pageSize` | Page<Application> |
 | `POST /admin/applications/:id/approve` | – | Application. A **store** approval creates the store (closed, pickup only, 9–9 hours) linked to the owner; the shop finishes setup in Store settings. 409 `ALREADY_DECIDED` |
 | `POST /admin/applications/:id/reject` | `{ reason }` (3–300; shown to the applicant on Pending approval) | Application. 400 · 409 |
@@ -596,9 +593,7 @@ Every `/admin/*` endpoint needs `role: "admin"` (401 · 403 `FORBIDDEN`). Admin 
 | `PATCH /admin/products/:id` | any of `name, brand, unitLabel, categoryId, description, subcategory, imageUrl, mrp` | product detail |
 | `POST /admin/products/:id/remove` | `{ reason }` | `{ productId, removed: true }`. Gone from every store and cart; past orders keep it |
 | `POST /admin/products/:id/block` | `{ blocked, reason? }` (reason required to block) | product detail |
-| `GET /admin/banners` · `POST /admin/banners` · `PATCH`, `DELETE /admin/banners/:id` | `{ title (2–60), description (≤120), promoLabel (≤24), imageUrl, tone: green|orange, target: { type: none|category|store, id }, startsAt, endsAt, isActive }` | banner + `state: live|scheduled|ended|inactive, sortOrder`. `GET /home` returns live banners in this order; one linked to a store only where that store serves |
-| `POST /admin/banners/:id/move` | `{ direction: "up" | "down" }` | full banner list |
-| `POST /admin/uploads/image` | `{ base64, contentType: image/jpeg|png|webp, folder: banners|products }` (≤ 5 MB) | 201 `{ imageUrl }` |
+| `POST /admin/uploads/image` | `{ base64, contentType: image/jpeg|png|webp }` (≤ 5 MB) | 201 `{ imageUrl }` |
 
 - `GET /categories` (customers, shops) returns only **active** categories in admin order. Products in a **hidden category** disappear for customers.
 - A **blocked** product is hidden for customers in every store (lists, search, product page, cart add). Shops see it as `isBlocked: true`, inactive; trying to switch it back on returns 409 `PRODUCT_BLOCKED`.

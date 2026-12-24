@@ -41,10 +41,9 @@ describe('store service range on catalogue endpoints', () => {
     expect(home.nearbyStores[0].isOpen).toBe(true);
   });
 
-  it('returns nothing (and no banners) far from any store', async () => {
+  it('returns nothing far from any store', async () => {
     const home = await catalog.getHome(FAR);
     expect(home.nearbyStores).toEqual([]);
-    expect(home.banners).toEqual([]);
     expect((await stores.getNearbyStores(FAR)).items).toEqual([]);
     expect(home).toMatchObject({ serviceable: false, message: 'No stores currently serve your selected location. Please try another delivery address.' });
   });

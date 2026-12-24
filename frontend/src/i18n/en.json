@@ -474,7 +474,6 @@
       "rejectTitle": "Reject this range change?",
       "rejectBody": "The shopkeeper sees your reason. Their current range stays."
     },
-    "banners": "Banners",
     "shopkeepers": "Shopkeepers",
     "customersHint": "Everyone who shops on Apna Mart, newest first.",
     "searchShopkeepers": "Search by name, username, phone or store",
@@ -490,61 +489,6 @@
       "delivering": "On a delivery",
       "offline": "Offline",
       "not_eligible": "Can’t take deliveries"
-    },
-    "banner": {
-      "hint": "Not shown in the customer app right now: banners were removed from the home page. Saved banners are kept here for later.",
-      "add": "Add banner",
-      "addTitle": "New banner",
-      "editTitle": "Edit banner",
-      "save": "Save banner",
-      "saved": "Banner saved",
-      "added": "Banner added",
-      "none": "No banners yet",
-      "noneBody": "Add one to promote a category or a store on the home page.",
-      "preview": "What customers see",
-      "title": "Title",
-      "description": "Description",
-      "promo": "Promotion label (optional)",
-      "promoPlaceholder": "e.g. 20% OFF",
-      "colour": "Colour",
-      "tones": {
-        "green": "Green",
-        "orange": "Orange (offers)"
-      },
-      "opens": "When tapped, open",
-      "opensName": "Opens {{name}}",
-      "targets": {
-        "none": "No link",
-        "category": "A category",
-        "store": "A store"
-      },
-      "choose": "Choose",
-      "storeHint": "Only customers inside this store’s service range see the banner.",
-      "from": "Show from (optional)",
-      "until": "Show until (optional)",
-      "dates": "{{from}} – {{until}}",
-      "active": "Show this banner to customers",
-      "removePhoto": "Remove photo",
-      "states": {
-        "live": "Live",
-        "scheduled": "Scheduled",
-        "ended": "Ended",
-        "inactive": "Off"
-      },
-      "showName": "Show {{name}}",
-      "editName": "Edit {{name}}",
-      "deleteName": "Delete {{name}}",
-      "shown": "{{name}} is on",
-      "hidden": "{{name}} is off",
-      "delete": "Delete",
-      "deleteTitle": "Delete “{{name}}”?",
-      "deleteBody": "It can’t be restored. To hide it for a while, switch it off instead.",
-      "deleted": "Banner deleted",
-      "v": {
-        "title": "Enter a title (2–60 characters).",
-        "date": "Use the format 2026-10-20.",
-        "target": "Choose what the banner opens."
-      }
     },
     "spentCompleted": "{{amount}} completed"
   },
@@ -909,8 +853,6 @@
     "bestDeals": "Best deals near you",
     "bestDealsSub": "Biggest price drops at stores around you",
     "browseAllStores": "Browse all stores",
-    "featured": "Featured this week",
-    "shopNow": "Shop now",
     "spotlight": "Stores in spotlight",
     "spotlightSub": "Kirana stores within walking distance",
     "profile": "Profile",

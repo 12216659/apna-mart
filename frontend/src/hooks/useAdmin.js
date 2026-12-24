@@ -57,11 +57,6 @@ export function useAdminCategories() {
   return useRefreshOnFocus(useQuery({ queryKey: [...key, 'categories'], queryFn: ({ signal }) => admin.getCategories({ signal }), enabled, staleTime: FRESH_MS }));
 }
 
-export function useAdminBanners() {
-  const { key, enabled } = useKey();
-  return useRefreshOnFocus(useQuery({ queryKey: [...key, 'banners'], queryFn: ({ signal }) => admin.getBanners({ signal }), enabled, staleTime: FRESH_MS }));
-}
-
 export function useAdminSettings() {
   const { key, enabled } = useKey();
   return useQuery({ queryKey: [...key, 'settings'], queryFn: ({ signal }) => admin.getSettings({ signal }), enabled }); // not reloaded on return: it would overwrite a half-filled form
@@ -77,7 +72,7 @@ export function useAdminMutations() {
   const { key } = useKey();
   // Something that no longer exists (a removed product whose page is still open) is not asked for again.
   const refreshAll = () => qc.invalidateQueries({ queryKey: key, predicate: (q) => q.state.error?.status !== 404 });
-  // What customers see on this device (home banners, store products) must not stay stale either.
+  // What customers see on this device (home page, store products) must not stay stale either.
   const refreshCatalogue = () => Promise.all([refreshAll(), ...['home', 'stores', 'storeProducts', 'storeProduct', 'search'].map((k) => qc.invalidateQueries({ queryKey: [k] }))]);
   return {
     // Partner: approve(id). Store: approve({ id, username }) → { application, credentials } (credentials shown once).
@@ -106,9 +101,6 @@ export function useAdminMutations() {
     setProductBlocked: useMutation({ mutationFn: ({ productId, blocked, reason }) => admin.setProductBlocked(productId, blocked, reason), onSettled: refreshCatalogue }),
     updateProduct: useMutation({ mutationFn: ({ id, ...patch }) => admin.updateProduct(id, patch), onSettled: refreshCatalogue }),
     removeProduct: useMutation({ mutationFn: ({ id, reason }) => admin.removeProduct(id, reason), onSettled: refreshCatalogue }),
-    saveBanner: useMutation({ mutationFn: admin.saveBanner, onSettled: refreshCatalogue }),
-    deleteBanner: useMutation({ mutationFn: admin.deleteBanner, onSettled: refreshCatalogue }),
-    moveBanner: useMutation({ mutationFn: ({ id, direction }) => admin.moveBanner(id, direction), onSuccess: (list) => qc.setQueryData([...key, 'banners'], list), onSettled: refreshCatalogue }),
     updateSettings: useMutation({ mutationFn: admin.updateSettings, onSuccess: (s) => qc.setQueryData([...key, 'settings'], s), onSettled: refreshAll }),
   };
 }

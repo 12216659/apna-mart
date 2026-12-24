@@ -20,7 +20,6 @@ const linking = {
       AdminDashboard: 'admin',
       AdminCustomers: 'admin/customers',
       AdminStores: 'admin/stores',
-      AdminBanners: 'admin/banners',
       AdminDelivery: 'admin/delivery',
       AdminProducts: 'admin/products',
       AdminReports: 'admin/reports',

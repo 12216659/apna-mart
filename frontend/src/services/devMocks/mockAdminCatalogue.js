@@ -1,76 +1,12 @@
-// DEV-ONLY fake admin endpoints for banners, products and photo uploads (docs/API_CONTRACT_DRAFT.md).
+// DEV-ONLY fake admin endpoints for products and photo uploads (docs/API_CONTRACT_DRAFT.md).
 // The real ones are in supabase/functions/api/admin.js; both run the same contract suites.
 import { fail, load, ok, save } from './mockAuth';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, familyOf, homeBanners, stockStatus, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, familyOf, stockStatus, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 
 const invalid = (fieldErrors) => fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
 const contains = (q, ...fields) => !q || fields.some((f) => String(f || '').toLowerCase().includes(String(q).toLowerCase()));
 const validImage = (url) => /^(data:image\/(jpeg|png|webp);base64,|https?:\/\/)/.test(String(url));
-
-// ---- banners ----
-const state = (b) => {
-  const now = Date.now();
-  if (b.isActive === false) return 'inactive';
-  if (b.endsAt && Date.parse(b.endsAt) <= now) return 'ended';
-  return b.startsAt && Date.parse(b.startsAt) > now ? 'scheduled' : 'live';
-};
-const bannerRow = (b, i) => ({
-  id: b.id,
-  title: b.title,
-  description: b.subtitle || '',
-  promoLabel: b.promoLabel || null,
-  imageUrl: b.imageUrl || devImage(b.id),
-  tone: b.tone,
-  target: { type: b.target?.type || 'none', id: b.target?.id ?? null, name: CATEGORY[b.target?.id]?.name ?? STORE[b.target?.id]?.name ?? null },
-  isActive: b.isActive !== false,
-  state: state(b),
-  startsAt: b.startsAt ?? null,
-  endsAt: b.endsAt ?? null,
-  sortOrder: i,
-});
-
-async function handleBanners(db, method, path, body) {
-  const list = homeBanners(db);
-  const all = () => list.map(bannerRow);
-  if (method === 'GET' && path === '/admin/banners') return ok(all());
-  const m = /^\/admin\/banners(?:\/([^/]+))?(\/move)?$/.exec(path);
-  if (!m) return null;
-  const i = list.findIndex((b) => b.id === m[1]);
-  if (m[1] && i < 0) return fail(404, 'NOT_FOUND', 'Banner not found.');
-
-  if (method === 'DELETE') {
-    list.splice(i, 1);
-    await save();
-    return ok({ id: m[1], deleted: true });
-  }
-  if (method === 'POST' && m[2]) {
-    const j = body.direction === 'up' ? i - 1 : i + 1;
-    if (j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
-    await save();
-    return ok(all());
-  }
-  if (!(method === 'POST' && !m[1]) && method !== 'PATCH') return null;
-  const b = m[1] ? { ...list[i] } : { id: `bn_${Date.now().toString(36)}${list.length}`, subtitle: '', tone: 'green', target: null, isActive: true };
-  const e = {};
-  if (!m[1] || 'title' in body) b.title = String(body.title || '').trim();
-  if (b.title.length < 2 || b.title.length > 60) e.title = 'Title must be 2–60 characters.';
-  if ('description' in body) b.subtitle = String(body.description || '').trim();
-  if ('promoLabel' in body) b.promoLabel = String(body.promoLabel || '').trim() || null;
-  if ('imageUrl' in body) b.imageUrl = body.imageUrl || null;
-  if (b.imageUrl && !validImage(b.imageUrl)) e.image = 'Upload the photo first.';
-  if ('tone' in body) b.tone = body.tone;
-  if ('target' in body) b.target = body.target?.type && body.target.type !== 'none' ? { type: body.target.type, id: body.target.id } : null;
-  if (b.target && !(b.target.type === 'store' ? STORE : CATEGORY)[b.target.id]) e.target = 'Choose what the banner opens.';
-  ['startsAt', 'endsAt'].forEach((k) => k in body && (b[k] = body[k] || null));
-  if (b.startsAt && b.endsAt && Date.parse(b.endsAt) <= Date.parse(b.startsAt)) e.endsAt = 'The end must be after the start.';
-  if ('isActive' in body) b.isActive = Boolean(body.isActive);
-  if (Object.keys(e).length) return invalid(e);
-  if (m[1]) list[i] = b;
-  else list.push(b);
-  await save();
-  return ok(bannerRow(b, list.indexOf(b)), m[1] ? 200 : 201);
-}
 
 // ---- products ----
 const live = () => Object.values(PRODUCT).filter((p) => !p.removed);
@@ -200,5 +136,5 @@ export async function handleAdminCatalogue(user, method, path, { body, query }, 
     if (body.base64.length * 0.75 > 5 * 1024 * 1024) return problem(413, 'FILE_TOO_LARGE', 'This photo is larger than 5 MB. Choose a smaller one.');
     return ok({ imageUrl: `data:${body.contentType};base64,${body.base64}` }, 201);
   }
-  return (await handleBanners(db, method, path, body)) || handleProducts(db, user, method, path, body, query, paginate);
+  return handleProducts(db, user, method, path, body, query, paginate);
 }

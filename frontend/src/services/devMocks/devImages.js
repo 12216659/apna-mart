@@ -3,8 +3,6 @@
 import { Asset } from 'expo-asset';
 
 const MODULES = {
-  bn_staples: require('../../../assets/dev-catalog/bn_staples.png'),
-  bn_veg: require('../../../assets/dev-catalog/bn_veg.png'),
   cat_bakery: require('../../../assets/dev-catalog/cat_bakery.png'),
   cat_bev: require('../../../assets/dev-catalog/cat_bev.png'),
   cat_dairy: require('../../../assets/dev-catalog/cat_dairy.png'),

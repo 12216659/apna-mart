@@ -131,28 +131,6 @@ const categories = async (db) =>
   (await db.q('select id, slug, name, image_url, is_new from app.categories where is_active order by sort_order, id')).map((c) => ({ id: c.id, slug: c.slug, name: c.name, imageUrl: c.image_url, isNew: c.is_new }));
 
 // ---------------------------------------------------------------- home
-/** Banners an admin has switched on, inside their dates, whose link works for this customer. */
-async function homeBanners(db, storeIds) {
-  const rows = await db.q(
-    `select b.* from app.banners b
-     where b.is_active and (b.starts_at is null or b.starts_at <= now()) and (b.ends_at is null or b.ends_at > now())
-       and (b.target_type = 'none'
-         or (b.target_type = 'category' and exists (select 1 from app.categories c where c.id = b.target_id and c.is_active))
-         or (b.target_type = 'store' and b.target_id in (select jsonb_array_elements_text($1::text::jsonb))))
-     order by b.sort_order, b.created_at limit 10`,
-    [json(storeIds)]
-  );
-  return rows.map((b) => ({
-    id: b.id,
-    title: b.title,
-    subtitle: b.description,
-    promoLabel: b.promo_label,
-    imageUrl: b.image_url,
-    tone: b.tone,
-    target: b.target_type === 'none' ? null : { type: b.target_type, id: b.target_id },
-  }));
-}
-
 async function home(db, at) {
   const p = params();
   const stores = await db.q(`select x.* from (${servingStores(p, at)}) x order by (x.availability = 'open') desc, x.distance`, p.values);
@@ -171,7 +149,6 @@ async function home(db, at) {
   // Today's biggest discounts (there is no price history yet to rank the last 5 days).
   const deals = await productList((t) => `(${t}.mrp - ${t}.price) / ${t}.mrp desc`, 'and l.mrp > l.price', 5);
   return ok({
-    banners: stores.length ? await homeBanners(db, stores.map((s) => s.id)) : [],
     categories: await categories(db),
     nearbyStores: stores.slice(0, 10).map(storeSummary),
     popularProducts: (await withSizes(db, popular)).map(storeProduct),

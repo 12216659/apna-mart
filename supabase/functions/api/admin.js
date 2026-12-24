@@ -28,7 +28,6 @@ async function dashboard(db) {
   const x = await db.one(`
     select (select count(*)::int from app.store_status) as stores, (select count(*)::int from app.store_status where is_live) as stores_active,
       (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null) as products, (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null and blocked_at is not null) as products_blocked,
-      (select count(*)::int from app.banners) as banners, (select count(*)::int from app.banners where is_active) as banners_active,
       (select count(*)::int from app.store_applications where status in ('pending', 'under_review')) as store_apps,
       (select count(*)::int from app.partner_applications where status = 'pending') as partner_apps,
       (select count(*)::int from app.range_requests where status = 'pending') as range_requests`);
@@ -40,75 +39,13 @@ async function dashboard(db) {
       stores: { total: x.stores, active: x.stores_active, suspended: x.stores - x.stores_active },
       partners: { total: u.partners, active: u.partners_active },
       products: { total: x.products, blocked: x.products_blocked },
-      banners: { total: x.banners, active: x.banners_active },
     },
     pending: { stores: x.store_apps, partners: x.partner_apps, rangeRequests: x.range_requests },
     queue: (await listApplications(db, { status: 'open' }, 10)).items,
   });
 }
 
-// ---------------------------------------------------------------- banners
-const bannerState = (b) => {
-  if (!b.is_active) return 'inactive';
-  if (b.ends_at && new Date(b.ends_at) <= new Date()) return 'ended';
-  return b.starts_at && new Date(b.starts_at) > new Date() ? 'scheduled' : 'live';
-};
-const bannerRow = (b) => ({
-  id: b.id,
-  title: b.title,
-  description: b.description,
-  promoLabel: b.promo_label,
-  imageUrl: b.image_url,
-  tone: b.tone,
-  target: { type: b.target_type, id: b.target_id, name: b.target_name ?? null },
-  isActive: b.is_active,
-  state: bannerState(b),
-  startsAt: iso(b.starts_at),
-  endsAt: iso(b.ends_at),
-  sortOrder: b.sort_order,
-  updatedAt: iso(b.updated_at),
-});
-const BANNER = `select b.*, coalesce((select name from app.categories where id = b.target_id and b.target_type = 'category'), (select name from app.stores where id = b.target_id and b.target_type = 'store')) as target_name from app.banners b`;
-const listBanners = async (db) => ok((await db.q(`${BANNER} order by b.sort_order, b.created_at, b.id`)).map(bannerRow));
-
-/** Validates the fields present (all of them when creating) and returns column values. */
-async function bannerValues(db, body, current = null) {
-  const e = {};
-  const row = {};
-  const has = (k) => k in body;
-  if (!current || has('title')) {
-    row.title = text(body.title);
-    if (row.title.length < 2 || row.title.length > 60) e.title = 'Title must be 2–60 characters.';
-  }
-  if (has('description')) row.description = text(body.description);
-  if (row.description?.length > 120) e.description = 'Keep it under 120 characters.';
-  if (has('promoLabel')) row.promo_label = text(body.promoLabel) || null;
-  if (row.promo_label?.length > 24) e.promoLabel = 'Keep it under 24 characters.';
-  if (has('imageUrl')) row.image_url = body.imageUrl || null;
-  if (row.image_url && !validImageUrl(row.image_url)) e.image = 'Upload the photo first.';
-  if (has('tone')) row.tone = body.tone;
-  if (row.tone !== undefined && !['green', 'orange'].includes(row.tone)) e.tone = 'Choose green or orange.';
-  if (has('target')) {
-    const type = body.target?.type || 'none';
-    const id = type === 'none' ? null : text(body.target?.id);
-    const table = { category: 'app.categories', store: 'app.stores' }[type];
-    if (type !== 'none' && (!table || !(await db.one(`select 1 as x from ${table} where id = $1`, [id])))) e.target = 'Choose what the banner opens.';
-    Object.assign(row, { target_type: type, target_id: id });
-  }
-  for (const [k, col] of [['startsAt', 'starts_at'], ['endsAt', 'ends_at']]) {
-    if (!has(k)) continue;
-    row[col] = body[k] ? new Date(body[k]) : null;
-    if (row[col] && Number.isNaN(row[col].getTime())) e[k] = 'Enter a valid date.';
-    else row[col] = row[col]?.toISOString() ?? null;
-  }
-  const starts = row.starts_at !== undefined ? row.starts_at : current?.starts_at;
-  const ends = row.ends_at !== undefined ? row.ends_at : current?.ends_at;
-  if (!e.startsAt && !e.endsAt && starts && ends && new Date(ends) <= new Date(starts)) e.endsAt = 'The end must be after the start.';
-  if (has('isActive')) row.is_active = Boolean(body.isActive);
-  return { row, problems: Object.keys(e).length ? e : null };
-}
-
-/** Swaps a row with its neighbour and renumbers the list (banners and categories). */
+/** Swaps a row with its neighbour and renumbers the list (categories). */
 async function move(db, table, id, direction) {
   const list = (await db.q(`select id from ${table} order by sort_order, id for update`)).map((r) => r.id);
   const i = list.indexOf(id);
@@ -116,44 +53,6 @@ async function move(db, table, id, direction) {
   if (i >= 0 && j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
   await db.q(`update ${table} t set sort_order = x.n from (select value as id, ordinality::int as n from jsonb_array_elements_text($1::text::jsonb) with ordinality) x where t.id = x.id and t.sort_order <> x.n`, [json(list)]);
 }
-
-async function handleBanners(c, admin) {
-  const { db, method, path, body } = c;
-  if (path === '/admin/banners' && method === 'GET') return listBanners(db);
-  if (path === '/admin/banners' && method === 'POST') {
-    const { row, problems } = await bannerValues(db, body);
-    if (problems) return invalid(problems);
-    const id = newId('bn');
-    const cols = Object.keys(row);
-    await db.q(`insert into app.banners (id, sort_order, ${cols.join(', ')}) select $1, coalesce(max(sort_order), 0) + 1, ${cols.map((k, i) => `$${i + 2}::${BANNER_TYPES[k] || 'text'}`).join(', ')} from app.banners`, [id, ...Object.values(row)]);
-    await audit(db, admin.id, 'banner_create', 'banner', id, { title: row.title });
-    return ok(bannerRow(await db.one(`${BANNER} where b.id = $1`, [id])), 201);
-  }
-  const m = /^\/admin\/banners\/([^/]+)(\/move)?$/.exec(path);
-  if (!m) return null;
-  const id = decodeURIComponent(m[1]);
-  const b = await db.one('select * from app.banners where id = $1', [id]);
-  if (!b) return notFound('Banner not found.');
-  if (method === 'POST' && m[2]) {
-    await move(db, 'app.banners', id, body.direction);
-    return listBanners(db);
-  }
-  if (method === 'PATCH' && !m[2]) {
-    const { row, problems } = await bannerValues(db, body, b);
-    if (problems) return invalid(problems);
-    const cols = Object.keys(row);
-    if (cols.length) await db.q(`update app.banners set updated_at = now(), ${cols.map((k, i) => `${k} = $${i + 2}`).join(', ')} where id = $1`, [id, ...Object.values(row)]);
-    await audit(db, admin.id, 'banner_update', 'banner', id, { fields: cols });
-    return ok(bannerRow(await db.one(`${BANNER} where b.id = $1`, [id])));
-  }
-  if (method === 'DELETE' && !m[2]) {
-    await db.q('delete from app.banners where id = $1', [id]);
-    await audit(db, admin.id, 'banner_delete', 'banner', id, { title: b.title });
-    return ok({ id, deleted: true });
-  }
-  return null;
-}
-const BANNER_TYPES = { is_active: 'boolean', starts_at: 'timestamptz', ends_at: 'timestamptz' };
 
 // ---------------------------------------------------------------- products
 const DUPLICATE = `exists (select 1 from app.products d where d.id <> p.id and d.deleted_at is null and lower(d.name) = lower(p.name) and lower(d.unit_label) = lower(p.unit_label))`;
@@ -452,8 +351,8 @@ export async function handleAdmin(c) {
   if (method === 'GET' && path === '/admin/dashboard') return dashboard(db);
   if (method === 'GET' && path === '/admin/reports') return reports(db, query);
   if (path === '/admin/settings') return handleSettings(c, admin);
-  if (method === 'POST' && path === '/admin/uploads/image') return uploadImage(c, c.body.folder === 'banners' ? 'banners' : 'products/catalogue');
-  for (const handle of [handleAdminApplications, handleAdminRange, handleAccounts, handleStores, handleBanners, handleProducts, handleCategories, handleOrder, handleAdminSupport]) {
+  if (method === 'POST' && path === '/admin/uploads/image') return uploadImage(c, 'products/catalogue');
+  for (const handle of [handleAdminApplications, handleAdminRange, handleAccounts, handleStores, handleProducts, handleCategories, handleOrder, handleAdminSupport]) {
     const response = await handle(c, admin);
     if (response) return response;
   }

@@ -58,7 +58,6 @@ function Stats({ s, navigation }) {
       <Stat icon="storefront-outline" label={t('admin.dash.shops')} value={s.stores.total} lines={[[active, s.stores.active], [t('admin.dash.hiddenShops'), s.stores.suspended, true]]} onPress={go('AdminStores', { tab: 'stores' })} testID="stat-stores" />
       <Stat icon="bicycle-outline" label={t('admin.delivery')} value={s.partners.total} lines={[[active, s.partners.active]]} onPress={go('AdminDelivery', { tab: 'active' })} testID="stat-partners" />
       <Stat icon="pricetags-outline" label={t('admin.prod.tab')} value={s.products.total} lines={[[t('admin.dash.hidden'), s.products.blocked, true]]} onPress={go('AdminProducts', { tab: 'products' })} testID="stat-products" />
-      <Stat icon="images-outline" label={t('admin.banners')} value={s.banners.total} lines={[[active, s.banners.active]]} onPress={go('AdminBanners')} testID="stat-banners" />
     </View>
   );
 }

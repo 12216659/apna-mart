@@ -4,7 +4,6 @@ export { default as AuthLayout } from './AuthLayout';
 export { default as AccountLinks } from './AccountLinks';
 export { default as Avatar } from './Avatar';
 export { default as Badge } from './Badge';
-export { default as BannerCarousel } from './BannerCarousel';
 export { default as BottomSheet } from './BottomSheet';
 export { default as Button } from './Button';
 export { default as Card } from './Card';

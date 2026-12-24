@@ -14,7 +14,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 5 | Login | all | F2 | — | auth | ☑ |
 | 6 | Signup | customer | F2 | — | auth, username check | ☑ |
 | 7 | Phone OTP | all | F2 | — | auth otp | ☑ |
-| 8 | Home | customer | F4 | **C** | stores/nearby, categories, banners, popular products | ☑ |
+| 8 | Home | customer | F4 | **C** | stores/nearby, categories, popular products | ☑ |
 | 9 | Search | customer | F4 | C search bar | search, suggestions | ☑ |
 | 10 | Categories | customer | F4 | **L** masonry | categories | ☑ |
 | 11 | Nearby Stores | customer | F4 | C store rows | stores/nearby | ☑ |
@@ -53,7 +53,6 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 42 | Customers | admin | F10 | — | admin/customers | ☑ |
 | 43 | Shopkeepers & stores | admin | F10 | — | admin/shopkeepers, stores, applications | ☑ |
 | 44 | Products & categories | admin | F10b | — | admin/products, categories | ☑ (edit, hide, remove) |
-| 45 | Banners | admin | F10 | — | admin/banners | ☑ (the live orders list was removed; single orders open from a person or store) |
 | 46 | Delivery | admin | F10 | — | admin/delivery | ☑ |
 | 47 | Commissions | admin | F10 | — | admin/commissions | ☑ (in Settings + Reports) |
 | 48 | Reports | admin | F10 | — | reports | ☑ |

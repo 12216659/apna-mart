@@ -16,7 +16,6 @@ if (process.argv.includes('--sample')) {
   runSql(`${readFileSync(new URL('../seed/catalogue.sql', import.meta.url), 'utf8')}
 update app.products set image_url = '${base}/' || id || '.png' where image_url is null and owner_store_id is null;
 update app.categories set image_url = '${base}/' || id || '.png' where image_url is null;
-update app.banners set image_url = '${base}/' || id || '.png' where id in ('bn_veg', 'bn_staples') and image_url is null;
 update app.stores set logo_url = '${base}/' || id || '_logo.png', cover_url = '${base}/' || id || '_cover.png' where id like 'st\\_dev%' and logo_url is null;`);
 }
 const res = await fetch(`${API_URL}/categories`);

@@ -1,4 +1,4 @@
-// DEV-ONLY catalogue for the mock backend: categories, products, banners and per-store
+// DEV-ONLY catalogue for the mock backend: categories, products and per-store
 // prices/stock. Values are illustrative sample data for development screens only.
 import { SEED_STORES } from './seedStores';
 
@@ -55,11 +55,6 @@ export const SEED_PRODUCTS = P.map(([id, categoryId, name, brand, unitLabel, bas
   mrp,
   description: `${brand ? `${brand} ` : ''}${name}, ${unitLabel}. Sample product description for development.`,
 }));
-
-export const SEED_BANNERS = [
-  { id: 'bn_veg', title: 'Fresh vegetables daily', subtitle: 'From kirana stores near you', imageUrl: null, tone: 'green', target: { type: 'category', id: 'cat_veg' } },
-  { id: 'bn_staples', title: 'Stock up on staples', subtitle: 'Atta, rice & dal at store prices', imageUrl: null, tone: 'orange', target: { type: 'category', id: 'cat_staples' } },
-];
 
 export const POPULAR_SEARCHES = ['milk', 'tomato', 'atta', 'eggs', 'bread', 'onion'];
 

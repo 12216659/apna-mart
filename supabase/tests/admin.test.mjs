@@ -1,4 +1,4 @@
-// Admin API: access control, statistics, banners, products, categories, people lists.
+// Admin API: access control, statistics, products, categories, people lists.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { HOME, PNG, placeOrder, start } from './helpers.mjs';
@@ -18,11 +18,6 @@ const admin = (method, path, o = {}) => api.call(method, path, { token: t.admin,
 
 const ADMIN_ROUTES = [
   ['GET', '/admin/dashboard'],
-  ['GET', '/admin/banners'],
-  ['POST', '/admin/banners'],
-  ['PATCH', '/admin/banners/bn_veg'],
-  ['DELETE', '/admin/banners/bn_veg'],
-  ['POST', '/admin/banners/bn_veg/move'],
   ['POST', '/admin/uploads/image'],
   ['GET', '/admin/products'],
   ['GET', '/admin/products/p_milk'],
@@ -84,10 +79,8 @@ test('dashboard figures come from the database', async () => {
     stores: { total: 4, active: 4, suspended: 0 },
     partners: { total: 1, active: 1 },
     products: { total: 28, blocked: 0 },
-    banners: { total: 2, active: 2 },
   });
   for (const id of ['usr_shop_dev', 'usr_rider_dev', 'usr_customer_dev']) await admin('POST', `/admin/users/${id}/suspend`, { body: { suspended: true, reason: 'Policy check' } });
-  await admin('POST', '/admin/banners', { body: { title: 'New', isActive: false } });
   await admin('POST', '/admin/products/p_milk/block', { body: { blocked: true, reason: 'Wrong label' } });
   await admin('POST', '/admin/products/p_curd/remove', { body: { reason: 'Duplicate' } });
   const now = (await admin('GET', '/admin/dashboard')).data.stats;
@@ -95,52 +88,14 @@ test('dashboard figures come from the database', async () => {
   assert.deepEqual(now.stores, { total: 4, active: 3, suspended: 1 });
   assert.deepEqual(now.partners, { total: 1, active: 0 });
   assert.deepEqual(now.products, { total: 27, blocked: 1 });
-  assert.deepEqual(now.banners, { total: 3, active: 2 });
 });
 
-const homeBanners = async () => (await api.call('GET', '/home', { query: HOME })).data.banners;
-
-test('banners: create with a photo, edit, reorder, switch off, delete – each change reaches the customer home page', async () => {
-  const upload = await admin('POST', '/admin/uploads/image', { body: { contentType: 'image/png', base64: PNG, folder: 'banners' } });
-  assert.equal(upload.status, 201);
-  const made = await admin('POST', '/admin/banners', {
-    body: { title: 'Festival offers', description: 'Up to 20% off', promoLabel: '20% OFF', tone: 'orange', imageUrl: upload.data.imageUrl, target: { type: 'store', id: 'st_dev2' }, isActive: true },
-  });
-  assert.equal(made.status, 201, JSON.stringify(made.error));
-  const id = made.data.id;
-  let shown = await homeBanners();
-  assert.deepEqual(shown.at(-1), { id, title: 'Festival offers', subtitle: 'Up to 20% off', promoLabel: '20% OFF', imageUrl: upload.data.imageUrl, tone: 'orange', target: { type: 'store', id: 'st_dev2' } });
-
-  await admin('PATCH', `/admin/banners/${id}`, { body: { title: 'Diwali offers', target: { type: 'none' } } });
-  for (let i = 0; i < 3; i += 1) await admin('POST', `/admin/banners/${id}/move`, { body: { direction: 'up' } }); // the third changes nothing
-  shown = await homeBanners();
-  assert.deepEqual([shown[0].title, shown[0].target, shown.length], ['Diwali offers', null, 3]);
-
-  await admin('PATCH', `/admin/banners/${id}`, { body: { isActive: false } });
-  assert.deepEqual((await homeBanners()).map((b) => b.id), ['bn_veg', 'bn_staples']);
-  await admin('DELETE', `/admin/banners/${id}`);
-  assert.equal((await admin('GET', '/admin/banners')).data.length, 2);
-  assert.equal((await admin('PATCH', `/admin/banners/${id}`, { body: { title: 'Back' } })).status, 404);
-});
-
-test('banners follow their dates and hide links that lead nowhere', async () => {
-  const at = (days) => new Date(Date.now() + days * 86400000).toISOString();
-  const make = async (body) => (await admin('POST', '/admin/banners', { body })).data;
-  const scheduled = await make({ title: 'Next week', startsAt: at(7) });
-  const ended = await make({ title: 'Last week', startsAt: at(-7), endsAt: at(-1) });
-  const running = await make({ title: 'This week', startsAt: at(-1), endsAt: at(1) });
-  assert.deepEqual([scheduled.state, ended.state, running.state], ['scheduled', 'ended', 'live']);
-  assert.deepEqual((await homeBanners()).map((b) => b.title).slice(2), ['This week']);
-  await admin('PATCH', '/admin/categories/cat_veg', { body: { isActive: false } });
-  assert.ok(!(await homeBanners()).some((b) => b.id === 'bn_veg'));
-});
-
-test('banner input is checked', async () => {
-  const bad = async (body) => Object.keys((await admin('POST', '/admin/banners', { body })).error.fieldErrors);
-  assert.deepEqual(await bad({}), ['title']);
-  assert.deepEqual(await bad({ title: 'x'.repeat(61), description: 'x'.repeat(121), promoLabel: 'x'.repeat(25), tone: 'red', imageUrl: 'javascript:alert(1)', target: { type: 'store', id: 'nope' } }), ['title', 'description', 'promoLabel', 'image', 'tone', 'target']);
-  assert.deepEqual(await bad({ title: 'Dates', startsAt: '2026-05-02', endsAt: '2026-05-01' }), ['endsAt']);
-  assert.deepEqual(await bad({ title: 'Dates', startsAt: 'soon' }), ['startsAt']);
+test('banners are gone from the home page, the dashboard and the admin routes', async () => {
+  const home = await api.call('GET', '/home', { query: HOME });
+  assert.equal(home.status, 200);
+  assert.ok(!('banners' in home.data));
+  assert.ok(home.data.categories.length && home.data.nearbyStores.length);
+  assert.equal((await admin('GET', '/admin/banners')).status, 404);
 });
 
 test('uploads: only real JPG, PNG and WebP photos up to 5 MB', async () => {

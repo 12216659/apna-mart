@@ -6,7 +6,7 @@
 // commission and partner payout used everywhere else.
 import { fail, load, maskPhone, ok, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, homeBanners, onePerProduct, platformSettings, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, SERVICE_RANGE_OPTIONS, STORE, categoryList, onePerProduct, platformSettings, syncCatalog } from './mockCatalog';
 import { handleAdminCatalogue, isFirstSize } from './mockAdminCatalogue';
 import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
 import { deliveryView } from './mockOrders';
@@ -197,7 +197,6 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     const stores = Object.values(STORE).map((s) => storeRow(db, s));
     const liveStores = stores.filter((s) => s.isLive).length;
     const products = Object.values(PRODUCT).filter((p) => !p.removed && isFirstSize(p));
-    const banners = homeBanners(db);
     return ok({
       stats: {
         users: { total: people.length, active: people.filter((u) => statusOf(u) === 'active').length, suspended: people.filter((u) => u.suspended).length },
@@ -206,7 +205,6 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
         stores: { total: stores.length, active: liveStores, suspended: stores.length - liveStores },
         partners: { total: accounts('delivery', 'active', 'suspended'), active: accounts('delivery', 'active') },
         products: { total: products.length, blocked: products.filter((p) => db.productBlocks[p.id]).length },
-        banners: { total: banners.length, active: banners.filter((b) => b.isActive !== false).length },
       },
       pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db) },
       queue: queue.slice(0, 10),

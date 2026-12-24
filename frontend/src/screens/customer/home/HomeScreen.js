@@ -1,7 +1,7 @@
 // Customer Home (identity v3, modelled on the quick-commerce reference video): green header with the
 // shopping location and store count, a pinned search bar + category tab strip, a hero with the
-// auto-scrolling top deals of the last 5 days beside four category tiles, offer chips, a warm "best deals" rail, the category grid,
-// featured promo cards, stores in spotlight and a brand sign-off. Everything comes from GET /home for
+// auto-scrolling top deals of the last 5 days beside four category tiles, a warm "best deals" rail, the category grid,
+// stores in spotlight and a brand sign-off. Everything comes from GET /home for
 // the selected point – no ETAs, ratings, sale names or stock are invented.
 import { useMemo } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';

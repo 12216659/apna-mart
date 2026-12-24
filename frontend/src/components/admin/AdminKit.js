@@ -232,7 +232,7 @@ export function ReasonSheet({ visible, title, body, confirmLabel, presets = [], 
   );
 }
 
-/** Small product / banner picture for a ledger row. */
+/** Small product picture for a ledger row. */
 export function Thumb({ uri, wide = false, icon = 'image-outline' }) {
   return (
     <View style={[styles.thumb, wide && styles.thumbWide]}>

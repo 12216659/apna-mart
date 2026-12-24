@@ -72,7 +72,7 @@ Stack
 
 **DeliveryNavigator:** PendingApproval | Tabs: Dashboard · Assigned · History · Profile + stack: AssignmentDetails · Navigation · PickupConfirm · DeliveryOtpEntry · CompletionResult
 
-**AdminNavigator (responsive):** Drawer (permanent sidebar ≥ 1024 px, slide-in < 1024 px): Dashboard · Banners · Products & Categories · Shopkeepers · Delivery partners · Customers · Reports · Settings + detail pages (user, store, product, application, single order).
+**AdminNavigator (responsive):** Drawer (permanent sidebar ≥ 1024 px, slide-in < 1024 px): Dashboard · Products & Categories · Shopkeepers · Delivery partners · Customers · Reports · Settings + detail pages (user, store, product, application, single order).
 
 `linking.js`: `apnamart://order/:id`, `apnamart://store/:id`, `apnamart://product/:id`, web paths for admin. Push-notification taps resolve through the same linking config and are ignored if the target belongs to another role.
 

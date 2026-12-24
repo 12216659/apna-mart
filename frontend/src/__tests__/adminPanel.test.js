@@ -9,7 +9,6 @@ import * as auth from '../services/authService';
 import * as admin from '../services/adminService';
 import * as addresses from '../services/addressService';
 import * as cart from '../services/cartService';
-import * as catalog from '../services/catalogService';
 import * as orders from '../services/orderService';
 import * as rider from '../services/deliveryService';
 import * as shop from '../services/shopService';
@@ -20,7 +19,6 @@ import { DEV_PASSWORD } from '../services/devMocks/seed';
 import { AuthProvider } from '../context/AuthContext';
 import { LanguageProvider } from '../context/LanguageContext';
 import { ToastProvider } from '../components/common';
-import AdminBannersScreen, { dayToIso } from '../screens/admin/AdminBannersScreen';
 import AdminCatalogueScreen from '../screens/admin/AdminCatalogueScreen';
 import AdminProductScreen from '../screens/admin/AdminProductScreen';
 import { AdminUserDetailScreen } from '../screens/admin/AdminDetailScreens';
@@ -31,12 +29,10 @@ jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-nav
 jest.setTimeout(90000);
 
 const STORE = 'st_dev2'; // shop_dev's store
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const as = async (who) => {
   await auth.logout().catch(() => {});
   return auth.login({ identifier: who, password: DEV_PASSWORD });
 };
-const home = () => catalog.getHome(DEV_AREA);
 const { getShopkeepers: shopkeepers, getPartners: partners, getCustomers: customers } = admin;
 const person = async (list, q) => (await list({ q })).items[0];
 
@@ -67,41 +63,17 @@ beforeEach(async () => {
   await auth.logout().catch(() => {});
 });
 
-describe('banners', () => {
-  it('add, edit, reorder, switch off, schedule and delete all reach the customer home page', async () => {
+describe('access', () => {
+  it('checks photos and refuses everyone but admins', async () => {
     await as('admin_dev');
-    const { imageUrl } = await admin.uploadImage({ base64: PNG, contentType: 'image/png', folder: 'banners' });
-    const b = await admin.saveBanner({ title: 'Diwali offers', description: 'Sweets and snacks', promoLabel: '20% OFF', tone: 'orange', imageUrl, target: { type: 'store', id: STORE }, isActive: true });
-    expect(b).toMatchObject({ state: 'live', target: { type: 'store', id: STORE, name: expect.any(String) } });
-    expect((await home()).banners.at(-1)).toMatchObject({ title: 'Diwali offers', subtitle: 'Sweets and snacks', promoLabel: '20% OFF', imageUrl, target: { type: 'store', id: STORE } });
-
-    await admin.moveBanner(b.id, 'up');
-    await admin.moveBanner(b.id, 'up');
-    await admin.saveBanner({ id: b.id, title: 'Festive offers' });
-    expect((await home()).banners[0].title).toBe('Festive offers');
-
-    await admin.saveBanner({ id: b.id, isActive: false });
-    expect((await home()).banners.map((x) => x.id)).not.toContain(b.id);
-    expect(await admin.saveBanner({ id: b.id, isActive: true, startsAt: new Date(Date.now() + 86400000).toISOString() })).toMatchObject({ state: 'scheduled' });
-    expect((await home()).banners.map((x) => x.id)).not.toContain(b.id);
-
-    await admin.deleteBanner(b.id);
-    expect(await admin.getBanners()).toHaveLength(2);
-    await expect(admin.deleteBanner(b.id)).rejects.toMatchObject({ status: 404 });
-  });
-
-  it('validates input and refuses everyone but admins', async () => {
-    await as('admin_dev');
-    await expect(admin.saveBanner({ title: 'x' })).rejects.toMatchObject({ fieldErrors: { title: expect.any(String) } });
-    await expect(admin.saveBanner({ title: 'Bad link', target: { type: 'category', id: 'nope' } })).rejects.toMatchObject({ fieldErrors: { target: expect.any(String) } });
-    await expect(admin.uploadImage({ base64: 'aGk=', contentType: 'text/html', folder: 'banners' })).rejects.toMatchObject({ fieldErrors: { image: expect.any(String) } });
+    await expect(admin.uploadImage({ base64: 'aGk=', contentType: 'text/html' })).rejects.toMatchObject({ fieldErrors: { image: expect.any(String) } });
     for (const who of ['customer_dev', 'shop_dev', 'rider_dev']) {
       await as(who);
-      for (const call of [() => admin.getBanners(), () => admin.saveBanner({ title: 'Hacked' }), () => admin.getProducts(), () => admin.removeProduct('p_milk', 'because'), () => admin.getShopkeepers(), () => admin.setSuspended('x', true, 'because')])
+      for (const call of [() => admin.getProducts(), () => admin.removeProduct('p_milk', 'because'), () => admin.getShopkeepers(), () => admin.setSuspended('x', true, 'because')])
         await expect(call()).rejects.toMatchObject({ status: 403 });
     }
     await auth.logout();
-    await expect(admin.getBanners()).rejects.toMatchObject({ status: 401 });
+    await expect(admin.getProducts()).rejects.toMatchObject({ status: 401 });
   });
 });
 
@@ -202,27 +174,6 @@ describe('screens', () => {
     return navigation;
   };
 
-  it('banner form adds a banner; the switch takes one off the home page', async () => {
-    await as('admin_dev');
-    await show(AdminBannersScreen);
-    await press('banner-add');
-    await press('banner-save'); // empty → error, nothing saved
-    expect(screen.getByText('Enter a title (2–60 characters).')).toBeTruthy();
-    await act(async () => {
-      fireEvent.changeText(screen.getByTestId('banner-title'), 'Weekend deals');
-    });
-    await press('banner-save');
-    const added = await until(() => screen.queryAllByText('Weekend deals').length && screen.queryByTestId('banner-title') === null);
-    expect(added).toBeTruthy();
-    const b = (await admin.getBanners()).find((x) => x.title === 'Weekend deals');
-    expect((await home()).banners.map((x) => x.title)).toContain('Weekend deals');
-    await act(async () => {
-      fireEvent(await until(() => screen.queryByTestId(`banner-toggle-${b.id}`)), 'valueChange', false);
-    });
-    await settle(1200);
-    expect((await home()).banners.map((x) => x.title)).not.toContain('Weekend deals');
-  });
-
   it('product list opens a product and filters by category', async () => {
     await as('admin_dev');
     const nav = await show(AdminCatalogueScreen, { tab: 'products' });
@@ -304,12 +255,5 @@ describe('screens', () => {
     expect(await until(() => screen.queryByTestId('user-reinstate'))).toBeTruthy();
     expect(screen.getByText('Account status history')).toBeTruthy();
     expect((await admin.getUser(keeper.id)).status).toBe('suspended');
-  });
-
-  it('reads banner dates strictly', () => {
-    expect(dayToIso('')).toBeNull();
-    expect(dayToIso('2026-02-31')).toBeUndefined();
-    expect(dayToIso('20-10-2026')).toBeUndefined();
-    expect(new Date(dayToIso('2026-10-20', true)).getDate()).toBe(20);
   });
 });

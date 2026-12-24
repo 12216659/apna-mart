@@ -40,7 +40,7 @@ function EditSheet({ product, part = 'all', onClose }) {
   const fields = TEXT_FIELDS.filter((k) => part === 'all' || SIZE_FIELDS.includes(k) === (part === 'size'));
   const withMrp = part !== 'shared';
   const withDetails = part !== 'size';
-  const { pickImage, uploading, imageError } = useImageUpload((file) => adminService.uploadImage({ ...file, folder: 'products' }), (imageUrl) => set({ imageUrl }));
+  const { pickImage, uploading, imageError } = useImageUpload(adminService.uploadImage, (imageUrl) => set({ imageUrl }));
 
   const save = async () => {
     const mrp = Number(f.mrp);

@@ -55,7 +55,6 @@ It contains three phone mock-ups (a grocery app concept). Each is described belo
 - **Headline:** "Find Your Daily Grocery" – white, bold, ~20 pt, 2 lines.
 - **Hero image:** cut-out vegetable photo sitting on the bottom edge of the green header, bleeding slightly over it (depth effect).
 - **Category grid:** 4 columns, square tiles (~72 px) with **pastel backgrounds, radius ~12 px**, product image inside, label centred under the tile (~12 pt). Badges on tiles: red **"New"** pill (top-right) and a black pill with **cart icon + count** (item already in cart).
-- **Promo banner carousel:** horizontal, wide rounded cards (radius ~14), next card peeks from the right edge.
 - **Section header:** "Stores to help you save" (bold ~18 pt) + right-aligned "Show all" (secondary text, small).
 - **Store row:** circular logo on light background, store name (semi-bold ~16 pt), green **bolt icon + "Delivery by 10:00am"**, then "· distance · price level"; below, tag chips: **"In-store price"** (yellow/orange highlight) and **"Low prices"** (grey text chip).
 - **Bottom navigation:** same as left phone, with top-rounded corners and a soft shadow.
