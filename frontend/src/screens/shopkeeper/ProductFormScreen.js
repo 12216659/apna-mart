@@ -266,6 +266,7 @@ export default function ProductFormScreen({ navigation, route }) {
       )}
 
       {isCustom && several ? description : null}
+      {isCustom ? <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={several ? sizes.fields.map((_, i) => `sizes.${i}.unitLabel`) : ['unitLabel']} /> : null}
       {creating ? (
         <View style={styles.mode}>
           <AppText variant="label">{t('shop.sizes.mode')}</AppText>
@@ -279,7 +280,6 @@ export default function ProductFormScreen({ navigation, route }) {
           />
         </View>
       ) : null}
-      {isCustom && several ? <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={sizes.fields.map((_, i) => `sizes.${i}.unitLabel`)} /> : null}
       {several ? (
         <SizesEditor
           control={control}
@@ -306,7 +306,6 @@ export default function ProductFormScreen({ navigation, route }) {
           {isCustom ? (
             <>
               {description}
-              <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={['unitLabel']} />
               <UnitField control={control} name="unitLabel" measure={measure} testID="pf-unit" />
             </>
           ) : null}
