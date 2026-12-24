@@ -192,7 +192,7 @@ export default function ShopDashboardScreen({ navigation }) {
           </View>
           <View style={[styles.stats, styles.gapSm]}>
             <Stat icon="notifications-outline" tone={colors.accent} tint={colors.accentTint} label={t('shop.dash.newOrders')} value={d.newOrders} onPress={() => openOrders('new')} testID="stat-new" />
-            <Stat icon="time-outline" label={t('shop.dash.activeOrders')} value={d.activeOrders} onPress={() => openOrders('active')} />
+            <Stat icon="time-outline" label={t('shop.dash.activeOrders')} value={d.activeOrders} onPress={() => openOrders('active')} testID="stat-active" />
           </View>
 
           <SectionHeader title={t('shop.dash.newToAccept')} actionLabel={d.newOrders ? t('common.seeAll') : undefined} onAction={d.newOrders ? () => openOrders('new') : undefined} />

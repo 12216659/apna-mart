@@ -1,6 +1,5 @@
 // Shop orders (F7): New / Active / Completed / Cancelled tabs from GET /shopkeeper/orders.
 // "New" refreshes every 20 s until push/socket arrive in F11.
-import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
@@ -24,13 +23,8 @@ function shopDetail(o, t, lang) {
 export default function ShopOrdersScreen({ navigation, route }) {
   const { t } = useTranslation();
   const { lang } = useLanguage();
-  const [tab, setTab] = useState(SHOP_ORDER_TABS.includes(route.params?.tab) ? route.params.tab : 'new');
-  // The dashboard can ask for a tab; follow it when the param changes (render-time adjustment).
-  const [lastParam, setLastParam] = useState(route.params?.tab);
-  if (route.params?.tab !== lastParam) {
-    setLastParam(route.params?.tab);
-    if (SHOP_ORDER_TABS.includes(route.params?.tab)) setTab(route.params.tab);
-  }
+  // The open tab lives in the route, so the dashboard's cards always land on theirs, whatever was open before.
+  const tab = SHOP_ORDER_TABS.includes(route.params?.tab) ? route.params.tab : 'new';
   const orders = useShopOrders(tab);
   const list = flattenPages(orders.data);
 
@@ -39,7 +33,7 @@ export default function ShopOrdersScreen({ navigation, route }) {
       <Header title={t('shop.orders.title')} />
       <SegmentedTabs
         value={tab}
-        onChange={setTab}
+        onChange={(key) => navigation.setParams({ tab: key })}
         tabs={SHOP_ORDER_TABS.map((key) => ({
           key,
           label: t(`shop.orders.tabs.${key}`),

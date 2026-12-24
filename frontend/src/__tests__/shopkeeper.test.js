@@ -1,5 +1,6 @@
 // F7: shopkeeper API rules (dev mock, draft contract), helpers, and key screens.
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { useState } from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -26,6 +27,7 @@ import ShopDashboardScreen from '../screens/shopkeeper/ShopDashboardScreen';
 import ShopProductsScreen from '../screens/shopkeeper/ShopProductsScreen';
 import { rangeFor } from '../screens/shopkeeper/EarningsScreen';
 import { toSettingsForm, toStorePatch } from '../screens/shopkeeper/StoreSettingsScreen';
+import ShopOrdersScreen from '../screens/shopkeeper/ShopOrdersScreen';
 import ProductFormScreen, { productPayload } from '../screens/shopkeeper/ProductFormScreen';
 import { productSchema, shopApplicationSchema, storeSettingsSchema } from '../validation/shopSchemas';
 
@@ -289,6 +291,33 @@ describe('new orders on the shop home', () => {
     await waitFor(() => expect(screen.getByLabelText('Notifications, 1 unread')).toBeTruthy(), { timeout: 8000 });
     await press(screen.getByTestId('shop-notifications'));
     expect(nav.navigate).toHaveBeenCalledWith('Notifications');
+  });
+
+  it('the New orders and In progress cards always open their own list, whatever tab was open before', async () => {
+    await asShop();
+    // Dashboard and Orders, switching like the tab bar does.
+    const Shop = () => {
+      const [at, setAt] = useState({ name: 'ShopDashboard' });
+      const navigation = { navigate: (name, params) => setAt({ name, params }), setParams: (params) => setAt((x) => ({ ...x, params: { ...x.params, ...params } })) };
+      const [lastOrders, setLastOrders] = useState();
+      if (at.name === 'ShopOrders' && at !== lastOrders) setLastOrders(at);
+      return (
+        <>
+          <ShopDashboardScreen navigation={navigation} />
+          {lastOrders ? <ShopOrdersScreen navigation={navigation} route={lastOrders} /> : null}
+        </>
+      );
+    };
+    await render(<Shop />, { wrapper: providers });
+    const opened = () => screen.getAllByRole('tab').filter((x) => x.props.accessibilityState.selected).map((x) => within(x).getByText(/./).props.children);
+    for (const [card, label] of [['stat-new', 'New'], ['stat-active', 'Active']]) {
+      await press(await screen.findByTestId(card, {}, { timeout: 8000 }));
+      expect(opened()).toEqual([label]);
+      await press(screen.getByRole('tab', { name: 'Completed' }));
+      expect(opened()).toEqual(['Completed']);
+      await press(screen.getByTestId(card));
+      expect(opened()).toEqual([label]);
+    }
   });
 
   it('shows no strip when no orders are waiting', async () => {
