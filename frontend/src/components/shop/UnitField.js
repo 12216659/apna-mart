@@ -8,7 +8,7 @@ import { SelectField } from '../common';
 import { MEASURES } from '../../config/constants';
 
 /** `measure`: 'weight' | 'volume' | 'count' | ''. `taken`: sizes the product's other rows use. `onceTouched` as in FormField. */
-export default function UnitField({ control, name, measure, taken = [], onceTouched = false, testID }) {
+export default function UnitField({ control, name, measure, taken = [], onceTouched = false, disabled = false, testID }) {
   const { t } = useTranslation();
   const {
     field: { value, onChange, onBlur },
@@ -27,7 +27,7 @@ export default function UnitField({ control, name, measure, taken = [], onceTouc
       options={labels.map((u) => ({ value: u, label: u }))}
       onSelect={onChange}
       onClose={onBlur}
-      disabled={!list.length}
+      disabled={disabled || !list.length}
       placeholder={list.length ? t('shop.form.unitChoose') : t('shop.form.measureFirst')}
       searchPlaceholder={t('shop.form.unitSearch')}
       error={message}

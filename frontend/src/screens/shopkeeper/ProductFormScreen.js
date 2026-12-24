@@ -1,6 +1,6 @@
 // Add / edit a shop product (F7). params: { id? }.
-// Catalogue products: only price, MRP, low-stock alert and visibility are editable here (details
-// are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
+// Adding and editing share one layout. Catalogue products: only price, MRP, low-stock alert and visibility
+// are editable here; the other fields are shown locked (details are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
 // (uploaded first, then saved as imageUrl). Opening stock only on create; later changes go through
 // the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
 // Shop-created products can be sold in several sizes (components/shop/SizesEditor): details are shared,
@@ -12,7 +12,7 @@ import { useForm, Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Screen, SegmentedTabs, Skeleton, useToast } from '../../components/common';
+import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Input, Screen, SegmentedTabs, Skeleton, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
 import SizesEditor from '../../components/shop/SizesEditor';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
@@ -103,6 +103,8 @@ export default function ProductFormScreen({ navigation, route }) {
   const loaded = useRef(false);
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
+  const locked = !isCustom; // Apna Mart's own details: shown, not editable
+  const optional = locked ? '—' : t('shop.form.optional');
   const descriptionMax = Math.max(DESCRIPTION_MAX, p?.isCustom ? (p.description || '').trim().length : 0); // an older, longer one may stay
 
   const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
@@ -191,7 +193,7 @@ export default function ProductFormScreen({ navigation, route }) {
     }
   });
 
-  const description = <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} maxLength={descriptionMax} hint={t('shop.form.descriptionHint', { max: DESCRIPTION_MAX })} testID="pf-description" />;
+  const description = <FormField control={control} name="description" label={t('product.description')} placeholder={optional} editable={!locked} {...(locked ? { multiline: true } : { maxLength: descriptionMax, hint: t('shop.form.descriptionHint', { max: DESCRIPTION_MAX }) })} testID="pf-description" />;
 
   if (!creating && existing.isLoading) {
     return (
@@ -215,27 +217,22 @@ export default function ProductFormScreen({ navigation, route }) {
       <Header title={creating ? t('shop.form.addTitle') : t('shop.form.editTitle')} back />
       <InlineAlert message={formError} />
 
-      {!isCustom ? (
+      {locked ? (
         <Card style={styles.catalogue}>
-          <AppText variant="h3">{p.name}</AppText>
-          <AppText variant="caption" color={colors.textSecondary}>
-            {[p.brand, p.unitLabel].filter(Boolean).join(' · ')}
-          </AppText>
-          <View style={styles.badges}>
-            <StockBadge status={p.stockStatus} available={p.availableQuantity} />
-          </View>
+          <StockBadge status={p.stockStatus} available={p.availableQuantity} />
           <AppText variant="caption" color={colors.textSecondary} style={styles.gapSm}>
             {t('shop.form.catalogueNote')}
           </AppText>
         </Card>
-      ) : (
-        <>
-          <Card style={styles.photoCard}>
-            <View style={styles.photo}>
-              <ImageWithFallback uri={imageUrl || undefined} style={styles.photoImg} fallbackIcon="image-outline" iconColor={colors.textSecondary} />
-            </View>
-            <View style={styles.flex}>
-              <AppText variant="bodyMedium">{t('shop.form.photo')}</AppText>
+      ) : null}
+      <Card style={styles.photoCard}>
+        <View style={styles.photo}>
+          <ImageWithFallback uri={(locked ? p.imageUrl : imageUrl) || undefined} style={styles.photoImg} fallbackIcon="image-outline" iconColor={colors.textSecondary} />
+        </View>
+        <View style={styles.flex}>
+          <AppText variant="bodyMedium">{t('shop.form.photo')}</AppText>
+          {locked ? null : (
+            <>
               <AppText variant="caption" color={colors.textSecondary}>
                 {t('shop.form.photoHint')}
               </AppText>
@@ -243,43 +240,42 @@ export default function ProductFormScreen({ navigation, route }) {
                 <Button title={imageUrl ? t('shop.form.changePhoto') : t('shop.form.choosePhoto')} icon="images-outline" size="sm" variant="outline" fullWidth={false} loading={uploading} onPress={() => pickImage(false)} testID="pf-photo" />
                 <Button title={t('shop.form.takePhoto')} icon="camera-outline" size="sm" variant="ghost" fullWidth={false} disabled={uploading} onPress={() => pickImage(true)} testID="pf-camera" />
               </View>
-            </View>
-          </Card>
-          <InlineAlert message={imageError} />
-          <FormField control={control} name="name" label={t('shop.form.name')} placeholder={t('shop.form.namePlaceholder')} testID="pf-name" />
-          <FormField control={control} name="brand" label={t('shop.form.brand')} placeholder={t('shop.form.optional')} testID="pf-brand" />
-          <AppText variant="label" style={styles.label}>
-            {t('shop.form.category')}
-          </AppText>
-          <View style={styles.chips}>
-            {(categories.data || []).map((c) => (
-              <Chip key={c.id} label={c.name} selected={categoryId === c.id} onPress={() => setValue('categoryId', c.id, { shouldValidate: true })} testID={`pf-cat-${c.id}`} />
-            ))}
-          </View>
-          {formState.errors.categoryId ? (
-            <AppText variant="caption" color={colors.danger} style={styles.error}>
-              {t(formState.errors.categoryId.message, { defaultValue: formState.errors.categoryId.message })}
-            </AppText>
-          ) : null}
-          <FormField control={control} name="subcategory" label={t('shop.form.subcategory')} placeholder={t('shop.form.subcategoryPlaceholder')} testID="pf-subcategory" />
-        </>
-      )}
-
-      {isCustom && several ? description : null}
-      {isCustom ? <MeasureField control={control} getValues={getValues} setValue={setValue} sizeNames={several ? sizes.fields.map((_, i) => `sizes.${i}.unitLabel`) : ['unitLabel']} /> : null}
-      {creating ? (
-        <View style={styles.mode}>
-          <AppText variant="label">{t('shop.sizes.mode')}</AppText>
-          <SegmentedTabs
-            value={several ? 'several' : 'one'}
-            onChange={(key) => setSeveral(key === 'several')}
-            tabs={[
-              { key: 'one', label: t('shop.sizes.one') },
-              { key: 'several', label: t('shop.sizes.several') },
-            ]}
-          />
+            </>
+          )}
         </View>
+      </Card>
+      <InlineAlert message={imageError} />
+      <FormField control={control} name="name" label={t('shop.form.name')} placeholder={t('shop.form.namePlaceholder')} editable={!locked} testID="pf-name" />
+      <FormField control={control} name="brand" label={t('shop.form.brand')} placeholder={optional} editable={!locked} testID="pf-brand" />
+      <AppText variant="label" style={styles.label}>
+        {t('shop.form.category')}
+      </AppText>
+      <View style={styles.chips}>
+        {(categories.data || []).map((c) => (
+          <Chip key={c.id} label={c.name} selected={categoryId === c.id} disabled={locked} onPress={() => setValue('categoryId', c.id, { shouldValidate: true })} testID={`pf-cat-${c.id}`} />
+        ))}
+      </View>
+      {formState.errors.categoryId ? (
+        <AppText variant="caption" color={colors.danger} style={styles.error}>
+          {t(formState.errors.categoryId.message, { defaultValue: formState.errors.categoryId.message })}
+        </AppText>
       ) : null}
+      <FormField control={control} name="subcategory" label={t('shop.form.subcategory')} placeholder={locked ? '—' : t('shop.form.subcategoryPlaceholder')} editable={!locked} testID="pf-subcategory" />
+
+      {several ? description : null}
+      <MeasureField control={control} disabled={locked} getValues={getValues} setValue={setValue} sizeNames={several ? sizes.fields.map((_, i) => `sizes.${i}.unitLabel`) : ['unitLabel']} />
+      <View style={styles.mode}>
+        <AppText variant="label">{t('shop.sizes.mode')}</AppText>
+        <SegmentedTabs
+          value={several ? 'several' : 'one'}
+          onChange={(key) => setSeveral(key === 'several')}
+          disabled={locked || Boolean(p?.sizes?.length)} // saved sizes are removed one by one, below
+          tabs={[
+            { key: 'one', label: t('shop.sizes.one') },
+            { key: 'several', label: t('shop.sizes.several') },
+          ]}
+        />
+      </View>
       {several ? (
         <SizesEditor
           control={control}
@@ -303,19 +299,17 @@ export default function ProductFormScreen({ navigation, route }) {
             </View>
           </View>
 
-          {isCustom ? (
-            <>
-              {description}
-              <UnitField control={control} name="unitLabel" measure={measure} testID="pf-unit" />
-            </>
-          ) : null}
+          {description}
+          <UnitField control={control} name="unitLabel" measure={measure} disabled={locked} testID="pf-unit" />
 
           <View style={styles.twoCol}>
-            {creating ? (
-              <View style={styles.flex}>
+            <View style={styles.flex}>
+              {creating ? (
                 <FormField control={control} name="stock" label={t('shop.form.openingStock')} keyboardType="number-pad" testID="pf-stock" />
-              </View>
-            ) : null}
+              ) : (
+                <Input label={t('shop.form.currentStock')} value={String(p.availableQuantity)} editable={false} testID="pf-current-stock" />
+              )}
+            </View>
             <View style={styles.flex}>
               <FormField control={control} name="lowStockThreshold" label={t('shop.form.lowStockAt')} keyboardType="number-pad" hint={t('shop.form.lowStockHint')} testID="pf-threshold" />
             </View>
@@ -340,7 +334,6 @@ export default function ProductFormScreen({ navigation, route }) {
           {!creating ? (
             <View style={styles.stockActions}>
               <Button title={t('shop.form.adjustStock')} variant="ghost" icon="cube-outline" fullWidth={false} onPress={() => setAdjusting(p)} testID="pf-adjust-stock" />
-              {isCustom ? <Button title={t('shop.sizes.convert')} variant="ghost" icon="layers-outline" fullWidth={false} onPress={() => setSeveral(true)} testID="pf-add-sizes" /> : null}
               {p?.availableQuantity > 0 ? <Button title={t('shop.form.markOutOfStock')} variant="ghost" icon="remove-circle-outline" fullWidth={false} onPress={() => setConfirm('outOfStock')} testID="pf-out-of-stock" /> : null}
             </View>
           ) : null}
@@ -385,7 +378,6 @@ export default function ProductFormScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   catalogue: { marginBottom: spacing.lg },
-  badges: { flexDirection: 'row', marginTop: spacing.sm },
   gapSm: { marginTop: spacing.sm },
   label: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },

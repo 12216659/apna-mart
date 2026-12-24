@@ -116,12 +116,13 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
 it('gives a one-size product more sizes, and goes back when the new row is dropped', async () => {
   const single = await shop.createProduct({ name: 'Gold Rice', unitLabel: '500 g', categoryId: 'cat_staples', description: '', price: 40, mrp: null, stock: 5 });
   await openForm(single.id);
-  await press(await screen.findByTestId('pf-add-sizes', {}, SLOW));
+  await waitFor(() => expect(value('pf-price')).toBe('40'), SLOW);
+  await press(screen.getByText('Several sizes'));
   expect(shownUnit('pf-size-0-unit')).toBe('500 g');
   expect(screen.queryByTestId('pf-size-0-remove')).toBeNull(); // that would delete the product itself
   await press(screen.getByTestId('pf-size-1-remove'));
   expect(shownUnit('pf-unit')).toBe('500 g');
-  await press(screen.getByTestId('pf-add-sizes'));
+  await press(screen.getByText('Several sizes'));
   await pickUnit('pf-size-1-unit', '1 kg');
   await type('pf-size-1-price', '75');
   await press(screen.getByTestId('pf-save'));
@@ -260,4 +261,17 @@ it('opens an older product sold as "1 bunch" and saves it unchanged', async () =
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
   expect(await shop.getProduct(old.id)).toMatchObject({ unitLabel: '1 bunch', price: 9 });
+});
+
+it('shows an Apna Mart product in the layout of the Add page, with the shared details locked', async () => {
+  const p = (await shop.getProducts({ q: 'Aloo Bhujia' })).items[0];
+  await openForm(p.id);
+  await waitFor(() => expect(value('pf-name')).toBe('Aloo Bhujia'), SLOW);
+  await screen.findByTestId('pf-cat-cat_snacks', {}, SLOW);
+  for (const id of ['pf-name', 'pf-brand', 'pf-subcategory', 'pf-description', 'pf-current-stock']) expect(screen.getByTestId(id).props.editable).toBe(false);
+  for (const id of ['pf-cat-cat_snacks', 'pf-measure-weight', 'pf-unit']) expect(screen.getByTestId(id).props.accessibilityState.disabled).toBe(true);
+  expect(screen.queryByTestId('pf-photo')).toBeNull();
+  expect([value('pf-brand'), shownUnit('pf-unit'), measureChosen('weight'), value('pf-current-stock')]).toEqual(['Haldiram', '200 g', true, String(p.availableQuantity)]);
+  await press(screen.getByText('Several sizes'));
+  expect(screen.getByTestId('pf-price').props.editable).toBe(true); // still one size, price stays the shop's own
 });

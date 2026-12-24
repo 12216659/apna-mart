@@ -11,7 +11,7 @@ import { spacing } from '../../theme';
 const LABEL = { weight: 'shop.form.measureWeight', volume: 'shop.form.measureVolume', count: 'shop.form.measureCount' };
 
 /** `getValues` / `setValue` from the form; `sizeNames`: form paths of the size labels it controls. */
-export default function MeasureField({ control, name = 'measure', getValues, setValue, sizeNames = [], testID = 'pf-measure' }) {
+export default function MeasureField({ control, name = 'measure', getValues, setValue, sizeNames = [], disabled = false, testID = 'pf-measure' }) {
   const { t } = useTranslation();
   const {
     field: { value, onChange },
@@ -33,7 +33,7 @@ export default function MeasureField({ control, name = 'measure', getValues, set
       </AppText>
       <View style={styles.row}>
         {MEASURE_KEYS.map((key) => (
-          <Chip key={key} label={t(LABEL[key])} selected={value === key} onPress={() => choose(key)} testID={`${testID}-${key}`} />
+          <Chip key={key} label={t(LABEL[key])} selected={value === key} disabled={disabled} onPress={() => choose(key)} testID={`${testID}-${key}`} />
         ))}
       </View>
     </View>

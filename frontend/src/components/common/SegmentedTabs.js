@@ -4,7 +4,7 @@ import AppText from './AppText';
 import { colors, radius, spacing } from '../../theme';
 
 /** Horizontal pill tabs (My Orders: All / Active / Completed / Cancelled; shop order states). */
-export default function SegmentedTabs({ tabs, value, onChange, style }) {
+export default function SegmentedTabs({ tabs, value, onChange, disabled = false, style }) {
   return (
     <ScrollView
       horizontal
@@ -19,9 +19,10 @@ export default function SegmentedTabs({ tabs, value, onChange, style }) {
           <Pressable
             key={tab.key}
             onPress={() => onChange(tab.key)}
+            disabled={disabled}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={[styles.tab, active && styles.active]}
+            accessibilityState={{ selected: active, disabled }}
+            style={[styles.tab, active && styles.active, disabled && styles.disabled]}
           >
             <AppText variant="label" color={active ? colors.textOnPrimary : colors.textSecondary}>
               {tab.count != null ? `${tab.label} (${tab.count})` : tab.label}
@@ -46,4 +47,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   active: { backgroundColor: colors.primary, borderColor: colors.primary },
+  disabled: { opacity: 0.45 },
 });
