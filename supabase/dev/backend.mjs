@@ -40,7 +40,7 @@ export async function createBackend({ dataDir, imageBase = 'http://localhost:543
     await pg.exec(`
       update app.products set image_url = '${imageBase}/dev-catalog/' || id || '.png' where image_url is null and owner_store_id is null;
       update app.categories set image_url = '${imageBase}/dev-catalog/' || id || '.png' where image_url is null;
-      update app.stores set logo_url = '${imageBase}/dev-catalog/' || id || '_logo.png', cover_url = '${imageBase}/dev-catalog/' || id || '_cover.png' where id like 'st_dev%';`);
+      update app.stores set logo_url = '${imageBase}/dev-catalog/st_dev' || id || '_logo.png', cover_url = '${imageBase}/dev-catalog/st_dev' || id || '_cover.png' where id <= 4;`);
     await seedAccounts(db.q, DEV_PASSWORD);
     if (devSwitches) await pg.exec('update app.platform_settings set log_sms = true, test_payments = true');
   };
@@ -73,7 +73,7 @@ export async function createBackend({ dataDir, imageBase = 'http://localhost:543
     /** Back to freshly seeded data (tests). */
     async reset() {
       const tables = (await db.q("select string_agg(format('app.%I', tablename), ', ') as t from pg_tables where schemaname = 'app' and tablename <> 'platform_settings'", []))[0].t;
-      await pg.exec(`truncate ${tables} restart identity cascade; alter sequence app.order_number_seq restart; alter sequence app.store_number_seq restart;
+      await pg.exec(`truncate ${tables} restart identity cascade; alter sequence app.order_number_seq restart;
         update app.platform_settings set commission_rate = default, partner_pay = default, cod_enabled = default, max_service_radius_metres = default, test_payments = default, log_sms = default, support_phone = default, support_email = default, support_hours = default;`);
       images.clear();
       await seedData();

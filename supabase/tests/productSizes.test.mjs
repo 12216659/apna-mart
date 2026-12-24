@@ -31,11 +31,11 @@ test('only the shop that owns the product can change its sizes, and unknown fiel
   const sizes = [{ id: rice.sizes[0].id, price: 1 }];
   assert.equal((await patch(null, { sizes })).status, 401);
   for (const who of ['customer_dev', 'rider_dev', 'admin_dev']) assert.equal((await patch(await api.login(who), { sizes })).status, 403, who);
-  const sneaky = { ...RICE, name: 'Second Rice', sizes: RICE.sizes.map((s) => ({ ...s, name: 'x'.repeat(200), ownerStoreId: 'st_dev1', productId: 'p_ghee' })) };
+  const sneaky = { ...RICE, name: 'Second Rice', sizes: RICE.sizes.map((s) => ({ ...s, name: 'x'.repeat(200), ownerStoreId: '1', productId: 'p_ghee' })) };
   const made = (await api.call('POST', '/shopkeeper/products', { token: shop, body: sneaky })).data;
   assert.equal(made.name, 'Second Rice');
   const rows = await api.db.q('select name, owner_store_id from app.products where variant_group_id = $1', [made.productId]);
-  assert.deepEqual(rows, [{ name: 'Second Rice', owner_store_id: 'st_dev2' }, { name: 'Second Rice', owner_store_id: 'st_dev2' }]);
+  assert.deepEqual(rows, [{ name: 'Second Rice', owner_store_id: 2 }, { name: 'Second Rice', owner_store_id: 2 }]);
 });
 
 test('every size keeps its own stock history; paging counts products, not sizes', async () => {
@@ -43,6 +43,6 @@ test('every size keeps its own stock history; paging counts products, not sizes'
   await api.call('POST', `/shopkeeper/products/${rice.sizes[1].id}/stock`, { token: shop, body: { change: 2, reason: 'restock' } });
   assert.deepEqual(await history(rice.sizes[0].id), [['initial', 25]]);
   assert.deepEqual(await history(rice.sizes[1].id), [['restock', 10], ['initial', 8]]);
-  const list = (await api.call('GET', '/stores/st_dev2/products', { query: { ...HOME, pageSize: 10 } })).data;
+  const list = (await api.call('GET', '/stores/2/products', { query: { ...HOME, pageSize: 10 } })).data;
   assert.deepEqual([list.items.length, list.total, list.hasMore], [10, 29, true]);
 });

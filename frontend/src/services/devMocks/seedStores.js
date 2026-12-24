@@ -8,7 +8,7 @@ const HOURS = (open, close) => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
 export const SEED_STORES = [
   {
-    id: 'st_dev1',
+    id: '1',
     name: 'Sri Lakshmi Kirana (dev sample)',
     category: 'Grocery',
     latitude: 17.4381,
@@ -22,7 +22,7 @@ export const SEED_STORES = [
     pickup: { available: true, fee: 0, instructions: 'Collect at the billing counter. Show your pickup OTP.' },
   },
   {
-    id: 'st_dev2',
+    id: '2',
     name: 'Fresh Mart Supermarket (dev sample)',
     category: 'Supermarket',
     latitude: 17.4362,
@@ -36,7 +36,7 @@ export const SEED_STORES = [
     pickup: { available: true, fee: 0, instructions: 'Pickup desk near Gate 2.' },
   },
   {
-    id: 'st_dev3',
+    id: '3',
     name: 'Balaji General Stores (dev sample)',
     category: 'General store',
     latitude: 17.4399,
@@ -50,7 +50,7 @@ export const SEED_STORES = [
     pickup: { available: true, fee: 0, instructions: 'Ask for your order at the counter.' },
   },
   {
-    id: 'st_dev4',
+    id: '4',
     name: 'SR Nagar Daily Needs (dev sample)',
     category: 'Grocery',
     latitude: 17.4431,

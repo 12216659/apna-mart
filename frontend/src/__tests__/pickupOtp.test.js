@@ -31,7 +31,7 @@ jest.mock('../services/devMocks', () => {
 });
 jest.setTimeout(120000);
 
-const STORE = 'st_dev2'; // owned by shop_dev
+const STORE = '2'; // owned by shop_dev
 
 const switchTo = async (identifier) => {
   await auth.logout().catch(() => {});
@@ -277,7 +277,7 @@ describe('pickup verification failures never mark the order collected', () => {
     const db = await load();
     const other = db.users.find((u) => u.username === 'shop_dev');
     const realStore = other.storeId;
-    other.storeId = 'st_dev1';
+    other.storeId = '1';
     await save();
     await switchTo('shop_dev');
     await expect(shop.verifyPickupOtp(order.id, otp)).rejects.toMatchObject({ status: 404 });

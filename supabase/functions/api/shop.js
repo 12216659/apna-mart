@@ -120,7 +120,7 @@ const storeHours = (hours) =>
   });
 
 const shopStore = async (db, s) => ({
-  id: s.id,
+  id: String(s.id),
   name: s.name,
   category: s.category,
   address: s.address,
@@ -451,7 +451,7 @@ async function dashboard(db, store) {
   const recent = await db.q("select o.*, u.full_name as customer_name from app.orders o join app.users u on u.id = o.user_id where o.store_id = $1 and o.status = 'placed' order by o.placed_at desc, o.id desc limit 5", [store.id]);
   const low = await db.q(`select ${LISTING} ${FROM_LISTINGS} where l.store_id = $1 and not l.is_removed and l.is_active and l.stock <= l.low_stock_threshold order by l.stock, lower(l.name) limit 8`, [store.id]);
   return ok({
-    store: { id: store.id, name: store.name, isOpen: store.availability === 'open', availability: store.availability, isActive: store.is_active, category: store.category, hoursLabel: hoursLabel(store.hours) },
+    store: { id: String(store.id), name: store.name, isOpen: store.availability === 'open', availability: store.availability, isActive: store.is_active, category: store.category, hoursLabel: hoursLabel(store.hours) },
     totals: { products: products.products, activeProducts: products.active, outOfStock: products.out, orders: o.orders, completedOrders: o.completed, sales: o.sales },
     today: { orders: o.today_orders, revenue: o.today_revenue, completed: o.today_completed },
     newOrders: o.fresh,

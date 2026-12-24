@@ -180,7 +180,7 @@ const storeRow = (a) => ({
   awaitingApplicant: Boolean(openRequest(a)),
   applicant: { id: a.user_id, name: a.applicant_name, phoneMasked: maskPhone(a.applicant_phone), username: a.username },
   store: { ...a.store, categories: categoriesOf(a.store), categoryLabel: categoryLabelOf(a.store) },
-  storeId: a.store_id,
+  storeId: a.store_id == null ? null : String(a.store_id),
 });
 const storeDetail = (a) => ({
   ...storeRow(a),
@@ -254,16 +254,16 @@ async function approveStore(c, admin, a) {
   await db.q("insert into app.account_status_history (user_id, from_status, to_status, changed_by) values ($1, 'pending', 'active', $2)", [userId, admin.id]);
   const s = a.store;
   // The shop starts closed and pickup-only; the owner opens it from their dashboard once set up.
-  const { id: storeId } = await db.one(
-    `insert into app.stores (id, owner_id, name, category, address, state, city, pincode, latitude, longitude, service_radius_metres, hours)
-     values ('st_' || nextval('app.store_number_seq'), $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text::jsonb) returning id`,
+  const { id } = await db.one(
+    `insert into app.stores (owner_id, name, category, address, state, city, pincode, latitude, longitude, service_radius_metres, hours)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text::jsonb) returning id`,
     [userId, s.name, categoryLabelOf(s), s.address, s.state, s.city, s.pincode, s.latitude, s.longitude, s.serviceRadiusMetres ?? 500, json(DAYS.map((day) => ({ day, open: '09:00', close: '21:00' })))]
   );
   const { temporaryPassword, expiresAt } = await issueTemporaryPassword(db, userId);
   await sendSms(c, a.applicant_phone, `Apna Mart: your store "${s.name}" is approved. Username: ${username}. Temporary password: ${temporaryPassword} (valid 72 h). You will set your own password at first login.`);
-  await db.q("update app.store_applications set status = 'approved', reason = null, user_id = $2, store_id = $3, decided_at = now(), decided_by = $4, credentials_sent_at = now() where id = $1", [a.id, userId, storeId, admin.id]);
+  await db.q("update app.store_applications set status = 'approved', reason = null, user_id = $2, store_id = $3, decided_at = now(), decided_by = $4, credentials_sent_at = now() where id = $1", [a.id, userId, id, admin.id]);
   await notify(db, userId, 'application_approved', { title: 'You’re approved', body: 'You can start using Apna Mart now.', params: { reason: '' } });
-  await audit(db, admin.id, 'application_approve', 'user', userId, { applicationId: a.id, storeId });
+  await audit(db, admin.id, 'application_approve', 'user', userId, { applicationId: a.id, storeId: String(id) });
   return ok({
     application: storeDetail(await loadApplication(db, a.id)),
     credentials: { username, temporaryPassword, expiresAt, sentTo: maskPhone(a.applicant_phone), channel: 'sms' }, // shown once, never returned again

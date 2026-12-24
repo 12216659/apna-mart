@@ -39,7 +39,7 @@ const switchTo = async (identifier) => {
   await login(identifier);
 };
 
-async function placePickupOrder(storeId = 'st_dev2') {
+async function placePickupOrder(storeId = '2') {
   await switchTo('customer_dev');
   const items = (await stores.getStoreProducts(storeId, DEV_AREA, { inStock: true }, { pageSize: 50 })).items.filter((p) => p.availableQuantity >= 5);
   for (const p of items) {
@@ -105,15 +105,15 @@ describe('applications', () => {
 describe('stores and people', () => {
   it('a deactivated store disappears for customers until reactivated', async () => {
     await login('admin_dev');
-    await expect(admin.setStoreActive('st_dev2', false)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    await admin.setStoreActive('st_dev2', false, 'Repeated customer complaints');
+    await expect(admin.setStoreActive('2', false)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    await admin.setStoreActive('2', false, 'Repeated customer complaints');
     await switchTo('customer_dev');
-    await expect(stores.getStore('st_dev2', DEV_AREA)).rejects.toMatchObject({ code: 'STORE_NOT_FOUND' });
-    expect((await stores.getNearbyStores(DEV_AREA)).items.map((s) => s.id)).not.toContain('st_dev2');
+    await expect(stores.getStore('2', DEV_AREA)).rejects.toMatchObject({ code: 'STORE_NOT_FOUND' });
+    expect((await stores.getNearbyStores(DEV_AREA)).items.map((s) => s.id)).not.toContain('2');
     await switchTo('admin_dev');
-    await admin.setStoreActive('st_dev2', true);
+    await admin.setStoreActive('2', true);
     await switchTo('customer_dev');
-    expect((await stores.getStore('st_dev2', DEV_AREA)).id).toBe('st_dev2');
+    expect((await stores.getStore('2', DEV_AREA)).id).toBe('2');
   });
 
   it('suspending signs the person out everywhere and blocks login', async () => {
@@ -150,7 +150,7 @@ describe('orders, settings and reports', () => {
 
     const report = await admin.getReports({});
     expect(report).toMatchObject({ completed: 1, cancelled: 1, gmv: second.total, commission: Math.round(second.total * 0.05) });
-    expect(report.byStore[0]).toMatchObject({ storeId: 'st_dev2', orders: 1 });
+    expect(report.byStore[0]).toMatchObject({ storeId: '2', orders: 1 });
   });
 
   it('settings drive shop commission, partner pay and Cash on Delivery', async () => {
@@ -166,13 +166,13 @@ describe('orders, settings and reports', () => {
     await admin.updateSettings({ codEnabled: false });
     const items = (await (async () => {
       await switchTo('customer_dev');
-      return stores.getStoreProducts('st_dev2', DEV_AREA, { inStock: true }, { pageSize: 50 });
+      return stores.getStoreProducts('2', DEV_AREA, { inStock: true }, { pageSize: 50 });
     })()).items.filter((p) => p.availableQuantity >= 5);
-    for (const p of items.slice(0, 4)) await cart.addItem({ storeId: 'st_dev2', productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
-    const preview = await orders.getCheckoutPreview({ storeId: 'st_dev2', fulfilment: 'delivery' });
+    for (const p of items.slice(0, 4)) await cart.addItem({ storeId: '2', productId: p.productId, quantity: 2, fulfilment: 'delivery' }, DEV_AREA);
+    const preview = await orders.getCheckoutPreview({ storeId: '2', fulfilment: 'delivery' });
     expect(preview.paymentMethods.find((m) => m.id === 'cod')).toMatchObject({ available: false });
     expect(preview.paymentMethods.find((m) => m.id === 'upi')).toMatchObject({ available: true });
-    await expect(orders.placeOrder({ storeId: 'st_dev2', fulfilment: 'delivery', paymentMethod: 'cod', expectedTotal: preview.total }, 'k-cod-off')).rejects.toMatchObject({ fieldErrors: { paymentMethod: expect.any(String) } });
+    await expect(orders.placeOrder({ storeId: '2', fulfilment: 'delivery', paymentMethod: 'cod', expectedTotal: preview.total }, 'k-cod-off')).rejects.toMatchObject({ fieldErrors: { paymentMethod: expect.any(String) } });
   });
 });
 

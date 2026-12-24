@@ -25,6 +25,8 @@ export const COMPLETED_STATUSES = ['delivered', 'collected'];
 export const CANCELLED_STATUSES = ['cancelled', 'rejected'];
 
 export const text = (v) => String(v ?? '').trim();
+/** Stores are numbered 1, 2, 3 … in the database and travel as text ("1"). Anything that is no such number becomes 0, which no store has. */
+export const storeKey = (v) => (/^[1-9]\d{0,8}$/.test(text(v)) ? Number(v) : 0);
 export const iso = (v) => (v == null ? null : new Date(v).toISOString());
 export const json = (v) => JSON.stringify(v); // use with $n::text::jsonb
 export const sqlList = (values) => values.map((v) => `'${v}'`).join(', '); // constants only, never user input

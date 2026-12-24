@@ -69,7 +69,7 @@ export function buildInventory() {
   const inv = [];
   SEED_STORES.forEach((store, si) => {
     SEED_PRODUCTS.forEach((p) => {
-      const h = hash(`${store.id}:${p.id}`);
+      const h = hash(`st_dev${store.id}:${p.id}`); // same prices and stock as supabase/seed/catalogue.sql
       if (h % 7 === 0 && si !== 1) return; // some stores don't stock some products
       const delta = (h % 9) - 4; // -4..+4
       const price = Math.max(5, Math.min(p.mrp, p.base + delta));

@@ -35,7 +35,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../components/map/AppMap', () => () => null);
 jest.setTimeout(60000); // the dev mock adds ~350 ms per call
 
-const STORE = 'st_dev2';
+const STORE = '2';
 const NEAR_STORE = { latitude: 17.4365, longitude: 78.4498 };
 const login = (identifier) => auth.login({ identifier, password: DEV_PASSWORD });
 const switchTo = async (identifier) => {

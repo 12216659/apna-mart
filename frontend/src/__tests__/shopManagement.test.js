@@ -25,8 +25,8 @@ jest.mock('expo-constants', () => ({
 }));
 jest.setTimeout(30000);
 
-const STORE = 'st_dev2'; // owned by shop_dev
-const OTHER_STORE = 'st_dev1';
+const STORE = '2'; // owned by shop_dev
+const OTHER_STORE = '1';
 // The app has no stock history screen; the backend still records every change.
 const stockHistory = async (id) => {
   const res = await api.get(`/shopkeeper/products/${id}/stock-history`);

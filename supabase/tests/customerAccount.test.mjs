@@ -4,6 +4,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { createBackend, DEV_PASSWORD } from '../dev/backend.mjs';
 import { ADDRESS, HOME, PNG, goOnline, makeReady, placeOrder, shopAction, start } from './helpers.mjs';
 
@@ -169,7 +171,7 @@ test('support contacts come from the admin settings', async () => {
 });
 
 test('ratings: only for an own finished order, once each, shown on the store', async () => {
-  const store = async () => (await api.call('GET', '/stores/st_dev2', { query: HOME })).data;
+  const store = async () => (await api.call('GET', '/stores/2', { query: HOME })).data;
   assert.equal((await store()).rating, null);
   const open = (await placeOrder(api, t.customer)).data;
   assert.equal(open.canReview, false);
@@ -246,7 +248,7 @@ test('live updates: admins hear about new activity, and everyone hears about sho
   // A new order: customer and shop as before, plus the admins and the shared channel (stock changed).
   assert.deepEqual(await signalled(() => placeOrder(api, t.customer)), new Set([mine.topic, shop.topic, admin.topic, catalog]));
   // A shop changes a price or closes: everyone looking at shops refreshes; admins are not told.
-  assert.deepEqual(await signalled(() => api.call('PATCH', '/shopkeeper/products/sp_st_dev2_p_curd', { token: t.shop, body: { price: 33 } })), new Set([catalog]));
+  assert.deepEqual(await signalled(() => api.call('PATCH', '/shopkeeper/products/sp_2_p_curd', { token: t.shop, body: { price: 33 } })), new Set([catalog]));
   assert.deepEqual(await signalled(() => api.call('PATCH', '/shopkeeper/store', { token: t.shop, body: { availability: 'closed' } })), new Set([catalog]));
   // A new customer signs up: the admins are told.
   const signedUp = await signalled(async () => {
@@ -256,7 +258,7 @@ test('live updates: admins hear about new activity, and everyone hears about sho
   assert.ok(signedUp.has(admin.topic));
   // A failed change tells nobody.
   signals.length = 0;
-  assert.equal((await api.call('PATCH', '/shopkeeper/products/sp_st_dev2_p_curd', { token: t.shop, body: { price: -1 } })).status, 400);
+  assert.equal((await api.call('PATCH', '/shopkeeper/products/sp_2_p_curd', { token: t.shop, body: { price: -1 } })).status, 400);
   assert.equal(signals.length, 0);
 });
 
@@ -279,13 +281,13 @@ test('codes are limited per number, and log-ins per address', async () => {
 
 test('one unit left: of two customers only one gets it', async () => {
   const other = (await signUp()).accessToken;
-  await api.db.q("update app.store_products set stock = 1 where store_id = 'st_dev2' and product_id = 'p_ghee'", []);
+  await api.db.q("update app.store_products set stock = 1 where store_id = '2' and product_id = 'p_ghee'", []);
   const attempts = [];
   for (const token of [t.customer, other]) {
-    await post('/cart/items', { storeId: 'st_dev2', productId: 'p_ghee', quantity: 1, fulfilment: 'delivery' }, token);
+    await post('/cart/items', { storeId: '2', productId: 'p_ghee', quantity: 1, fulfilment: 'delivery' }, token);
     const addressId = (await post('/addresses', ADDRESS, token)).data.id;
-    const { total } = (await post('/checkout/preview', { storeId: 'st_dev2', fulfilment: 'delivery', addressId }, token)).data;
-    attempts.push({ token, headers: { 'idempotency-key': 'k' }, body: { storeId: 'st_dev2', fulfilment: 'delivery', addressId, paymentMethod: 'cod', expectedTotal: total } });
+    const { total } = (await post('/checkout/preview', { storeId: '2', fulfilment: 'delivery', addressId }, token)).data;
+    attempts.push({ token, headers: { 'idempotency-key': 'k' }, body: { storeId: '2', fulfilment: 'delivery', addressId, paymentMethod: 'cod', expectedTotal: total } });
   }
   const placed = await Promise.all(attempts.map((a) => api.call('POST', '/orders', a)));
   assert.deepEqual(placed.map((r) => r.status).sort(), [201, 409]);
@@ -299,18 +301,15 @@ test('the private schema is closed: row level security on every table, nothing g
 test('a local database made before the latest migration is brought up to date and keeps its data', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'apna-'));
   const dataDir = join(dir, 'db');
-  const old = await createBackend({ dataDir });
-  const firstSchema = readFileSync(new URL('../migrations/20261216133331_core_schema.sql', import.meta.url), 'utf8');
-  await old.pg.exec(`drop view app.listings; alter table app.products drop column variant_group_id, drop column variant_position; ${/create view app\.listings[^;]*;/.exec(firstSchema)[0]}
-    drop view app.store_status; drop table app.reviews, app.support_requests, app.rate_limits, public.dev_migrations;
-    alter table app.users drop column deleted_at, drop column username_changed_at;
-    alter table app.platform_settings drop column support_phone, drop column support_email, drop column support_hours;
-    update app.users set full_name = 'Kept' where id = 'usr_customer_dev';
-    create view app.store_status with (security_invoker = true) as select s.*, least(s.service_radius_metres, p.max_service_radius_metres) as radius_metres,
-      (s.is_active and coalesce(u.status = 'active', true)) as is_live, u.status as owner_status from app.stores s cross join app.platform_settings p left join app.users u on u.id = s.owner_id;`);
+  // Built from the first schema alone, as local databases were before migrations were remembered.
+  const old = await PGlite.create({ dataDir, extensions: { pg_trgm } });
+  await old.exec(readFileSync(new URL('../migrations/20261216133331_core_schema.sql', import.meta.url), 'utf8'));
+  await old.exec(`insert into app.users (id, role, status, full_name, username, phone) values ('usr_customer_dev', 'customer', 'active', 'Kept', 'customer_dev', '+919000000001');
+    insert into app.stores (id, name, category, address, latitude, longitude) values ('st_101', 'Kept store', 'Grocery', 'x', ${HOME.lat}, ${HOME.lng});`);
   await old.close();
   const now = await createBackend({ dataDir });
-  assert.equal((await now.handle({ method: 'GET', path: '/stores/nearby', query: HOME })).status, 200);
+  const nearby = await now.handle({ method: 'GET', path: '/stores/nearby', query: HOME });
+  assert.deepEqual(nearby.body.data.items.map((x) => [x.id, x.name]), [['1', 'Kept store']]);
   assert.equal((await now.db.q("select full_name from app.users where id = 'usr_customer_dev'", []))[0].full_name, 'Kept');
   await now.close();
   rmSync(dir, { recursive: true, force: true });

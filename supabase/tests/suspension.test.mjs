@@ -55,22 +55,22 @@ test('customer: session ends at once, no login or refresh, no orders; reactivati
 });
 
 test('shopkeeper: the store disappears, its products can not be bought, the panel is closed', async () => {
-  await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: 'st_dev2', productId: 'p_ghee' } });
-  await api.call('POST', '/favourites/stores/st_dev2', { token: t.customer });
+  await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: '2', productId: 'p_ghee' } });
+  await api.call('POST', '/favourites/stores/2', { token: t.customer });
   await suspend('usr_shop_dev');
 
-  assert.deepEqual((await api.call('GET', '/stores/nearby', { query: HOME })).data.items.map((s) => s.id), ['st_dev1', 'st_dev3']);
-  assert.equal((await api.call('GET', '/stores/st_dev2', { query: HOME })).error.code, 'STORE_NOT_FOUND');
-  assert.equal((await api.call('GET', '/stores/st_dev2/products/p_milk', { query: HOME })).status, 404);
+  assert.deepEqual((await api.call('GET', '/stores/nearby', { query: HOME })).data.items.map((s) => s.id), ['1', '3']);
+  assert.equal((await api.call('GET', '/stores/2', { query: HOME })).error.code, 'STORE_NOT_FOUND');
+  assert.equal((await api.call('GET', '/stores/2/products/p_milk', { query: HOME })).status, 404);
   const found = (await api.call('GET', '/search', { query: { ...HOME, q: 'milk' } })).data.items;
-  assert.ok(found.length && found.every((p) => p.storeId !== 'st_dev2'));
+  assert.ok(found.length && found.every((p) => p.storeId !== '2'));
   const home = (await api.call('GET', '/home', { query: HOME })).data;
-  assert.ok([...home.popularProducts, ...home.topDeals].every((p) => p.storeId !== 'st_dev2'));
-  assert.equal((await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: 'st_dev2', productId: 'p_curd' } })).status, 404);
+  assert.ok([...home.popularProducts, ...home.topDeals].every((p) => p.storeId !== '2'));
+  assert.equal((await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: '2', productId: 'p_curd' } })).status, 404);
   // A cart filled before the suspension can't be checked out.
   const cart = (await api.call('GET', '/cart', { token: t.customer })).data.shops[0];
   assert.deepEqual([cart.store.isOpen, cart.store.availability], [false, 'temporarily_unavailable']);
-  const preview = (await api.call('POST', '/checkout/preview', { token: t.customer, body: { storeId: 'st_dev2', fulfilment: 'delivery' } })).data;
+  const preview = (await api.call('POST', '/checkout/preview', { token: t.customer, body: { storeId: '2', fulfilment: 'delivery' } })).data;
   assert.deepEqual([preview.canPlace, preview.blockers[0].code], [false, 'STORE_UNAVAILABLE']);
   const fav = (await api.call('GET', '/favourites', { token: t.customer, query: HOME })).data.stores[0];
   assert.deepEqual([fav.inRange, fav.isOpen], [false, false]);
@@ -80,12 +80,12 @@ test('shopkeeper: the store disappears, its products can not be bought, the pane
   assert.equal((await tryLogin('shop_dev')).error.code, 'ACCOUNT_SUSPENDED');
 
   await suspend('usr_shop_dev', false);
-  assert.ok((await api.call('GET', '/stores/nearby', { query: HOME })).data.items.some((s) => s.id === 'st_dev2'));
-  assert.equal((await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: 'st_dev2', productId: 'p_curd' } })).status, 200);
+  assert.ok((await api.call('GET', '/stores/nearby', { query: HOME })).data.items.some((s) => s.id === '2'));
+  assert.equal((await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: '2', productId: 'p_curd' } })).status, 200);
 });
 
 test('shopkeeper: new orders are cancelled, refunded and restocked; accepted ones wait for the admin', async () => {
-  const stock = async () => (await api.db.q("select stock from app.store_products where id = 'sp_st_dev2_p_atta'", []))[0].stock;
+  const stock = async () => (await api.db.q("select stock from app.store_products where id = 'sp_2_p_atta'", []))[0].stock;
   const before = await stock();
   const buy = async (o) => (await placeOrder(api, t.customer, { productId: 'p_atta', ...o })).data;
   const accepted = await buy();

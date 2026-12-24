@@ -1,5 +1,5 @@
 // Customer data that isn't orders: /addresses, /locations/serviceability and /favourites.
-import { fail, finitePoint, invalid, iso, newId, notFound, ok, params, queryPoint, text } from './lib.js';
+import { fail, finitePoint, invalid, iso, newId, notFound, ok, params, queryPoint, storeKey, text } from './lib.js';
 import { LISTING, NO_STORES_MESSAGE, isOpen, servingStores, storeProduct, withSizes, storeSummary } from './catalog.js';
 import { requireUser } from './session.js';
 
@@ -133,12 +133,13 @@ async function handleFavourites(c) {
   if (!m || !['POST', 'DELETE'].includes(method)) return null;
   const [kind, id] = [m[1], decodeURIComponent(m[2])];
   const k = KINDS[kind];
-  if (!(await db.one(k.exists, [id]))) return notFound(k.missing);
-  if (method === 'DELETE') await db.q(`delete from ${k.table} where user_id = $1 and ${k.column} = $2`, [user.id, id]);
+  const key = kind === 'stores' ? storeKey(id) : id;
+  if (!(await db.one(k.exists, [key]))) return notFound(k.missing);
+  if (method === 'DELETE') await db.q(`delete from ${k.table} where user_id = $1 and ${k.column} = $2`, [user.id, key]);
   else {
-    const { n } = await db.one(`select count(*)::int as n from ${k.table} where user_id = $1 and ${k.column} <> $2`, [user.id, id]);
+    const { n } = await db.one(`select count(*)::int as n from ${k.table} where user_id = $1 and ${k.column} <> $2`, [user.id, key]);
     if (n >= MAX_FAVOURITES) return fail(409, 'FAVOURITES_LIMIT', `You can save up to ${MAX_FAVOURITES} favourites of each kind.`);
-    await db.q(`insert into ${k.table} (user_id, ${k.column}) values ($1, $2) on conflict do nothing`, [user.id, id]);
+    await db.q(`insert into ${k.table} (user_id, ${k.column}) values ($1, $2) on conflict do nothing`, [user.id, key]);
   }
   return ok({ id, kind, favourited: method === 'POST' });
 }

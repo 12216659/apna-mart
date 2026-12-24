@@ -26,7 +26,7 @@ test('each view lists only its own people, without secrets', async () => {
 
 test('a shopkeeper is shown with their store; a customer with their orders, as they happen', async () => {
   const shop = (await rows('shopkeepers')).find((r) => r.username === 'shop_dev');
-  assert.deepEqual([shop.store_id, shop.store_name], ['st_dev2', 'Fresh Mart Supermarket (dev sample)']);
+  assert.deepEqual([shop.store_id, shop.store_name], [2, 'Fresh Mart Supermarket (dev sample)']);
   const before = (await rows('customers')).find((r) => r.username === 'customer_dev').orders;
   assert.equal((await placeOrder(api, await api.login('customer_dev'))).status, 201);
   assert.equal((await rows('customers')).find((r) => r.username === 'customer_dev').orders, before + 1);

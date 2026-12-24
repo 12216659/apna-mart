@@ -49,29 +49,29 @@ beforeEach(async () => {
 
 describe('favourites API', () => {
   it('saves and removes stores and store-specific products (idempotent, newest first)', async () => {
-    const p = await firstInStock('st_dev2');
-    await favouriteService.addFavourite('stores', 'st_dev1');
-    await favouriteService.addFavourite('stores', 'st_dev2');
-    await favouriteService.addFavourite('stores', 'st_dev2'); // no duplicate
+    const p = await firstInStock('2');
+    await favouriteService.addFavourite('stores', '1');
+    await favouriteService.addFavourite('stores', '2');
+    await favouriteService.addFavourite('stores', '2'); // no duplicate
     await favouriteService.addFavourite('products', p.id);
 
     let fav = await favouriteService.getFavourites(DEV_AREA);
-    expect(fav.stores.map((s) => s.id)).toEqual(['st_dev2', 'st_dev1']);
+    expect(fav.stores.map((s) => s.id)).toEqual(['2', '1']);
     expect(fav.products).toHaveLength(1);
-    expect(fav.products[0]).toMatchObject({ id: p.id, storeId: 'st_dev2', productId: p.productId, price: p.price, inRange: true });
+    expect(fav.products[0]).toMatchObject({ id: p.id, storeId: '2', productId: p.productId, price: p.price, inRange: true });
 
-    await favouriteService.removeFavourite('stores', 'st_dev2');
-    await favouriteService.removeFavourite('stores', 'st_dev2'); // idempotent
+    await favouriteService.removeFavourite('stores', '2');
+    await favouriteService.removeFavourite('stores', '2'); // idempotent
     fav = await favouriteService.getFavourites(DEV_AREA);
-    expect(fav.stores.map((s) => s.id)).toEqual(['st_dev1']);
+    expect(fav.stores.map((s) => s.id)).toEqual(['1']);
   });
 
   it('keeps saved items when far away but marks them out of range', async () => {
-    const p = await firstInStock('st_dev1');
-    await favouriteService.addFavourite('stores', 'st_dev1');
+    const p = await firstInStock('1');
+    await favouriteService.addFavourite('stores', '1');
     await favouriteService.addFavourite('products', p.id);
     const fav = await favouriteService.getFavourites(FAR);
-    expect(fav.stores[0]).toMatchObject({ id: 'st_dev1', inRange: false });
+    expect(fav.stores[0]).toMatchObject({ id: '1', inRange: false });
     expect(fav.products[0]).toMatchObject({ id: p.id, inRange: false });
   });
 
@@ -83,7 +83,7 @@ describe('favourites API', () => {
   });
 
   it('keeps favourites separate per user', async () => {
-    await favouriteService.addFavourite('stores', 'st_dev1');
+    await favouriteService.addFavourite('stores', '1');
     await auth.logout();
     await auth.login({ identifier: 'shop_dev', password: DEV_PASSWORD });
     expect((await favouriteService.getFavourites(DEV_AREA)).stores).toEqual([]);
@@ -92,12 +92,12 @@ describe('favourites API', () => {
 
 describe('store product filters', () => {
   it('sorts by price within in-stock first, and filters in-stock only', async () => {
-    const asc = (await stores.getStoreProducts('st_dev2', DEV_AREA, { sort: 'price_asc', inStock: true }, { pageSize: 50 })).items;
+    const asc = (await stores.getStoreProducts('2', DEV_AREA, { sort: 'price_asc', inStock: true }, { pageSize: 50 })).items;
     expect(asc.length).toBeGreaterThan(3);
     expect(asc.every((p) => p.stockStatus !== 'out_of_stock')).toBe(true);
     expect(asc.map((p) => p.price)).toEqual([...asc.map((p) => p.price)].sort((a, b) => a - b));
 
-    const desc = (await stores.getStoreProducts('st_dev2', DEV_AREA, { sort: 'price_desc' }, { pageSize: 50 })).items;
+    const desc = (await stores.getStoreProducts('2', DEV_AREA, { sort: 'price_desc' }, { pageSize: 50 })).items;
     const firstOut = desc.findIndex((p) => p.stockStatus === 'out_of_stock');
     const inStock = firstOut === -1 ? desc : desc.slice(0, firstOut);
     expect(inStock.map((p) => p.price)).toEqual([...inStock.map((p) => p.price)].sort((a, b) => b - a));
@@ -155,8 +155,8 @@ describe('screens', () => {
   afterEach(() => new Promise((r) => setTimeout(r, 1000)));
 
   it('product details shows backend values and toggles the favourite', async () => {
-    const p = await firstInStock('st_dev2');
-    await wrap(<ProductDetailsScreen navigation={nav()} route={{ params: { storeId: 'st_dev2', productId: p.productId } }} />);
+    const p = await firstInStock('2');
+    await wrap(<ProductDetailsScreen navigation={nav()} route={{ params: { storeId: '2', productId: p.productId } }} />);
     expect(await screen.findByText(p.name, {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getAllByText(/Fresh Mart Supermarket/).length).toBeGreaterThan(0);
     expect(screen.getByTestId('details-add')).toBeTruthy();
@@ -170,12 +170,12 @@ describe('screens', () => {
 
   it('product details explains a product outside the store range', async () => {
     await storage.setJSON(STORAGE_KEYS.SELECTED_LOCATION, { ...FAR });
-    await wrap(<ProductDetailsScreen navigation={nav()} route={{ params: { storeId: 'st_dev2', productId: 'p_milk' } }} />);
+    await wrap(<ProductDetailsScreen navigation={nav()} route={{ params: { storeId: '2', productId: 'p_milk' } }} />);
     expect(await screen.findByText("This store doesn't deliver to your selected location.", {}, { timeout: 4000 })).toBeTruthy();
   });
 
   it('favourites screen lists saved products and shows an empty stores tab', async () => {
-    const p = await firstInStock('st_dev1');
+    const p = await firstInStock('1');
     await favouriteService.addFavourite('products', p.id);
     const navigation = nav();
     await wrap(<FavouritesScreen navigation={navigation} />);

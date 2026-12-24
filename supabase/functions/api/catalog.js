@@ -1,6 +1,6 @@
 // Customer catalogue: /home, /categories, /stores, /search and /cart.
 // Only live stores (active store + active owner) whose own radius covers the customer's point are served.
-import { fail, json, like, ok, paged, paging, params, queryPoint, round2, text, truthy } from './lib.js';
+import { fail, json, like, ok, paged, paging, params, queryPoint, round2, text, storeKey, truthy } from './lib.js';
 import { requireUser } from './session.js';
 
 export const SERVICE_RANGE_OPTIONS = [100, 200, 300, 400, 500, 750, 1000, 2000, 3000, 5000];
@@ -43,7 +43,7 @@ export function servingStores(p, at) {
 }
 
 export const storeSummary = (s) => ({
-  id: s.id,
+  id: String(s.id),
   name: s.name,
   logoUrl: s.logo_url,
   category: s.category,
@@ -101,7 +101,7 @@ const withSize = async (db, row) => (await withSizes(db, [row]))[0];
 export const storeProduct = (l) => ({
   id: l.id,
   productId: l.product_id,
-  storeId: l.store_id,
+  storeId: String(l.store_id),
   storeName: l.store_name,
   name: l.name,
   brand: l.brand,
@@ -140,7 +140,7 @@ async function home(db, at) {
     db.q(
       `select * from (
          select distinct on (l.family_id) ${LISTING} from app.listings l join app.stores s on s.id = l.store_id
-         where l.store_id in (select jsonb_array_elements_text($1::text::jsonb)) and l.is_sellable and l.stock > 0 ${where}
+         where l.store_id in (select jsonb_array_elements_text($1::text::jsonb)::int) and l.is_sellable and l.stock > 0 ${where}
          order by l.family_id, ${bestFirst('l')}, l.variant_position
        ) x order by ${bestFirst('x')}, x.product_id limit ${limit}`,
       [open]
@@ -246,7 +246,7 @@ export async function presentCarts(db, userId, onlyStoreId = null) {
      from app.carts c join app.store_status s on s.id = c.store_id
      join app.cart_items i on i.user_id = c.user_id and i.store_id = c.store_id
      join app.listings l on l.id = i.store_product_id
-     where c.user_id = $1 and ($2::text is null or c.store_id = $2) order by c.seq, i.seq`,
+     where c.user_id = $1 and ($2::int is null or c.store_id = $2) order by c.seq, i.seq`,
     [userId, onlyStoreId]
   );
   const shops = new Map();
@@ -254,7 +254,7 @@ export async function presentCarts(db, userId, onlyStoreId = null) {
     if (!shops.has(r.store_id)) {
       shops.set(r.store_id, {
         id: `cart_${userId}_${r.store_id}`,
-        store: { id: r.store_id, name: r.store_name, logoUrl: r.logo_url, isOpen: isOpen(r), availability: availability(r) },
+        store: { id: String(r.store_id), name: r.store_name, logoUrl: r.logo_url, isOpen: isOpen(r), availability: availability(r) },
         fulfilment: r.fulfilment,
         items: [],
         itemCount: 0,
@@ -305,7 +305,7 @@ async function handleCart(c, at) {
     return carts();
   }
   if (method === 'POST' && path === '/cart/items') {
-    const s = await loadStore(db, text(body.storeId), at);
+    const s = await loadStore(db, storeKey(body.storeId), at);
     const listing = s?.is_live ? await loadListing(db, s.id, body.productId) : null;
     if (!listing) return productUnavailable();
     if (at && !inArea(s)) return outOfRange(s);
@@ -321,7 +321,7 @@ async function handleCart(c, at) {
 
   const m = /^\/cart\/stores\/([^/]+)(?:\/items\/([^/]+))?$/.exec(path);
   if (!m) return null;
-  const key = [user.id, decodeURIComponent(m[1])];
+  const key = [user.id, storeKey(decodeURIComponent(m[1]))];
 
   if (method === 'DELETE' && !m[2]) {
     await db.q('delete from app.carts where user_id = $1 and store_id = $2', key);
@@ -371,7 +371,7 @@ export async function handleCatalog(c) {
 
   const m = /^\/stores\/([^/]+)(\/products(?:\/([^/]+))?)?$/.exec(path);
   if (!m) return null;
-  const s = await loadStore(db, decodeURIComponent(m[1]), at);
+  const s = await loadStore(db, storeKey(decodeURIComponent(m[1])), at);
   if (!s?.is_live) return fail(404, 'STORE_NOT_FOUND', 'Store not found.');
   if (!at) return needPoint();
   if (!inArea(s)) return outOfRange(s);

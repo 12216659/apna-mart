@@ -56,7 +56,7 @@ const SELECT = `select r.*, s.name as store_name, s.address, s.service_radius_me
 const adminView = (r) => ({
   id: r.id,
   status: r.status,
-  store: { id: r.store_id, name: r.store_name, address: r.address, currentMetres: r.service_radius_metres },
+  store: { id: String(r.store_id), name: r.store_name, address: r.address, currentMetres: r.service_radius_metres },
   owner: { id: r.user_id, name: r.owner_name },
   fromMetres: r.from_metres,
   requestedMetres: r.requested_metres,
@@ -93,6 +93,6 @@ export async function handleAdminRange(c, admin) {
     await decide('rejected', reason);
     await notify(db, r.user_id, 'range_request_rejected', { title: 'Range change not approved', body: reason, params: { reason } });
   }
-  await audit(db, admin.id, `range_${m[2]}`, 'store', r.store_id, { requestId: r.id, metres: r.requested_metres });
+  await audit(db, admin.id, `range_${m[2]}`, 'store', String(r.store_id), { requestId: r.id, metres: r.requested_metres });
   return ok(adminView(await db.one(`${SELECT} where r.id = $1`, [r.id])));
 }

@@ -113,7 +113,7 @@ jest.mock('@react-navigation/native', () => {
 jest.mock('../components/map/AppMap', () => () => null);
 jest.setTimeout(120000);
 
-const STORE = 'st_dev2';
+const STORE = '2';
 const NEAR_STORE = { latitude: 17.4365, longitude: 78.4498 };
 const switchTo = async (identifier) => {
   await auth.logout().catch(() => {});
@@ -143,7 +143,7 @@ async function seedOrder() {
   await fill('delivery');
   const again = await orders.getCheckoutPreview({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id });
   const unpaid = await orders.placeOrder({ storeId: STORE, fulfilment: 'delivery', addressId: addr.id, paymentMethod: 'card', expectedTotal: again.total }, 'k-unpaid');
-  const cartStoreId = 'st_dev1';
+  const cartStoreId = '1';
   await cart.addItem({ storeId: cartStoreId, productId: (await stores.getStoreProducts(cartStoreId, DEV_AREA, { inStock: true })).items[0].productId }, DEV_AREA);
   await switchTo('shop_dev');
   for (const a of ['accept', 'start_preparing', 'mark_ready']) await shop.orderAction(order.id, a);

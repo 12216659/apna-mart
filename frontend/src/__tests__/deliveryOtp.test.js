@@ -32,7 +32,7 @@ jest.mock('../services/devMocks', () => {
 });
 jest.setTimeout(120000);
 
-const STORE = 'st_dev2';
+const STORE = '2';
 const NEAR_STORE = { latitude: 17.4365, longitude: 78.4498 };
 
 const switchTo = async (identifier) => {

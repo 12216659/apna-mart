@@ -6,7 +6,7 @@ import { fail, load, ok, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
 import { distanceMetres, serves } from './mockGeo';
 import { INVENTORY, OUT_OF_RANGE_MESSAGE, STORE, checkQuantity, closedMessage, liveInventory, platformSettings, presentCart, presentCarts, syncCatalog } from './mockCatalog';
-import { cartsOf } from './mockCarts';
+import { cartsOf, newCart } from './mockCarts';
 import { recordStock } from './mockShop';
 import { canRegenerate, customerView, issueOtp, otpRecord } from './mockDeliveryOtp';
 import { handlePayment, isPrepaid, newPayment, paymentMethodsFor, refundIfPaid, releaseStock, releaseToShop } from './mockPayments';
@@ -338,7 +338,7 @@ async function reorder(db, user, order) {
   if (!s || s.isActive === false) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on Apna Mart right now.');
   if (!s.isOpen) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
   const carts = cartsOf(db, user.id);
-  const cart = carts[s.id] || { id: `cart_${user.id}_${s.id}`, storeId: s.id, fulfilment: s[order.fulfilment].available ? order.fulfilment : s.delivery.available ? 'delivery' : 'pickup', items: [] };
+  const cart = carts[s.id] || newCart(carts, user.id, s.id, s[order.fulfilment].available ? order.fulfilment : s.delivery.available ? 'delivery' : 'pickup');
   const added = [];
   const unavailable = [];
   order.items.forEach((it) => {

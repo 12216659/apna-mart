@@ -106,7 +106,7 @@ Every store/product query carries the customer's selected point as `lat` & `lng`
 { "id": "cat_veg", "slug": "vegetables-fruits", "name": "Vegetables & Fruits", "imageUrl": null, "isNew": false }
 
 // StoreSummary (lists)
-{ "id": "st_1", "name": "Sri Lakshmi Kirana", "logoUrl": null, "category": "Grocery",
+{ "id": "1", "name": "Sri Lakshmi Kirana", "logoUrl": null, "category": "Grocery",
   "distanceMetres": 120, "isOpen": true, "rating": null, "ratingCount": null,
   "deliveryAvailable": true, "pickupAvailable": true, "deliveryEstimate": null, "tags": [] }
 
@@ -118,7 +118,7 @@ Every store/product query carries the customer's selected point as `lat` & `lng`
   "categories": [{ "id": "cat_veg", "name": "Vegetables & Fruits" }] }
 
 // StoreProduct (store-specific price + stock)
-{ "id": "sp_1", "productId": "p_tomato", "storeId": "st_1", "storeName": "…", "name": "Tomato", "brand": null,
+{ "id": "sp_1", "productId": "p_tomato", "storeId": "1", "storeName": "…", "name": "Tomato", "brand": null,
   "unitLabel": "1 kg", "description": "…", "imageUrl": null, "images": [], "categoryId": "cat_veg",
   "price": 32, "mrp": 40, "stockStatus": "in_stock | low_stock | out_of_stock", "availableQuantity": 18, "maxPerOrder": 10 }
 ```
@@ -138,7 +138,7 @@ Pagination: `?page=1&pageSize=20` → `{ "items": [...], "page": 1, "pageSize": 
 ### Cart (one cart per store)
 A customer can shop at several stores at once. Each store has its own cart, its own checkout and its own order. Every cart call returns all of them:
 ```json
-{ "shops": [{ "id": "cart_1", "store": { "id": "st_1", "name": "…" }, "fulfilment": "delivery | pickup",
+{ "shops": [{ "id": "cart_1", "store": { "id": "1", "name": "…" }, "fulfilment": "delivery | pickup",
               "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null,
                           "price": 32, "quantity": 2, "lineTotal": 64, "availableQuantity": 18, "stockStatus": "in_stock" }],
               "itemCount": 2, "subtotal": 64 }],
@@ -192,7 +192,7 @@ All endpoints require a customer session. The backend computes every amount; the
 `POST /checkout/preview` — body `{ storeId, fulfilment?: "delivery" | "pickup", addressId?, latitude?, longitude? }`. Reads that store's cart; nothing is saved. Used by both the Cart and Checkout screens. 409 `CART_EMPTY` when the cart is empty.
 ```json
 { "cartId": "cart_1",
-  "store": { "id": "st_1", "name": "…", "isOpen": true, "address": "…", "minOrderAmount": 100 },
+  "store": { "id": "1", "name": "…", "isOpen": true, "address": "…", "minOrderAmount": 100 },
   "fulfilment": "delivery",
   "fulfilmentOptions": { "delivery": { "available": true, "feeLabel": "₹20 delivery fee", "description": "…" },
                          "pickup":   { "available": true, "instructions": "…" } },
@@ -228,7 +228,7 @@ The app creates one key per checkout attempt and **reuses it for every retry of 
 ```json
 // Order
 { "id": "ord_1", "orderNumber": "AM1001", "status": "placed", "statusHistory": [{ "status": "placed", "at": "ISO-8601" }],
-  "fulfilment": "delivery", "store": { "id": "st_1", "name": "…", "address": "…" },
+  "fulfilment": "delivery", "store": { "id": "1", "name": "…", "address": "…" },
   "items": [{ "productId": "p_tomato", "storeProductId": "sp_1", "name": "Tomato", "unitLabel": "1 kg", "imageUrl": null, "price": 32, "quantity": 2, "lineTotal": 64 }],
   "itemCount": 2, "priceLines": [...], "total": 84,
   "payment": { "method": "cod", "status": "pending", "label": "Cash on Delivery", "amountDue": 84 },

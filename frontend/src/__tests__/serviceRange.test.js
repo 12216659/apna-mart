@@ -23,7 +23,7 @@ jest.mock('expo-constants', () => ({
 }));
 jest.setTimeout(60000);
 
-const STORE = 'st_dev2'; // Fresh Mart, owned by shop_dev
+const STORE = '2'; // Fresh Mart, owned by shop_dev
 const FRESH_MART = { latitude: 17.4362, longitude: 78.4501 };
 /** A point `m` metres due south of Fresh Mart (away from the other sample stores). */
 const south = (m) => ({ latitude: FRESH_MART.latitude - m / 111195, longitude: FRESH_MART.longitude });

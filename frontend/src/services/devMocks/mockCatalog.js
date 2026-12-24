@@ -7,7 +7,7 @@ import { DEFAULT_SERVICE_RADIUS_M, distanceMetres, effectiveRadius, serves } fro
 import { SEED_STORES } from './seedStores';
 import { POPULAR_SEARCHES, SEED_CATEGORIES, SEED_PRODUCTS, buildInventory } from './seedCatalog';
 import { devImage } from './devImages';
-import { cartsOf } from './mockCarts';
+import { cartsOf, inOrder, newCart } from './mockCarts';
 
 export const INVENTORY = buildInventory();
 INVENTORY.forEach((i) => (i.baseQuantity = i.availableQuantity));
@@ -168,7 +168,7 @@ export function storeSummary(s, at) {
   return {
     id: s.id,
     name: s.name,
-    logoUrl: devImage(`${s.id}_logo`),
+    logoUrl: devImage(`st_dev${s.id}_logo`),
     category: s.category,
     latitude: s.latitude, // the shop's own pin, for the map on "Confirm your location"
     longitude: s.longitude,
@@ -190,7 +190,7 @@ function storeDetails(s, at) {
   const catIds = [...new Set(liveInventory().filter((i) => i.storeId === s.id).map((i) => PRODUCT[i.productId].categoryId))];
   return {
     ...storeSummary(s, at),
-    coverUrl: devImage(`${s.id}_cover`),
+    coverUrl: devImage(`st_dev${s.id}_cover`),
     address: s.address,
     hours: s.hours,
     hoursLabel: s.hoursLabel,
@@ -280,7 +280,7 @@ export function presentCart(raw) {
   });
   return {
     id: raw.id,
-    store: { id: raw.storeId, name: STORE[raw.storeId].name, logoUrl: devImage(`${raw.storeId}_logo`), isOpen: STORE[raw.storeId].isOpen, availability: STORE[raw.storeId].availability },
+    store: { id: raw.storeId, name: STORE[raw.storeId].name, logoUrl: devImage(`st_dev${raw.storeId}_logo`), isOpen: STORE[raw.storeId].isOpen, availability: STORE[raw.storeId].availability },
     fulfilment: raw.fulfilment,
     items,
     itemCount: items.reduce((n, i) => n + i.quantity, 0),
@@ -290,7 +290,7 @@ export function presentCart(raw) {
 
 /** Every shop's cart plus totals for the badge. `subtotal` is never charged as one amount. */
 export function presentCarts(carts = {}) {
-  const shops = Object.values(carts).map(presentCart).filter((c) => c.items.length);
+  const shops = inOrder(carts).map(presentCart).filter((c) => c.items.length);
   return {
     shops,
     shopCount: shops.length,
@@ -423,7 +423,7 @@ export async function handleCatalog(method, path, { body = {}, query = {}, heade
     if (!inv) return fail(404, 'NOT_FOUND', 'Product not available in this store.');
     if (at && !serves(s, at)) return fail(403, 'STORE_OUT_OF_RANGE', OUT_OF_RANGE_MESSAGE, { details: { distanceMetres: Math.round(distanceMetres(at, s)), serviceRadiusMetres: s.radiusMetres } });
     if (!s.isOpen) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
-    const cart = carts[s.id] || { id: `cart_${user.id}_${s.id}`, storeId: s.id, fulfilment: s[body.fulfilment]?.available ? body.fulfilment : s.delivery.available ? 'delivery' : 'pickup', items: [] };
+    const cart = carts[s.id] || newCart(carts, user.id, s.id, s[body.fulfilment]?.available ? body.fulfilment : s.delivery.available ? 'delivery' : 'pickup');
     const existing = cart.items.find((i) => i.productId === body.productId);
     const quantity = (existing?.quantity || 0) + Math.max(1, Number(body.quantity) || 1);
     const bad = checkQuantity(inv, quantity);

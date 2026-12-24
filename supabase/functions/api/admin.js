@@ -1,5 +1,5 @@
 // /admin – everything here is for signed-in administrators only (checked once, in handleAdmin).
-import { ACTIVE_STATUSES, CANCELLED_STATUSES, COMPLETED_STATUSES, TZ, audit, dateRange, fail, invalid, invalidField, iso, json, like, maskPhone, newId, notFound, ok, paged, paging, params, settings, sqlList, text, uploadImage, validImageUrl } from './lib.js';
+import { ACTIVE_STATUSES, CANCELLED_STATUSES, COMPLETED_STATUSES, TZ, audit, dateRange, fail, invalid, invalidField, iso, json, like, maskPhone, newId, notFound, ok, paged, paging, params, settings, sqlList, text, uploadImage, storeKey, validImageUrl } from './lib.js';
 import { handleAccounts, listOrders } from './accounts.js';
 import { handleAdminApplications, listApplications } from './applications.js';
 import { LISTING, SERVICE_RANGE_OPTIONS, hoursLabel, stockStatus } from './catalog.js';
@@ -92,7 +92,7 @@ async function listProducts(db, query) {
   const p = params();
   const page = paging(query, { size: 25, max: 100 });
   const where = ['p.deleted_at is null', FIRST_SIZE];
-  const storeParam = query.storeId ? p.add(query.storeId) : null;
+  const storeParam = query.storeId ? p.add(storeKey(query.storeId)) : null;
   if (storeParam) where.push(`exists (select 1 from app.store_products x where x.product_id = p.id and x.store_id = ${storeParam} and x.deleted_at is null)`);
   if (query.categoryId) where.push(`p.category_id = ${p.add(query.categoryId)}`);
   if (query.source === 'shop') where.push('p.owner_store_id is not null');
@@ -124,7 +124,7 @@ async function productDetail(db, id) {
     stores: stores.map((l) => {
       const own = listings.filter((x) => x.store_id === l.store_id);
       const stock = own.reduce((n, x) => n + x.stock, 0);
-      return { storeId: l.store_id, storeName: l.store_name, storeIsLive: l.is_live, price: Math.min(...own.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: own.some((x) => x.is_active) };
+      return { storeId: String(l.store_id), storeName: l.store_name, storeIsLive: l.is_live, price: Math.min(...own.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: own.some((x) => x.is_active) };
     }),
     sizes: sizes.length > 1 ? sizes.map((l) => ({ productId: l.product_id, unitLabel: l.unit_label, price: l.price, mrp: l.mrp, stock: l.stock, stockStatus: stockStatus(l.stock), isActive: l.is_active })) : [],
   };
@@ -219,7 +219,7 @@ const STORE_STATS = `
   left join lateral (select count(*)::int as orders, coalesce(sum(o.total) filter (where o.status in (${COMPLETED})), 0)::float8 as gmv from app.orders o where o.store_id = s.id and not o.unpaid) o on true
   left join lateral (select count(distinct l.family_id)::int as products from app.listings l where l.store_id = s.id and not l.is_removed) l on true`;
 const storeRow = (s) => ({
-  id: s.id,
+  id: String(s.id),
   name: s.name,
   category: s.category,
   address: s.address,
@@ -256,7 +256,7 @@ async function handleStores(c, admin) {
   }
   const m = /^\/admin\/stores\/([^/]+)(\/status)?$/.exec(path);
   if (!m) return null;
-  const load = () => db.one(`select ${STORE_FIELDS} from app.store_status s ${STORE_STATS} where s.id = $1`, [decodeURIComponent(m[1])]);
+  const load = () => db.one(`select ${STORE_FIELDS} from app.store_status s ${STORE_STATS} where s.id = $1`, [storeKey(decodeURIComponent(m[1]))]);
   const s = await load();
   if (!s) return notFound('Store not found.');
   if (method === 'GET' && !m[2]) {
@@ -267,7 +267,7 @@ async function handleStores(c, admin) {
   const reason = text(body.reason);
   if (!active && !goodReason(reason)) return invalidField('reason', REASON);
   await db.q('update app.stores set is_active = $2, deactivate_reason = $3 where id = $1', [s.id, active, active ? null : reason]);
-  await audit(db, admin.id, active ? 'store_activate' : 'store_deactivate', 'store', s.id, { reason: reason || null });
+  await audit(db, admin.id, active ? 'store_activate' : 'store_deactivate', 'store', String(s.id), { reason: reason || null });
   return ok(storeRow(await load()));
 }
 
@@ -332,7 +332,7 @@ async function reports(db, query) {
     values
   );
   const byStore = await db.q(
-    `select store_id as "storeId", max(store_name) as name, count(*)::int as orders, sum(total)::float8 as gmv, sum(round(total * $3::numeric))::float8 as commission ${from} and status in (${COMPLETED}) group by store_id order by gmv desc limit 100`,
+    `select store_id::text as "storeId", max(store_name) as name, count(*)::int as orders, sum(total)::float8 as gmv, sum(round(total * $3::numeric))::float8 as commission ${from} and status in (${COMPLETED}) group by store_id order by gmv desc limit 100`,
     values
   );
   const byDay = await db.q(

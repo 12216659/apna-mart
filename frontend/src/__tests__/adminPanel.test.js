@@ -28,7 +28,7 @@ jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { 
 jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => ({ canGoBack: () => true, goBack: jest.fn() }) }));
 jest.setTimeout(90000);
 
-const STORE = 'st_dev2'; // shop_dev's store
+const STORE = '2'; // shop_dev's store
 const as = async (who) => {
   await auth.logout().catch(() => {});
   return auth.login({ identifier: who, password: DEV_PASSWORD });

@@ -266,8 +266,8 @@ async function approve(db, admin, a, body) {
   const who = applicantOf(db, a);
   if (!a.userId && db.users.some((u) => u.phone === who.phone)) return fail(409, 'PHONE_EXISTS', 'Another account already uses this mobile number.');
 
-  db.storeSeq = (db.storeSeq || 100) + 1;
-  const storeId = `st_${db.storeSeq}`;
+  db.storeSeq = (db.storeSeq || 4) + 1;
+  const storeId = String(db.storeSeq);
   const s = a.store;
   db.extraStores = db.extraStores || [];
   db.extraStores.push({

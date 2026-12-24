@@ -39,7 +39,7 @@ const ADMIN_ROUTES = [
   ['POST', '/admin/applications/app_seed_partner/approve'],
   ['GET', '/admin/usernames/available'],
   ['GET', '/admin/stores'],
-  ['POST', '/admin/stores/st_dev2/status'],
+  ['POST', '/admin/stores/2/status'],
   ['GET', '/admin/range-requests'],
   ['GET', '/admin/settings'],
   ['PATCH', '/admin/settings'],
@@ -115,7 +115,7 @@ test('products: search, filter by category, store and state, with prices and sto
   assert.deepEqual([all.total, all.items.length, all.hasMore], [28, 25, true]);
   assert.deepEqual((await list({ q: 'MILK' })).items.map((p) => p.productId), ['p_bread', 'p_milk']);
   assert.ok((await list({ categoryId: 'cat_dairy' })).items.every((p) => p.categoryId === 'cat_dairy'));
-  const one = (await list({ storeId: 'st_dev2', q: 'milk', categoryId: 'cat_dairy' })).items[0];
+  const one = (await list({ storeId: '2', q: 'milk', categoryId: 'cat_dairy' })).items[0];
   assert.equal(one.storesCount, 1);
   assert.equal(one.minPrice, one.maxPrice);
   assert.equal((await list({ q: "%' or 1=1 --" })).total, 0);
@@ -125,14 +125,14 @@ test('products: search, filter by category, store and state, with prices and sto
 });
 
 test('products: hiding and removing one takes it out of stores and carts', async () => {
-  await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: 'st_dev2', productId: 'p_curd' } });
-  const inStore = async () => (await api.call('GET', '/stores/st_dev2/products/p_curd', { query: HOME })).status;
+  await api.call('POST', '/cart/items', { token: t.customer, body: { storeId: '2', productId: 'p_curd' } });
+  const inStore = async () => (await api.call('GET', '/stores/2/products/p_curd', { query: HOME })).status;
   assert.equal((await admin('POST', '/admin/products/p_curd/block', { body: { blocked: true } })).status, 400); // needs a reason
   assert.equal((await admin('POST', '/admin/products/p_curd/block', { body: { blocked: true, reason: 'Wrong label' } })).data.blocked, true);
   assert.equal(await inStore(), 404);
   const cart = (await api.call('GET', '/cart', { token: t.customer })).data.shops[0].items[0];
   assert.deepEqual([cart.availableQuantity, cart.stockStatus], [0, 'out_of_stock']);
-  const shopSide = await api.call('PATCH', '/shopkeeper/products/sp_st_dev2_p_curd', { token: t.shop, body: { isActive: true } });
+  const shopSide = await api.call('PATCH', '/shopkeeper/products/sp_2_p_curd', { token: t.shop, body: { isActive: true } });
   assert.equal(shopSide.error.code, 'PRODUCT_BLOCKED');
   await admin('POST', '/admin/products/p_curd/block', { body: { blocked: false } });
   assert.equal(await inStore(), 200);
@@ -155,7 +155,7 @@ test('products: edits reach customers; duplicates can be found', async () => {
   const bad = await admin('PATCH', '/admin/products/p_milk', { body: { name: '', mrp: -1, categoryId: 'nope' } });
   assert.deepEqual(Object.keys(bad.error.fieldErrors).sort(), ['categoryId', 'mrp', 'name']);
   await admin('PATCH', '/admin/products/p_milk', { body: { name: 'Toned Milk (Fresh)', description: 'Pasteurised' } });
-  assert.equal((await api.call('GET', '/stores/st_dev2/products/p_milk', { query: HOME })).data.name, 'Toned Milk (Fresh)');
+  assert.equal((await api.call('GET', '/stores/2/products/p_milk', { query: HOME })).data.name, 'Toned Milk (Fresh)');
   await api.call('POST', '/shopkeeper/products', { token: t.shop, body: { name: 'tomato', unitLabel: '1 KG', categoryId: 'cat_veg', price: 30, stock: 5 } });
   const dup = (await admin('GET', '/admin/products', { query: { status: 'duplicate' } })).data;
   assert.equal(dup.total, 2);
@@ -171,7 +171,7 @@ test('categories: add, rename, hide, reorder', async () => {
   assert.equal((await api.call('GET', '/categories')).data[0].id, 'cat_dairy');
   await admin('PATCH', '/admin/categories/cat_dairy', { body: { isActive: false } });
   assert.ok(!(await api.call('GET', '/categories')).data.some((c) => c.id === 'cat_dairy'));
-  assert.equal((await api.call('GET', '/stores/st_dev2/products/p_milk', { query: HOME })).status, 404);
+  assert.equal((await api.call('GET', '/stores/2/products/p_milk', { query: HOME })).status, 404);
 });
 
 test('customers: search by name, username or phone; profile with orders and activity; paged order history', async () => {
@@ -189,7 +189,7 @@ test('customers: search by name, username or phone; profile with orders and acti
 
 test('shopkeepers and partners: lists show the store, its state and delivery availability', async () => {
   const shop = (await admin('GET', '/admin/shopkeepers', { query: { q: 'fresh mart' } })).data.items[0];
-  assert.deepEqual([shop.store.id, shop.store.isLive, shop.store.serviceRadiusMetres], ['st_dev2', true, 500]);
+  assert.deepEqual([shop.store.id, shop.store.isLive, shop.store.serviceRadiusMetres], ['2', true, 500]);
   const rider = async () => (await admin('GET', '/admin/partners', { query: { status: 'active' } })).data.items[0].deliveryState;
   assert.equal(await rider(), 'offline');
   await api.call('PATCH', '/delivery/status', { token: t.rider, body: { online: true } });

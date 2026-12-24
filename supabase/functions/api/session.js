@@ -72,7 +72,7 @@ export const publicUser = (u) => ({
   email: u.email,
   avatarUrl: u.avatar_url,
   role: u.role,
-  storeId: u.store_id ?? null,
+  storeId: u.store_id == null ? null : String(u.store_id),
   status: u.status,
   approvalStatus: approvalStatus(u),
   approvalNote: u.status === 'rejected' ? u.status_reason : null,

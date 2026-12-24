@@ -25,7 +25,7 @@ const switchTo = async (identifier) => {
   await auth.login({ identifier, password: DEV_PASSWORD });
 };
 
-async function placePickupOrder(storeId = 'st_dev2') {
+async function placePickupOrder(storeId = '2') {
   await switchTo('customer_dev');
   const items = (await stores.getStoreProducts(storeId, DEV_AREA, { inStock: true }, { pageSize: 50 })).items.filter((p) => p.availableQuantity >= 5);
   for (const p of items) {
@@ -129,7 +129,7 @@ describe('catalogue moderation (F10b)', () => {
     await admin.setProductBlocked(sp.productId, true, 'Wrong label');
 
     await switchTo('customer_dev');
-    const live = await stores.getStoreProducts('st_dev2', DEV_AREA, {}, { pageSize: 200 });
+    const live = await stores.getStoreProducts('2', DEV_AREA, {}, { pageSize: 200 });
     expect(live.items.map((p) => p.productId)).not.toContain(sp.productId);
 
     await switchTo('shop_dev');

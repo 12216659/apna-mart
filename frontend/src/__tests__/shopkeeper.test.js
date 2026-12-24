@@ -39,7 +39,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.setTimeout(30000); // the dev mock adds ~350 ms per call
 
-const STORE = 'st_dev2'; // owned by shop_dev
+const STORE = '2'; // owned by shop_dev
 // The app has no stock history screen; the backend still records every change.
 const stockHistory = async (id) => {
   const res = await api.get(`/shopkeeper/products/${id}/stock-history`);

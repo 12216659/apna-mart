@@ -21,8 +21,8 @@ jest.mock('expo-constants', () => ({
 }));
 jest.setTimeout(120000);
 
-const STORE = 'st_dev2';
-const OTHER = 'st_dev1';
+const STORE = '2';
+const OTHER = '1';
 const NEAR_STORE = { latitude: 17.4365, longitude: 78.4498 };
 const switchTo = async (identifier) => {
   await auth.logout().catch(() => {});

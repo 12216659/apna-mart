@@ -39,9 +39,9 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 
 jest.setTimeout(30000); // the dev mock adds ~350 ms latency per call
 
-const STORE = 'st_dev2'; // Fresh Mart: delivery fee 0, min order ₹199, open
-const NEAR = { latitude: 17.4365, longitude: 78.4498 }; // ~40 m from st_dev2
-const FAR = { latitude: 17.4431, longitude: 78.4402 }; // ~1.3 km from st_dev2
+const STORE = '2'; // Fresh Mart: delivery fee 0, min order ₹199, open
+const NEAR = { latitude: 17.4365, longitude: 78.4498 }; // ~40 m from store 2
+const FAR = { latitude: 17.4431, longitude: 78.4402 }; // ~1.3 km from store 2
 const addr = (at, extra = {}) => ({ type: 'home', house: 'Flat 1', area: 'Ameerpet', city: 'Hyderabad', state: 'Telangana', postalCode: '500016', ...at, ...extra });
 
 async function fillCart(minTotal = 250) {
@@ -255,11 +255,11 @@ describe('screens', () => {
   it('the cart lists each shop with its own checkout', async () => {
     const pid = async (id) => (await stores.getStoreProducts(id, DEV_AREA, { inStock: true })).items[0].productId;
     await cart.addItem({ storeId: STORE, productId: await pid(STORE) }, DEV_AREA);
-    await cart.addItem({ storeId: 'st_dev1', productId: await pid('st_dev1') }, DEV_AREA);
+    await cart.addItem({ storeId: '1', productId: await pid('1') }, DEV_AREA);
     const navigation = nav();
     await render(<CartScreen navigation={navigation} />, { wrapper: providers });
     expect(await screen.findByTestId(`cart-shop-${STORE}`, {}, { timeout: 5000 })).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('cart-checkout-st_dev1'));
-    expect(navigation.navigate).toHaveBeenCalledWith('ShopCart', { storeId: 'st_dev1' });
+    await fireEvent.press(screen.getByTestId('cart-checkout-1'));
+    expect(navigation.navigate).toHaveBeenCalledWith('ShopCart', { storeId: '1' });
   });
 });

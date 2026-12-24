@@ -26,6 +26,7 @@ import {
   round2,
   settings,
   sqlList,
+  storeKey,
   text,
 } from './lib.js';
 import { MAX_PER_ORDER, OUT_OF_RANGE_MESSAGE, availability, closedMessage, deliveryOption, inArea, isOpen, loadStore, openCart, presentCarts, setCartItem } from './catalog.js';
@@ -67,7 +68,7 @@ export const orderView = (o) => ({
   status: o.status,
   statusHistory: (o.history || []).map((h) => ({ status: h.status, at: iso(h.at) })),
   fulfilment: o.fulfilment,
-  store: { id: o.store_id, name: o.store_name, address: o.store_address, latitude: o.store_latitude, longitude: o.store_longitude },
+  store: { id: String(o.store_id), name: o.store_name, address: o.store_address, latitude: o.store_latitude, longitude: o.store_longitude },
   items: o.items || [],
   itemCount: o.item_count,
   priceLines: o.price_lines,
@@ -100,7 +101,7 @@ export const orderSummary = (o) => ({
   status: o.status,
   fulfilment: o.fulfilment,
   paymentStatusLabel: o.payment.label,
-  storeId: o.store_id,
+  storeId: String(o.store_id),
   pickupSlot: o.pickup_slot,
   pickupVerified: Boolean(o.pickup_verified_at),
 });
@@ -261,7 +262,7 @@ const rideMinutes = (points) => travelMinutes(points.slice(1).reduce((sum, p, i)
 // ---------------------------------------------------------------- checkout
 /** Everything the checkout screen needs, from the server's cart of ONE shop. Null when it is empty. */
 async function buildPreview(db, user, { storeId, fulfilment, addressId, latitude, longitude }, config) {
-  const cart = (await presentCarts(db, user.id, text(storeId))).shops[0];
+  const cart = (await presentCarts(db, user.id, storeKey(storeId))).shops[0];
   if (!cart) return null;
   const here = finitePoint({ latitude, longitude }) ? { latitude, longitude } : null;
   const s = await loadStore(db, cart.store.id, here);
@@ -295,7 +296,7 @@ async function buildPreview(db, user, { storeId, fulfilment, addressId, latitude
   return {
     empty: false,
     cartId: cart.id,
-    store: { id: s.id, name: s.name, isOpen: isOpen(s), availability: availability(s), address: s.address, minOrderAmount: s.min_order_amount, serviceRadiusMetres: s.radius_metres },
+    store: { id: String(s.id), name: s.name, isOpen: isOpen(s), availability: availability(s), address: s.address, minOrderAmount: s.min_order_amount, serviceRadiusMetres: s.radius_metres },
     fulfilment: method,
     fulfilmentOptions: { delivery: { available: options.delivery.available, feeLabel: options.delivery.feeLabel, description: options.delivery.description }, pickup: options.pickup },
     items,
@@ -338,7 +339,7 @@ async function placeOrder(c, user) {
   const config = await settings(db);
   const e = {};
   if (!['delivery', 'pickup'].includes(request.fulfilment)) e.fulfilment = 'Choose delivery or pickup.';
-  if (!(await db.one('select 1 as x from app.stores where id = $1', [request.storeId]))) e.storeId = 'Choose which store to check out.';
+  if (!(await db.one('select 1 as x from app.stores where id = $1', [storeKey(request.storeId)]))) e.storeId = 'Choose which store to check out.';
   const payWith = paymentMethods(request.fulfilment, config).find((m) => m.id === request.paymentMethod);
   if (!payWith) e.paymentMethod = request.fulfilment === 'pickup' ? 'Pickup orders are paid by UPI only.' : 'Choose a payment method.';
   else if (!payWith.available) e.paymentMethod = payWith.id === 'cod' ? 'Cash on Delivery is turned off right now.' : 'Online payment is not available right now.';
@@ -348,7 +349,7 @@ async function placeOrder(c, user) {
   // Hold the stock rows until the order is saved, so two customers can't both buy the last one.
   await db.q(
     `select sp.id from app.store_products sp where sp.id in (select store_product_id from app.cart_items where user_id = $1 and store_id = $2) order by sp.id for update`,
-    [user.id, request.storeId]
+    [user.id, storeKey(request.storeId)]
   );
   const preview = await buildPreview(db, user, { ...request, latitude: body.latitude, longitude: body.longitude }, config);
   if (!preview) return fail(409, 'CART_EMPTY', 'Your cart is empty.');
@@ -424,7 +425,7 @@ async function reorder(db, user, o) {
     }
   }
   if (!added.length) return fail(409, 'NOTHING_AVAILABLE', 'None of these items are available at this store right now.', { details: { unavailable } });
-  return ok({ storeId: s.id, added, unavailable, cart: await presentCarts(db, user.id) });
+  return ok({ storeId: String(s.id), added, unavailable, cart: await presentCarts(db, user.id) });
 }
 
 // ---------------------------------------------------------------- tracking

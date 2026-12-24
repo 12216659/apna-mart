@@ -6,7 +6,7 @@ import * as Crypto from 'expo-crypto';
 
 import { DEV_PASSWORD, SEED_USERS } from './seed';
 
-const DB_KEY = 'am.dev.mockDb.v1';
+const DB_KEY = 'am.dev.mockDb.v2';
 const OTP_TTL_S = 300;
 const RESEND_AFTER_S = 30;
 const MAX_ATTEMPTS = 5;

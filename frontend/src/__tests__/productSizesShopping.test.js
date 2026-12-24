@@ -35,7 +35,7 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.setTimeout(60000);
 const SLOW = { timeout: 10000 };
-const STORE = 'st_dev2';
+const STORE = '2';
 const nav = { navigate: jest.fn(), push: jest.fn(), goBack: jest.fn(), canGoBack: () => true, setParams: jest.fn() };
 const SignedIn = ({ children }) => (useAuth().user ? children : null);
 const open = (Screen, params = {}) =>

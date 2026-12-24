@@ -19,7 +19,7 @@ jest.mock('expo-constants', () => ({
 }));
 jest.setTimeout(60000);
 
-const STORE = 'st_dev2';
+const STORE = '2';
 const as = async (identifier) => {
   await auth.logout().catch(() => {});
   return auth.login({ identifier, password: DEV_PASSWORD });

@@ -21,7 +21,7 @@ export const orderRow = (o) => ({
   placedAt: iso(o.placed_at),
   total: Number(o.total),
   itemCount: o.item_count,
-  storeId: o.store_id,
+  storeId: String(o.store_id),
   storeName: o.store_name,
   customerName: o.customer_name,
   partnerName: o.partner_name,
@@ -37,7 +37,7 @@ export async function listOrders(db, where, values, query = {}, size = 20) {
   return paged(rows, page, orderRow);
 }
 /** The orders a person took part in: placed, sold or delivered. */
-const ordersOf = (u) => (u.role === 'delivery' ? ['o.partner_id = $1', [u.id]] : u.role === 'shopkeeper' ? ['o.store_id = $1', [u.store_id ?? '']] : ['o.user_id = $1', [u.id]]);
+const ordersOf = (u) => (u.role === 'delivery' ? ['o.partner_id = $1', [u.id]] : u.role === 'shopkeeper' ? ['o.store_id = $1', [u.store_id ?? 0]] : ['o.user_id = $1', [u.id]]);
 
 // ---------------------------------------------------------------- people
 // Figures are only worked out for the rows on the page (lateral joins after the limit).
@@ -82,7 +82,7 @@ const personRow = (r) => ({
   deliveryState: r.role === 'delivery' ? partnerState(r) : null,
   store: r.store_id
     ? {
-        id: r.store_id,
+        id: String(r.store_id),
         name: r.store_name,
         category: r.store_category,
         address: r.store_address,
@@ -152,7 +152,7 @@ async function personDetail(db, id) {
 // ---------------------------------------------------------------- suspend / reactivate
 /** New orders the shop can no longer accept are cancelled (and refunded); accepted ones are kept. */
 async function suspendShopkeeper(db, u) {
-  const waiting = await db.q("select id from app.orders where store_id = $1 and status in ('pending_payment', 'placed') order by id for update", [u.store_id ?? '']);
+  const waiting = await db.q("select id from app.orders where store_id = $1 and status in ('pending_payment', 'placed') order by id for update", [u.store_id ?? 0]);
   for (const { id } of waiting) {
     const o = await loadOrder(db, 'o.id = $1', [id]);
     const unpaid = o.status === 'pending_payment';

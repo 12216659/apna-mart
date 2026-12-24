@@ -19,7 +19,7 @@ export async function accountStatements(password) {
     statements.push(['insert into app.users (id, role, status, full_name, username, phone, password_hash, phone_verified) values ($1, $2, $3, $4, $5, $6, $7, true) on conflict do nothing', [...a, await hashPassword(password)]]);
   }
   statements.push(
-    ["update app.stores set owner_id = 'usr_shop_dev' where id = 'st_dev2' and owner_id is null", []],
+    ["update app.stores set owner_id = 'usr_shop_dev' where id = 2 and name like '%(dev sample)' and owner_id is null", []],
     ["insert into app.partners (user_id, vehicle_type, vehicle_number) values ('usr_rider_dev', 'scooter', 'TS09AB1234'), ('usr_rider_pending', 'scooter', 'TS09XY4321') on conflict do nothing", []],
     ["insert into app.partner_applications (id, user_id, vehicle_type, vehicle_number, submitted_at) values ('app_seed_partner', 'usr_rider_pending', 'scooter', 'TS09XY4321', now() - interval '5 hours') on conflict do nothing", []],
     [
