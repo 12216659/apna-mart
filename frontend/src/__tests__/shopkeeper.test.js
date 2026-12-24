@@ -228,7 +228,9 @@ describe('helpers & schemas', () => {
     expect(productSchema(true).safeParse(form).success).toBe(false); // MRP below price
     const ok = productSchema(true).parse({ ...form, mrp: '' });
     expect(ok).toMatchObject({ price: 60, mrp: null, stock: 3 });
-    expect(Object.keys(productPayload(ok, { creating: false, isCustom: false })).sort()).toEqual(['isActive', 'lowStockThreshold', 'mrp', 'price']);
+    expect(Object.keys(productPayload(ok, { creating: false, isCustom: false })).sort()).toEqual(['description', 'isActive', 'lowStockThreshold', 'mrp', 'price', 'unitLabel']);
+    expect(productPayload(ok, { creating: false, isCustom: false, saved: { availableQuantity: 5 } }).stockChange).toBe(-2);
+    expect(productPayload(ok, { creating: false, isCustom: false, saved: { availableQuantity: 3 } })).not.toHaveProperty('stockChange');
     expect(productPayload(ok, { creating: true, isCustom: true })).toMatchObject({ name: 'Rice', stock: 3, brand: null });
   });
 

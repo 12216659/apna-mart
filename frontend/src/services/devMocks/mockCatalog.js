@@ -76,6 +76,8 @@ export function syncCatalog(db) {
     if (i.basePrice === undefined) i.basePrice = i.price;
     i.price = o.price ?? i.basePrice;
     i.mrp = o.mrp; // undefined → product MRP
+    i.unitLabel = o.unitLabel; // undefined → the product's (a shop's own on a catalogue product)
+    i.description = o.description;
     i.deleted = Boolean(o.deleted || PRODUCT[i.productId].removed); // removed by the shop or an admin (soft delete: past orders keep their lines)
     i.isActive = o.isActive !== false && !i.deleted;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
@@ -136,6 +138,9 @@ export function categoryList({ all = false } = {}) {
 }
 
 // ---- products sold in several sizes: each size is its own product, linked by variantGroupId ----
+/** Pack size and description in this shop: its own, or the product's. */
+export const unitOf = (i) => i.unitLabel ?? PRODUCT[i.productId].unitLabel;
+export const descriptionOf = (i) => i.description ?? PRODUCT[i.productId].description;
 const positionOf = (i) => PRODUCT[i.productId].variantPosition || 0;
 /** The same for every size of one product. */
 export const familyOf = (productId) => PRODUCT[productId]?.variantGroupId || productId;
@@ -212,8 +217,8 @@ export function storeProduct(inv) {
     storeName: STORE[inv.storeId].name,
     name: p.name,
     brand: p.brand,
-    unitLabel: p.unitLabel,
-    description: p.description,
+    unitLabel: unitOf(inv),
+    description: descriptionOf(inv),
     imageUrl,
     images: imageUrl ? [imageUrl] : [],
     categoryId: p.categoryId,
@@ -225,7 +230,7 @@ export function storeProduct(inv) {
     variants: sizesOf(inv, liveInventory()).map((i) => ({
       id: i.id,
       productId: i.productId,
-      unitLabel: PRODUCT[i.productId].unitLabel,
+      unitLabel: unitOf(i),
       price: i.price,
       mrp: i.mrp ?? PRODUCT[i.productId].mrp,
       stockStatus: stockStatus(i.availableQuantity),
@@ -270,7 +275,7 @@ export function presentCart(raw) {
       productId: p.id,
       storeProductId: inv.id,
       name: p.name,
-      unitLabel: p.unitLabel,
+      unitLabel: unitOf(inv),
       imageUrl: p.imageUrl || devImage(familyOf(p.id)),
       price: inv.price,
       quantity: it.quantity,

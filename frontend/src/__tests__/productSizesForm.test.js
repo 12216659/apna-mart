@@ -92,7 +92,8 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
   const made = await shop.createProduct({ ...RICE, sizes: [...RICE.sizes, { unitLabel: '10 kg', price: 850, stock: 3 }] });
   await openForm(made.id);
   await screen.findByTestId('pf-size-2-price', {}, SLOW);
-  expect(screen.queryByTestId('pf-size-0-stock')).toBeNull(); // saved sizes change stock through the sheet
+  expect([0, 1, 2].map((i) => value(`pf-size-${i}-stock`))).toEqual(['25', '2', '3']);
+  await type('pf-size-0-stock', '30');
   await type('pf-size-0-price', '120');
   await press(screen.getByTestId('pf-size-1-adjust'));
   await type('adjust-amount', '6');
@@ -100,6 +101,7 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
   await waitFor(async () => expect((await shop.getProduct(made.sizes[1].id)).availableQuantity).toBe(8), SLOW);
   await waitFor(() => expect(screen.queryByTestId('adjust-save')).toBeNull(), SLOW);
   expect(value('pf-size-0-price')).toBe('120');
+  await waitFor(() => expect([value('pf-size-0-stock'), value('pf-size-1-stock')]).toEqual(['30', '8']), SLOW); // follows, unless typed over
 
   await press(screen.getByTestId('pf-size-2-remove'));
   await press(screen.getByText('Remove size'));
@@ -110,7 +112,7 @@ it('edits sizes, adds one and removes one; restocking keeps unsaved edits', asyn
   await type('pf-size-2-price', '1600');
   await press(screen.getByTestId('pf-save'));
   await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
-  expect((await find())[0].sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 120, 25], ['5 kg', 450, 8], ['2 kg', 1600, 0]]);
+  expect((await find())[0].sizes.map((s) => [s.unitLabel, s.price, s.availableQuantity])).toEqual([['1 kg', 120, 30], ['5 kg', 450, 8], ['2 kg', 1600, 0]]);
 });
 
 it('gives a one-size product more sizes, and goes back when the new row is dropped', async () => {
@@ -171,7 +173,8 @@ it('checks every size and sends only what each one may change', () => {
   const sent = sizesPayload(ok).sizes;
   expect(sent[0]).toEqual({ id: 'sp_1', unitLabel: '1 kg', price: 95, mrp: null, lowStockThreshold: 5, isActive: true });
   expect(sent[1]).toEqual({ unitLabel: '5 kg', price: 95, mrp: null, stock: 3, lowStockThreshold: 5, isActive: true });
-  expect(Object.keys(sizesPayload(ok, { isCustom: false }))).toEqual(['sizes']); // Apna Mart's details are not sent
+  expect(Object.keys(sizesPayload(ok, { isCustom: false }))).toEqual(['description', 'sizes']); // Apna Mart's details are not sent
+  expect(sizesPayload(ok, { saved: [{ id: 'sp_1', availableQuantity: 5 }] }).sizes[0].stockChange).toBe(-2);
   expect(sizesPayload(ok, { isBlocked: true }).sizes[0]).not.toHaveProperty('isActive');
 });
 
@@ -264,26 +267,33 @@ it('opens an older product sold as "1 bunch" and saves it unchanged', async () =
   expect(await shop.getProduct(old.id)).toMatchObject({ unitLabel: '1 bunch', price: 9 });
 });
 
-it('shows an Apna Mart product in the layout of the Add page, with the shared details locked', async () => {
+it('shows an Apna Mart product in the layout of the Add page, with only the details above "How is it sold?" locked', async () => {
   const p = (await shop.getProducts({ q: 'Aloo Bhujia' })).items[0];
   await openForm(p.id);
   await waitFor(() => expect(value('pf-name')).toBe('Aloo Bhujia'), SLOW);
   await screen.findByTestId('pf-cat-cat_snacks', {}, SLOW);
-  for (const id of ['pf-name', 'pf-brand', 'pf-subcategory', 'pf-description', 'pf-current-stock']) expect(screen.getByTestId(id).props.editable).toBe(false);
-  for (const id of ['pf-cat-cat_snacks', 'pf-measure-weight', 'pf-unit']) expect(screen.getByTestId(id).props.accessibilityState.disabled).toBe(true);
+  for (const id of ['pf-name', 'pf-brand', 'pf-subcategory']) expect(screen.getByTestId(id).props.editable).toBe(false);
+  for (const id of ['pf-cat-cat_snacks', 'pf-measure-weight']) expect(screen.getByTestId(id).props.accessibilityState.disabled).toBe(true);
   expect(screen.queryByTestId('pf-photo')).toBeNull();
+  expect(screen.queryByText('Product photo')).toBeNull(); // the stock and the note stand beside the photo
+  expect(screen.getByText(/come from the Apna Mart catalogue/)).toBeTruthy();
   expect([value('pf-brand'), shownUnit('pf-unit'), measureChosen('weight'), value('pf-current-stock')]).toEqual(['Haldiram', '200 g', true, String(p.availableQuantity)]);
-  expect(screen.getByTestId('pf-price').props.editable).toBe(true); // the shop's own
+  await pickUnit('pf-unit', '250 g');
+  await type('pf-description', 'Fresh pack');
+  await type('pf-current-stock', String(p.availableQuantity + 5));
+  await press(screen.getByTestId('pf-save'));
+  await waitFor(() => expect(nav.goBack).toHaveBeenCalled(), SLOW);
+  expect(await shop.getProduct(p.id)).toMatchObject({ unitLabel: '250 g', description: 'Fresh pack', availableQuantity: p.availableQuantity + 5, price: p.price });
 });
 
-it('sells an Apna Mart product in several sizes: only "How is it sold?" opens up, the details stay locked', async () => {
+it('sells an Apna Mart product in several sizes: every size can be edited, the details above stay locked', async () => {
   const p = (await shop.getProducts({ q: 'Aloo Bhujia' })).items[0];
   await openForm(p.id);
   await waitFor(() => expect(value('pf-name')).toBe('Aloo Bhujia'), SLOW);
   await press(screen.getByText('Several sizes'));
   expect([shownUnit('pf-size-0-unit'), value('pf-size-0-price')]).toEqual(['200 g', String(p.price)]);
   const off = (id) => Boolean(screen.getByTestId(id).props.accessibilityState.disabled);
-  expect(['pf-size-0-unit', 'pf-measure-weight', 'pf-size-1-unit'].map(off)).toEqual([true, true, false]);
+  expect(['pf-size-0-unit', 'pf-measure-weight', 'pf-size-1-unit'].map(off)).toEqual([false, true, false]);
   expect(screen.getByTestId('pf-name').props.editable).toBe(false);
   await pickUnit('pf-size-1-unit', '500 g');
   await type('pf-size-1-price', '130');

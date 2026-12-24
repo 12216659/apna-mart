@@ -1,8 +1,8 @@
 // Add / edit a shop product (F7). params: { id? }.
-// Adding and editing share one layout. Catalogue products: only the sizes sold ("How is it sold?"), price, MRP,
-// low-stock alert and visibility are editable here; the other fields are shown locked (details are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
-// (uploaded first, then saved as imageUrl). Opening stock only on create; later changes go through
-// the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
+// Adding and editing share one layout. Catalogue products: everything under "How is it sold?" is the shop's own
+// (sizes, price, MRP, description, stock, visibility); the fields above it are shown locked (managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
+// (uploaded first, then saved as imageUrl). An edited stock is sent as a change (`stockChange`), so orders placed
+// meanwhile still count; it is recorded in stock history like the stock sheet and "Mark out of stock". Delete asks first.
 // Every product can be sold in several sizes (components/shop/SizesEditor): details are shared,
 // price, MRP, stock and visibility are per size. Sizes are picked from the list of the chosen measurement
 // (Weight / Volume / Count, a form-only field); a shop's own description is at most 30 characters.
@@ -12,7 +12,7 @@ import { useForm, Controller, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Input, Screen, SegmentedTabs, Skeleton, useToast } from '../../components/common';
+import { AppText, Button, Card, Chip, ConfirmDialog, ErrorState, FormField, Header, ImageWithFallback, InlineAlert, Screen, SegmentedTabs, Skeleton, useToast } from '../../components/common';
 import StockBadge from '../../components/product/StockBadge';
 import SizesEditor from '../../components/shop/SizesEditor';
 import StockAdjustSheet from '../../components/shop/StockAdjustSheet';
@@ -37,7 +37,7 @@ const toSize = (s) => ({
   unitLabel: s.unitLabel,
   price: String(s.price),
   mrp: s.mrp > s.price ? String(s.mrp) : '',
-  stock: '0',
+  stock: String(s.availableQuantity ?? 0),
   lowStockThreshold: String(s.lowStockThreshold ?? 5),
   isActive: s.isActive !== false,
 });
@@ -51,7 +51,7 @@ const toForm = (p) => ({
   price: String(p.price ?? ''),
   mrp: p.mrp != null ? String(p.mrp) : '',
   description: p.description || '',
-  stock: '0',
+  stock: String(p.availableQuantity ?? 0),
   lowStockThreshold: String(p.lowStockThreshold ?? 5),
   isActive: p.isActive !== false,
   several: Boolean(p.sizes?.length),
@@ -59,29 +59,33 @@ const toForm = (p) => ({
   measure: measureOf(p.sizes?.[0]?.unitLabel || p.unitLabel),
 });
 
-/** Only send what this kind of product may change. */
-export function productPayload(values, { creating, isCustom }) {
-  const base = { price: values.price, mrp: values.mrp, lowStockThreshold: values.lowStockThreshold, isActive: values.isActive };
+/** The saved products or sizes of this product. */
+const savedOf = (p) => (p?.sizes?.length ? p.sizes : p ? [p] : []);
+/** What the typed stock adds to or takes from the saved one; nothing when it is the same. */
+const stockChange = (typed, saved) => (saved && typed != null && Number(typed) !== saved.availableQuantity ? { stockChange: Number(typed) - saved.availableQuantity } : {});
+
+/** Only send what this kind of product may change. `saved` = the product as it is now. */
+export function productPayload(values, { creating, isCustom, saved = null }) {
+  const base = { price: values.price, mrp: values.mrp, lowStockThreshold: values.lowStockThreshold, isActive: values.isActive, unitLabel: values.unitLabel, description: values.description, ...(creating ? {} : stockChange(values.stock, saved)) };
   if (!creating && !isCustom) return base;
   const details = {
     ...base,
     name: values.name,
     brand: values.brand || null,
-    unitLabel: values.unitLabel,
     categoryId: values.categoryId,
     subcategory: values.subcategory || null,
     imageUrl: values.imageUrl || null,
-    description: values.description,
   };
   return creating ? { ...details, stock: values.stock } : details;
 }
 
-/** The sizes, plus the shared details of a shop's own product: stock only for new ones; a product Apna Mart has hidden keeps its visibility. */
-export function sizesPayload({ sizes, ...v }, { isBlocked = false, isCustom = true } = {}) {
-  const details = { name: v.name, brand: v.brand || null, categoryId: v.categoryId, subcategory: v.subcategory || null, imageUrl: v.imageUrl || null, description: v.description };
+/** The sizes and the description, plus the other shared details of a shop's own product. A product Apna Mart has hidden keeps its visibility. */
+export function sizesPayload({ sizes, ...v }, { isBlocked = false, isCustom = true, saved = [] } = {}) {
+  const details = { name: v.name, brand: v.brand || null, categoryId: v.categoryId, subcategory: v.subcategory || null, imageUrl: v.imageUrl || null };
   return {
     ...(isCustom ? details : {}),
-    sizes: sizes.map(({ id, stock, isActive, ...s }) => (id ? { id, ...s, ...(isBlocked ? {} : { isActive }) } : { ...s, isActive, stock: Number(stock) })),
+    description: v.description,
+    sizes: sizes.map(({ id, stock, isActive, ...s }) => (id ? { id, ...s, ...(isBlocked ? {} : { isActive }), ...stockChange(stock, saved.find((x) => x.id === id)) } : { ...s, isActive, stock: Number(stock) })),
   };
 }
 
@@ -97,6 +101,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const [confirm, setConfirm] = useState(null); // 'delete' | 'outOfStock' | { index, size } = remove that size
   const [adjusting, setAdjusting] = useState(null); // the product or size whose stock is being changed
   const loaded = useRef(false);
+  const shownStock = useRef({}); // saved stock per size id, as last shown
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
   const locked = !isCustom; // Apna Mart's own details: shown, not editable
@@ -104,7 +109,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const descriptionMax = Math.max(DESCRIPTION_MAX, (p?.description || '').trim().length); // Apna Mart's, or an older, longer one, may stay
 
   const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
-    resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchemaFor(descriptionMax) : productSchema(creating, { isCustom, descriptionMax }))(values, ...rest),
+    resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchemaFor(descriptionMax) : productSchema(creating, { descriptionMax }))(values, ...rest),
     defaultValues: EMPTY,
     mode: 'onTouched',
   });
@@ -173,15 +178,25 @@ export default function ProductFormScreen({ navigation, route }) {
 
   useEffect(() => {
     // A stock change must not drop unsaved edits; the rows of several sizes are filled in once.
-    if (!p || (loaded.current && getValues('several'))) return;
+    if (!p) return;
+    const before = shownStock.current;
+    shownStock.current = Object.fromEntries(savedOf(p).map((s) => [s.id, String(s.availableQuantity)]));
+    if (loaded.current && getValues('several')) {
+      // Only a stock nobody typed over follows the saved one.
+      getValues('sizes').forEach((row, i) => {
+        const now = shownStock.current[row.id];
+        if (now !== undefined && row.stock === before[row.id] && row.stock !== now) setValue(`sizes.${i}.stock`, now);
+      });
+      return;
+    }
     loaded.current = true;
     reset(toForm(p), { keepDirtyValues: true });
-  }, [p, reset, getValues]);
+  }, [p, reset, getValues, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
     try {
-      await saveProduct.mutateAsync({ id, ...(several ? sizesPayload(values, { isBlocked: p?.isBlocked, isCustom }) : productPayload(values, { creating, isCustom })) });
+      await saveProduct.mutateAsync({ id, ...(several ? sizesPayload(values, { isBlocked: p?.isBlocked, isCustom, saved: savedOf(p) }) : productPayload(values, { creating, isCustom, saved: p })) });
       toast.show(creating ? t('shop.form.created') : t('shop.form.saved'), 'success');
       navigation.goBack();
     } catch (e) {
@@ -189,7 +204,7 @@ export default function ProductFormScreen({ navigation, route }) {
     }
   });
 
-  const description = <FormField control={control} name="description" label={t('product.description')} placeholder={optional} editable={!locked} {...(locked ? { multiline: true } : { maxLength: descriptionMax, hint: t('shop.form.descriptionHint', { max: DESCRIPTION_MAX }) })} testID="pf-description" />;
+  const description = <FormField control={control} name="description" label={t('product.description')} placeholder={t('shop.form.optional')} multiline={locked} maxLength={descriptionMax} hint={t('shop.form.descriptionHint', { max: descriptionMax })} testID="pf-description" />;
 
   if (!creating && existing.isLoading) {
     return (
@@ -213,22 +228,21 @@ export default function ProductFormScreen({ navigation, route }) {
       <Header title={creating ? t('shop.form.addTitle') : t('shop.form.editTitle')} back />
       <InlineAlert message={formError} />
 
-      {locked ? (
-        <Card style={styles.catalogue}>
-          <StockBadge status={p.stockStatus} available={p.availableQuantity} />
-          <AppText variant="caption" color={colors.textSecondary} style={styles.gapSm}>
-            {t('shop.form.catalogueNote')}
-          </AppText>
-        </Card>
-      ) : null}
       <Card style={styles.photoCard}>
         <View style={styles.photo}>
           <ImageWithFallback uri={(locked ? p.imageUrl : imageUrl) || undefined} style={styles.photoImg} fallbackIcon="image-outline" iconColor={colors.textSecondary} />
         </View>
         <View style={styles.flex}>
-          <AppText variant="bodyMedium">{t('shop.form.photo')}</AppText>
-          {locked ? null : (
+          {locked ? (
             <>
+              <StockBadge status={p.stockStatus} available={p.availableQuantity} />
+              <AppText variant="caption" color={colors.textSecondary} style={styles.gapSm}>
+                {t('shop.form.catalogueNote')}
+              </AppText>
+            </>
+          ) : (
+            <>
+              <AppText variant="bodyMedium">{t('shop.form.photo')}</AppText>
               <AppText variant="caption" color={colors.textSecondary}>
                 {t('shop.form.photoHint')}
               </AppText>
@@ -259,7 +273,7 @@ export default function ProductFormScreen({ navigation, route }) {
       <FormField control={control} name="subcategory" label={t('shop.form.subcategory')} placeholder={locked ? '—' : t('shop.form.subcategoryPlaceholder')} editable={!locked} testID="pf-subcategory" />
 
       {several ? description : null}
-      <MeasureField control={control} disabled={locked} getValues={getValues} setValue={setValue} sizeNames={several ? sizes.fields.map((_, i) => `sizes.${i}.unitLabel`) : ['unitLabel']} />
+      <MeasureField control={control} disabled={locked && Boolean(measureOf(p.unitLabel))} getValues={getValues} setValue={setValue} sizeNames={several ? sizes.fields.map((_, i) => `sizes.${i}.unitLabel`) : ['unitLabel']} />
       <View style={styles.mode}>
         <AppText variant="label">{t('shop.sizes.mode')}</AppText>
         <SegmentedTabs
@@ -277,7 +291,7 @@ export default function ProductFormScreen({ navigation, route }) {
           control={control}
           measure={measure}
           fields={sizes.fields}
-          saved={p?.sizes?.length ? p.sizes : p ? [p] : []}
+          saved={savedOf(p)}
           error={formState.errors.sizes?.message || formState.errors.sizes?.root?.message}
           canRemove={(size) => (size ? Boolean(p.sizes?.length) : !creating || sizes.fields.length > 2)}
           onAdd={() => sizes.append(EMPTY_SIZE)}
@@ -296,14 +310,14 @@ export default function ProductFormScreen({ navigation, route }) {
           </View>
 
           {description}
-          <UnitField control={control} name="unitLabel" measure={measure} disabled={locked} testID="pf-unit" />
+          <UnitField control={control} name="unitLabel" measure={measure} testID="pf-unit" />
 
           <View style={styles.twoCol}>
             <View style={styles.flex}>
               {creating ? (
                 <FormField control={control} name="stock" label={t('shop.form.openingStock')} keyboardType="number-pad" testID="pf-stock" />
               ) : (
-                <Input label={t('shop.form.currentStock')} value={String(p.availableQuantity)} editable={false} testID="pf-current-stock" />
+                <FormField control={control} name="stock" label={t('shop.form.currentStock')} keyboardType="number-pad" testID="pf-current-stock" />
               )}
             </View>
             <View style={styles.flex}>
@@ -373,7 +387,6 @@ export default function ProductFormScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  catalogue: { marginBottom: spacing.lg },
   gapSm: { marginTop: spacing.sm },
   label: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },

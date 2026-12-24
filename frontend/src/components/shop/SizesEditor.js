@@ -1,6 +1,5 @@
 // The sizes of a product in the Add / Edit form (sizes from the chosen measurement's list): pack size, price, MRP, stock and visibility for each.
-// The pack size of an Apna Mart catalogue product is shown locked (`canRename: false`).
-// Opening stock is typed only for a new size; a saved one is changed with the "Adjust stock" sheet.
+// Stock is the opening stock of a new size, and the current stock of a saved one ("Adjust stock" also gives a reason).
 import { StyleSheet, Switch, View } from 'react-native';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -37,7 +36,7 @@ export default function SizesEditor({ control, measure, fields, saved = [], erro
               ) : null}
               {canRemove(size) ? <IconButton icon="trash-outline" variant="plain" size={36} onPress={() => onRemove(i, size)} accessibilityLabel={t('shop.sizes.removeNamed', { size: size?.unitLabel || name })} testID={`pf-size-${i}-remove`} /> : null}
             </View>
-            <UnitField onceTouched control={control} measure={measure} disabled={size?.canRename === false} name={`sizes.${i}.unitLabel`} taken={labels.filter((_, j) => j !== i)} testID={`pf-size-${i}-unit`} />
+            <UnitField onceTouched control={control} measure={measure} name={`sizes.${i}.unitLabel`} taken={labels.filter((_, j) => j !== i)} testID={`pf-size-${i}-unit`} />
             <View style={styles.twoCol}>
               <View style={styles.flex}>
                 <FormField onceTouched control={control} name={`sizes.${i}.price`} label={t('shop.form.price')} prefix="₹" keyboardType="decimal-pad" testID={`pf-size-${i}-price`} />
@@ -47,11 +46,9 @@ export default function SizesEditor({ control, measure, fields, saved = [], erro
               </View>
             </View>
             <View style={styles.twoCol}>
-              {size ? null : (
-                <View style={styles.flex}>
-                  <FormField onceTouched control={control} name={`sizes.${i}.stock`} label={t('shop.form.openingStock')} keyboardType="number-pad" testID={`pf-size-${i}-stock`} />
-                </View>
-              )}
+              <View style={styles.flex}>
+                <FormField onceTouched control={control} name={`sizes.${i}.stock`} label={size ? t('shop.form.currentStock') : t('shop.form.openingStock')} keyboardType="number-pad" testID={`pf-size-${i}-stock`} />
+              </View>
               <View style={styles.flex}>
                 <FormField onceTouched control={control} name={`sizes.${i}.lowStockThreshold`} label={t('shop.form.lowStockAt')} keyboardType="number-pad" testID={`pf-size-${i}-threshold`} />
               </View>

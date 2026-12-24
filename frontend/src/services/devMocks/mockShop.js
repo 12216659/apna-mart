@@ -5,7 +5,7 @@
 // shop's edits (price, stock, active flag, store settings) through the same catalogue.
 import { fail, load, maskPhone, ok, PHONE_RE, randomIdFor, save, userFromAuth } from './mockAuth';
 import { notify } from './mockNotify';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, familyOf, hoursLabelFor, isCatalogue, onePerProduct, platformSettings, sizesOf, stockStatus, storeProduct, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, STORE_AVAILABILITY, descriptionOf, familyOf, hoursLabelFor, isCatalogue, onePerProduct, platformSettings, sizesOf, stockStatus, storeProduct, syncCatalog, unitOf } from './mockCatalog';
 import { deliveryView } from './mockOrders';
 import { attemptsLeft, isExpired, issueOtp, otpRecord, verifyOtp } from './mockDeliveryOtp';
 import { realOrders, refundIfPaid, releaseStock } from './mockPayments';
@@ -82,13 +82,12 @@ const MAX_SIZES = 10;
 const SAME_SIZE = 'Each size needs a different name.';
 const SHARED = ['name', 'brand', 'categoryId', 'description', 'subcategory', 'imageUrl']; // the same for every size
 const isLow = (i) => i.isActive !== false && i.availableQuantity <= (i.lowStockThreshold ?? 5);
-const CATALOGUE_ONLY = 'Details of catalogue products are managed by Apna Mart.';
-/** Apna Mart names the pack size of its own catalogue products; a shop names the sizes it added. */
-const canRename = (i) => Boolean(PRODUCT[i.productId].isCustom);
+/** The catalogue's own product, shared by all shops: a shop's pack size and description are kept with its price. */
+const isShared = (i) => !PRODUCT[i.productId].isCustom;
 const shopSize = (i) => ({
   id: i.id,
   productId: i.productId,
-  unitLabel: PRODUCT[i.productId].unitLabel,
+  unitLabel: unitOf(i),
   price: i.price,
   mrp: i.mrp ?? PRODUCT[i.productId].mrp,
   availableQuantity: i.availableQuantity,
@@ -96,7 +95,6 @@ const shopSize = (i) => ({
   lowStockThreshold: i.lowStockThreshold ?? 5,
   isLowStock: isLow(i),
   isActive: i.isActive !== false && !i.blocked,
-  canRename: canRename(i),
 });
 
 function shopProduct(inv) {
@@ -109,7 +107,6 @@ function shopProduct(inv) {
     lowStockThreshold: inv.lowStockThreshold ?? 5,
     isLowStock: inv.isActive !== false && inv.availableQuantity <= (inv.lowStockThreshold ?? 5),
     isCustom: !isCatalogue(inv.productId),
-    canRename: canRename(inv),
     stockStatus: stockStatus(inv.availableQuantity),
     sizes: sizesOf(inv, INVENTORY.filter((i) => !i.deleted)).map(shopSize), // every size incl. hidden ones; empty = sold in one size
   };
@@ -196,12 +193,12 @@ function validateStorePatch(body) {
 
 function validateProduct(body, { creating, isCustom }) {
   const e = {};
-  const editsDetails = ['name', 'brand', 'unitLabel', 'categoryId', 'description'].some((k) => k in body);
+  const editsDetails = ['name', 'brand', 'categoryId'].some((k) => k in body);
   if (!creating && !isCustom && editsDetails) e.name = 'Details of catalogue products are managed by Apna Mart.';
   if (creating || (isCustom && 'name' in body)) if (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 80) e.name = 'Name must be 2–80 characters.';
-  if (creating || (isCustom && 'unitLabel' in body)) if (!body.unitLabel || String(body.unitLabel).trim().length < 1 || String(body.unitLabel).length > 30) e.unitLabel = 'Enter the pack size, e.g. 1 kg.';
+  if (creating || 'unitLabel' in body) if (!body.unitLabel || String(body.unitLabel).trim().length < 1 || String(body.unitLabel).length > 30) e.unitLabel = 'Enter the pack size, e.g. 1 kg.';
   if (creating || (isCustom && 'categoryId' in body)) if (!CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
-  if ((creating || isCustom) && (body.description || '').length > 500) e.description = 'Keep it under 500 characters.';
+  if ((body.description || '').length > 500) e.description = 'Keep it under 500 characters.';
   if ((creating || isCustom) && (body.subcategory || '').length > 40) e.subcategory = 'Keep it under 40 characters.';
   if ('imageUrl' in body && body.imageUrl != null && !/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(String(body.imageUrl))) e.imageUrl = 'Upload the photo first.';
   if (!creating && !isCustom && ('imageUrl' in body || 'subcategory' in body)) e.name = 'Details of catalogue products are managed by Apna Mart.';
@@ -209,6 +206,7 @@ function validateProduct(body, { creating, isCustom }) {
   if (body.mrp != null && !(Number.isFinite(body.mrp) && body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
   if (creating && !(Number.isInteger(body.stock) && body.stock >= 0 && body.stock <= 10000)) e.stock = 'Opening stock must be 0–10,000.';
   if ('lowStockThreshold' in body && !(Number.isInteger(body.lowStockThreshold) && body.lowStockThreshold >= 0 && body.lowStockThreshold <= 1000)) e.lowStockThreshold = 'Enter 0–1000.';
+  if (!creating && 'stockChange' in body && !(Number.isInteger(body.stockChange) && Math.abs(body.stockChange) <= 100000)) e.stock = 'Enter a whole number, 0 or more.';
   return e;
 }
 
@@ -227,15 +225,14 @@ function validateSizes(sizes, current = []) {
   const count = current.length + sizes.length - ids.length;
   if (count < 2) e.sizes = 'Add at least 2 sizes.';
   if (count > MAX_SIZES) e.sizes = `A product can have up to ${MAX_SIZES} sizes.`;
-  const taken = new Set(current.filter((i) => !ids.includes(i.id)).map((i) => PRODUCT[i.productId].unitLabel.toLowerCase()));
+  const taken = new Set(current.filter((i) => !ids.includes(i.id)).map((i) => unitOf(i).toLowerCase()));
   sizes.forEach((s, n) => {
     const inv = current.find((i) => i.id === s.id);
     const { price, mrp, stock, lowStockThreshold } = validateProduct(s, { creating: !inv, isCustom: true });
     const own = { price, mrp, stock, lowStockThreshold };
     if (!own.mrp && mrpBelowPrice(s, inv)) own.mrp = 'MRP can’t be lower than the price.';
-    const label = String(('unitLabel' in s ? s.unitLabel : inv && PRODUCT[inv.productId].unitLabel) ?? '').trim();
+    const label = String(('unitLabel' in s ? s.unitLabel : inv && unitOf(inv)) ?? '').trim();
     if (!label || label.length > 30) own.unitLabel = 'Enter the size, e.g. 1 kg.';
-    else if (inv && !canRename(inv) && label !== PRODUCT[inv.productId].unitLabel) own.unitLabel = CATALOGUE_ONLY;
     else if (taken.has(label.toLowerCase())) own.unitLabel = SAME_SIZE;
     taken.add(label.toLowerCase());
     Object.entries(own).forEach(([k, message]) => message && (e[`sizes.${n}.${k}`] = message));
@@ -261,6 +258,15 @@ const saveNumbers = (db, inv, body) => {
   if ('mrp' in body) o.mrp = body.mrp ?? undefined;
   if ('isActive' in body) o.isActive = Boolean(body.isActive);
   if ('lowStockThreshold' in body) o.lowStockThreshold = body.lowStockThreshold;
+  if ('unitLabel' in body) {
+    if (isShared(inv)) o.unitLabel = clean(body.unitLabel);
+    else db.shopProducts.find((x) => x.id === inv.id).product.unitLabel = clean(body.unitLabel);
+  }
+  // The form's stock is saved as a change, so an order placed meanwhile still counts.
+  const balance = Math.max(0, inv.availableQuantity + (body.stockChange || 0));
+  if (balance === inv.availableQuantity) return;
+  db.stockAdjust[inv.id] = (db.stockAdjust[inv.id] || 0) + balance - inv.availableQuantity;
+  recordStock(db, inv.id, balance - inv.availableQuantity, 'correction', { balance });
 };
 
 export async function handleShop(method, path, { body = {}, query = {}, headers = {} }) {
@@ -415,9 +421,14 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
     if (!inv) return fail(404, 'NOT_FOUND', 'Product not found in your store.');
     const isCustom = !isCatalogue(inv.productId);
 
-    if (method === 'GET' && !m[2]) return ok({ ...shopProduct(inv), description: PRODUCT[inv.productId].description || '' });
+    if (method === 'GET' && !m[2]) return ok({ ...shopProduct(inv), description: descriptionOf(inv) || '' });
 
     const family = mineInv().filter((i) => familyOf(i.productId) === familyOf(inv.productId)); // every size this shop sells of this product
+    /** A shop's own description of a catalogue product, the same for every size it sells. */
+    const saveDescription = (list) => {
+      const own = 'description' in body ? clean(body.description) : inv.description;
+      list.forEach((id) => (db.productOverrides[id] = { ...(db.productOverrides[id] || {}), description: own }));
+    };
     const saveShared = () =>
       family.forEach((i) => {
         const { product } = db.shopProducts.find((x) => x.id === i.id);
@@ -438,15 +449,17 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       }
       body.sizes.filter((s) => s.id).forEach((s) => {
         const i = family.find((x) => x.id === s.id);
-        if ('unitLabel' in s && canRename(i)) db.shopProducts.find((x) => x.id === s.id).product.unitLabel = clean(s.unitLabel);
         saveNumbers(db, i, s);
       });
       const details = Object.fromEntries(SHARED.map((k) => [k, (isCustom ? db.shopProducts.find((x) => x.id === inv.id).product : PRODUCT[groupId])[k]]));
+      const added = [];
       body.sizes.filter((s) => !s.id).forEach((s) => {
         const last = Math.max(0, ...db.shopProducts.filter((x) => x.product.variantGroupId === groupId).map((x) => x.product.variantPosition));
         const id = addProduct(db, store.id, details, s, { variantGroupId: groupId, variantPosition: last + 1 });
+        added.push(id);
         if (inv.blocked) db.productBlocks[id.slice(`sp_${store.id}_`.length)] = db.productBlocks[inv.productId];
       });
+      if (!isCustom) saveDescription([...family.map((i) => i.id), ...added]);
       await save();
       syncCatalog(db);
       return ok(shopProduct(INVENTORY.find((i) => i.id === inv.id)));
@@ -454,15 +467,13 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
 
     if (method === 'PATCH' && !m[2]) {
       const fieldErrors = validateProduct(body, { creating: false, isCustom });
-      if (isCustom && 'unitLabel' in body && family.some((i) => i.id !== inv.id && PRODUCT[i.productId].unitLabel.toLowerCase() === String(body.unitLabel).trim().toLowerCase())) fieldErrors.unitLabel = SAME_SIZE;
+      if ('unitLabel' in body && family.some((i) => i.id !== inv.id && unitOf(i).toLowerCase() === String(body.unitLabel).trim().toLowerCase())) fieldErrors.unitLabel = SAME_SIZE;
       if (mrpBelowPrice(body, inv)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
       if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
       if (body.isActive === true && inv.blocked) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
       saveNumbers(db, inv, body);
-      if (isCustom) {
-        saveShared();
-        if ('unitLabel' in body) db.shopProducts.find((x) => x.id === inv.id).product.unitLabel = clean(body.unitLabel);
-      }
+      if (isCustom) saveShared();
+      else saveDescription(family.map((i) => i.id));
       await save();
       syncCatalog(db);
       return ok(shopProduct(INVENTORY.find((i) => i.id === inv.id)));

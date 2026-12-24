@@ -124,10 +124,10 @@ describe('an Apna Mart catalogue product', () => {
     return shop.updateProduct(p.id, { sizes: [{ id: p.id, price: 57 }, { unitLabel: '400 g', price: 110, mrp: 120, stock: 6 }] });
   };
 
-  it('can be sold in several sizes; its details and own pack size stay with Apna Mart', async () => {
+  it('can be sold in several sizes; its name, brand and category stay with Apna Mart', async () => {
     const p = await grow();
     expect(p).toMatchObject({ name: 'Aloo Bhujia', isCustom: false });
-    expect(p.sizes.map((s) => [s.unitLabel, s.price, s.canRename])).toEqual([['200 g', 57, false], ['400 g', 110, true]]);
+    expect(p.sizes.map((s) => [s.unitLabel, s.price])).toEqual([['200 g', 57], ['400 g', 110]]);
     const own = await shop.getProduct(p.sizes[1].id);
     expect(own).toMatchObject({ name: 'Aloo Bhujia', brand: p.brand, categoryId: p.categoryId, isCustom: false, availableQuantity: 6 });
     expect(own.imageUrl).toBe(p.imageUrl);
@@ -135,11 +135,43 @@ describe('an Apna Mart catalogue product', () => {
 
     const change = (body) => fieldErrors(shop.updateProduct(p.id, body));
     expect(Object.keys(await change({ name: 'Mine', sizes: [{ id: p.id }] }))).toEqual(['name']);
-    expect(Object.keys(await change({ sizes: [{ id: p.id, unitLabel: '250 g' }] }))).toEqual(['sizes.0.unitLabel']);
     expect(Object.keys(await change({ sizes: [{ unitLabel: '200 G', price: 5, stock: 1 }] }))).toEqual(['sizes.0.unitLabel']);
     expect(await fieldErrors(shop.updateProduct(own.id, { name: 'Mine' }))).toHaveProperty('name');
     const renamed = await shop.updateProduct(p.id, { sizes: [{ id: p.id, unitLabel: '200 g' }, { id: own.id, unitLabel: '500 g' }] });
     expect(labels(renamed.sizes)).toEqual(['200 g', '500 g']);
+  });
+
+  it("lets a shop use its own size, description and stock without changing other shops' product", async () => {
+    const history = async (id) => {
+      const res = await api.get(`/shopkeeper/products/${id}/stock-history`, { auth: true });
+      return (res.data ?? res).items;
+    };
+    const inShop = async (id) => (await stores.getStoreProducts(id, DEV_AREA, { q: 'Aloo Bhujia' })).items[0];
+    await as('customer_dev');
+    const others = [await inShop('1'), await inShop('3')];
+    await as('shop_dev');
+    const [p] = await bhujia();
+    const saved = await shop.updateProduct(p.id, { unitLabel: '250 g', description: 'Fresh pack', stockChange: 4 });
+    expect(saved).toMatchObject({ unitLabel: '250 g', description: 'Fresh pack', availableQuantity: p.availableQuantity + 4, isCustom: false });
+    expect((await history(p.id))[0]).toMatchObject({ change: 4, reason: 'correction', balance: p.availableQuantity + 4 });
+    // Never below zero, whatever was sold meanwhile.
+    expect((await shop.updateProduct(p.id, { stockChange: -9999 })).availableQuantity).toBe(0);
+    expect(await fieldErrors(shop.updateProduct(p.id, { stockChange: 1.5 }))).toHaveProperty('stock');
+    expect(await fieldErrors(shop.updateProduct(p.id, { unitLabel: ' ' }))).toHaveProperty('unitLabel');
+    // Every size of the shop has the same description, one added later too; names stay different.
+    const grown = await shop.updateProduct(p.id, { sizes: [{ id: p.id, stockChange: 3 }, { unitLabel: '500 g', price: 130, stock: 2 }] });
+    expect(grown.sizes.map((s) => [s.unitLabel, s.availableQuantity])).toEqual([['250 g', 3], ['500 g', 2]]);
+    expect((await shop.getProduct(grown.sizes[1].id)).description).toBe('Fresh pack');
+    expect(await fieldErrors(shop.updateProduct(p.id, { unitLabel: '500 G' }))).toHaveProperty('unitLabel');
+    const swapped = await shop.updateProduct(p.id, { description: 'Crunchy', sizes: [{ id: p.id, unitLabel: '500 g' }, { id: grown.sizes[1].id, unitLabel: '250 g' }] });
+    expect(labels(swapped.sizes)).toEqual(['500 g', '250 g']);
+
+    await as('customer_dev');
+    const mine = await stores.getStoreProduct(STORE, p.productId, DEV_AREA);
+    expect(mine).toMatchObject({ name: 'Aloo Bhujia', unitLabel: '500 g', description: 'Crunchy' });
+    expect([await inShop('1'), await inShop('3')]).toEqual(others);
+    await as('admin_dev');
+    expect(await admin.getProduct(p.productId)).toMatchObject({ unitLabel: '200 g', description: others.find(Boolean)?.description ?? p.description });
   });
 
   it('shows customers both sizes in this shop only, and goes back to one size', async () => {

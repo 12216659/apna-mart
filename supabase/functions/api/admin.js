@@ -112,7 +112,7 @@ async function listProducts(db, query) {
 async function productDetail(db, id) {
   const p = await db.one(productQuery('p.id = $1 and p.deleted_at is null', null), [id]);
   if (!p) return null;
-  const listings = await db.q(`select ${LISTING}, s.is_live from app.listings l join app.store_status s on s.id = l.store_id where l.family_id = $1 and not l.is_removed order by lower(s.name), l.variant_position, l.id`, [p.variant_group_id || p.id]);
+  const listings = await db.q(`select ${LISTING}, v.unit_label as product_unit, s.is_live from app.listings l join app.products v on v.id = l.product_id join app.store_status s on s.id = l.store_id where l.family_id = $1 and not l.is_removed order by lower(s.name), l.variant_position, l.id`, [p.variant_group_id || p.id]);
   const stores = listings.filter((l, i) => listings.findIndex((x) => x.store_id === l.store_id) === i);
   // One entry per size: a catalogue size is sold by many shops, one that a shop added only by that shop (`storeName`).
   const sizes = [...new Set(listings.map((l) => l.product_id))]
@@ -132,7 +132,7 @@ async function productDetail(db, id) {
     sizes: sizes.length > 1 ? sizes.map((sold) => {
       const [l] = sold;
       const stock = sold.reduce((n, x) => n + x.stock, 0);
-      return { productId: l.product_id, unitLabel: l.unit_label, price: Math.min(...sold.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: sold.some((x) => x.is_active), storeName: l.variant_group_id && !l.is_custom ? l.store_name : null };
+      return { productId: l.product_id, unitLabel: l.product_unit, price: Math.min(...sold.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: sold.some((x) => x.is_active), storeName: l.variant_group_id && !l.is_custom ? l.store_name : null };
     }) : [],
   };
 }
