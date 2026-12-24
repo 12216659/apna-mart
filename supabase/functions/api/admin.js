@@ -55,9 +55,9 @@ async function move(db, table, id, direction) {
 }
 
 // ---------------------------------------------------------------- products
-const DUPLICATE = `exists (select 1 from app.products d where d.id <> p.id and d.deleted_at is null and lower(d.name) = lower(p.name) and lower(d.unit_label) = lower(p.unit_label))`;
+const DUPLICATE = `exists (select 1 from app.products d where d.id <> p.id and d.deleted_at is null and coalesce(d.variant_group_id, d.id) <> coalesce(p.variant_group_id, p.id) and lower(d.name) = lower(p.name) and lower(d.unit_label) = lower(p.unit_label))`;
 /** A product sold in several sizes is listed once, as its first size. */
-const FIRST_SIZE = `(p.variant_group_id is null or p.id = (select v.id from app.products v where v.variant_group_id = p.variant_group_id and v.deleted_at is null order by v.variant_position, v.id limit 1))`;
+const FIRST_SIZE = `(p.variant_group_id is null or p.id = (select v.id from app.products v where (v.variant_group_id = p.variant_group_id or v.id = p.variant_group_id) and v.deleted_at is null order by v.variant_position, v.id limit 1))`;
 const productRow = (p) => ({
   productId: p.id,
   name: p.name,
@@ -85,7 +85,7 @@ const productQuery = (where, storeParam, tail = '') => `
   join app.categories c on c.id = p.category_id left join app.stores os on os.id = p.owner_store_id
   left join lateral (select count(distinct v.id)::int as sizes_count, count(distinct x.store_id)::int as stores_count, min(x.price)::float8 as min_price, max(x.price)::float8 as max_price, coalesce(sum(x.stock), 0)::int as stock
     from app.store_products x join app.products v on v.id = x.product_id
-    where (v.id = p.id or v.variant_group_id = p.variant_group_id) and v.deleted_at is null and x.deleted_at is null ${storeParam ? `and x.store_id = ${storeParam}` : ''}) sp on true
+    where (v.id = coalesce(p.variant_group_id, p.id) or v.variant_group_id = coalesce(p.variant_group_id, p.id)) and v.deleted_at is null and x.deleted_at is null ${storeParam ? `and x.store_id = ${storeParam}` : ''}) sp on true
   order by is_custom desc, lower(p.name), p.id`;
 
 async function listProducts(db, query) {
@@ -93,7 +93,7 @@ async function listProducts(db, query) {
   const page = paging(query, { size: 25, max: 100 });
   const where = ['p.deleted_at is null', FIRST_SIZE];
   const storeParam = query.storeId ? p.add(storeKey(query.storeId)) : null;
-  if (storeParam) where.push(`exists (select 1 from app.store_products x where x.product_id = p.id and x.store_id = ${storeParam} and x.deleted_at is null)`);
+  if (storeParam) where.push(`exists (select 1 from app.store_products x join app.products v on v.id = x.product_id where coalesce(v.variant_group_id, v.id) = coalesce(p.variant_group_id, p.id) and v.deleted_at is null and x.store_id = ${storeParam} and x.deleted_at is null)`);
   if (query.categoryId) where.push(`p.category_id = ${p.add(query.categoryId)}`);
   if (query.source === 'shop') where.push('p.owner_store_id is not null');
   if (query.source === 'catalogue') where.push('p.owner_store_id is null');
@@ -112,9 +112,12 @@ async function listProducts(db, query) {
 async function productDetail(db, id) {
   const p = await db.one(productQuery('p.id = $1 and p.deleted_at is null', null), [id]);
   if (!p) return null;
-  const listings = await db.q(`select ${LISTING}, s.is_live from app.listings l join app.store_status s on s.id = l.store_id where (l.product_id = $1 or l.variant_group_id = $2) and not l.is_removed order by lower(s.name), l.variant_position, l.id`, [id, p.variant_group_id]);
+  const listings = await db.q(`select ${LISTING}, s.is_live from app.listings l join app.store_status s on s.id = l.store_id where l.family_id = $1 and not l.is_removed order by lower(s.name), l.variant_position, l.id`, [p.variant_group_id || p.id]);
   const stores = listings.filter((l, i) => listings.findIndex((x) => x.store_id === l.store_id) === i);
-  const sizes = p.variant_group_id ? listings : [];
+  // One entry per size: a catalogue size is sold by many shops, one that a shop added only by that shop (`storeName`).
+  const sizes = [...new Set(listings.map((l) => l.product_id))]
+    .map((productId) => listings.filter((l) => l.product_id === productId))
+    .sort(([a], [b]) => Boolean(a.variant_group_id) - Boolean(b.variant_group_id)); // the catalogue's own size first
   return {
     ...productRow(p),
     description: p.description,
@@ -124,9 +127,13 @@ async function productDetail(db, id) {
     stores: stores.map((l) => {
       const own = listings.filter((x) => x.store_id === l.store_id);
       const stock = own.reduce((n, x) => n + x.stock, 0);
-      return { storeId: String(l.store_id), storeName: l.store_name, storeIsLive: l.is_live, price: Math.min(...own.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: own.some((x) => x.is_active) };
+      return { storeId: String(l.store_id), storeName: l.store_name, storeIsLive: l.is_live, price: Math.min(...own.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: own.some((x) => x.is_active), sizesCount: own.length > 1 ? own.length : 0 };
     }),
-    sizes: sizes.length > 1 ? sizes.map((l) => ({ productId: l.product_id, unitLabel: l.unit_label, price: l.price, mrp: l.mrp, stock: l.stock, stockStatus: stockStatus(l.stock), isActive: l.is_active })) : [],
+    sizes: sizes.length > 1 ? sizes.map((sold) => {
+      const [l] = sold;
+      const stock = sold.reduce((n, x) => n + x.stock, 0);
+      return { productId: l.product_id, unitLabel: l.unit_label, price: Math.min(...sold.map((x) => x.price)), mrp: l.mrp, stock, stockStatus: stockStatus(stock), isActive: sold.some((x) => x.is_active), storeName: l.variant_group_id && !l.is_custom ? l.store_name : null };
+    }) : [],
   };
 }
 

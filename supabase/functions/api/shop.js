@@ -183,6 +183,8 @@ async function updateStore(c, s) {
 // ---------------------------------------------------------------- products
 const isLow = (l) => l.is_active && l.stock <= l.low_stock_threshold;
 const MAX_SIZES = 10;
+/** Apna Mart names the pack size of its own catalogue products; a shop names the sizes it added. */
+const canRename = (l) => l.is_custom || Boolean(l.variant_group_id);
 const shopSize = (l) => ({
   id: l.id,
   productId: l.product_id,
@@ -194,6 +196,7 @@ const shopSize = (l) => ({
   lowStockThreshold: l.low_stock_threshold,
   isLowStock: isLow(l),
   isActive: l.is_active && !l.is_blocked,
+  canRename: canRename(l),
 });
 const shopProduct = ({ sizes = [], ...l }) => ({
   ...storeProduct(l),
@@ -203,6 +206,7 @@ const shopProduct = ({ sizes = [], ...l }) => ({
   lowStockThreshold: l.low_stock_threshold,
   isLowStock: isLow(l),
   isCustom: l.is_custom,
+  canRename: canRename(l),
   stockStatus: stockStatus(l.stock),
   sizes: sizes.map(shopSize), // every size incl. hidden ones; empty = sold in one size
 });
@@ -256,12 +260,12 @@ export async function saveProductDetails(db, productIds, body, keys = Object.key
   await db.q(`update app.products set ${present.map((k, i) => `${DETAIL_COLUMNS[k]} = $${i + 2}`).join(', ')} where id in (select jsonb_array_elements_text($1::text::jsonb))`, [json([productIds].flat()), ...present.map(value)]);
 }
 
-/** The ids of every size of a product (just its own id when it has one size). */
+/** The ids of every size of a product (just its own id when it has one size); of a catalogue product: in every shop. */
 export const familyOf = async (db, productId) =>
-  (await db.q('select v.id from app.products v where v.deleted_at is null and (v.id = $1 or v.variant_group_id = (select p.variant_group_id from app.products p where p.id = $1)) order by v.variant_position, v.id', [productId])).map((r) => r.id);
-/** Another size of the same product already has this name. */
+  (await db.q('select v.id from app.products v where v.deleted_at is null and coalesce(v.variant_group_id, v.id) = (select coalesce(p.variant_group_id, p.id) from app.products p where p.id = $1) order by v.variant_position, v.id', [productId])).map((r) => r.id);
+/** Another size of the same product already has this name (two shops may give a catalogue product the same size). */
 export const sizeNameTaken = async (db, productId, label) =>
-  Boolean(await db.one('select 1 as x from app.products v join app.products p on p.variant_group_id = v.variant_group_id where p.id = $1 and v.id <> p.id and v.deleted_at is null and lower(v.unit_label) = lower($2)', [productId, text(label)]));
+  Boolean(await db.one('select 1 as x from app.products v join app.products p on coalesce(p.variant_group_id, p.id) = coalesce(v.variant_group_id, v.id) where p.id = $1 and v.id <> p.id and v.deleted_at is null and lower(v.unit_label) = lower($2) and (v.owner_store_id = p.owner_store_id or v.owner_store_id is null or p.owner_store_id is null)', [productId, text(label)]));
 export const SAME_SIZE = 'Each size needs a different name.';
 
 const MAX_PRICE = 100000;
@@ -308,6 +312,7 @@ function sizeProblems(sizes, current = []) {
     const own = numberProblems(s, l);
     const label = text('unitLabel' in s ? s.unitLabel : l?.unit_label);
     if (!label || label.length > 30) own.unitLabel = 'Enter the size, e.g. 1 kg.';
+    else if (l && !canRename(l) && label !== l.unit_label) own.unitLabel = CATALOGUE_ONLY;
     else if (taken.has(label.toLowerCase())) own.unitLabel = SAME_SIZE;
     taken.add(label.toLowerCase());
     Object.entries(own).forEach(([k, message]) => (e[`sizes.${i}.${k}`] = message));
@@ -323,14 +328,14 @@ const addListing = async (db, store, productId, s) => {
   await recordStock(db, id, s.stock, 'initial', s.stock);
   return id;
 };
-/** A new size: name, photo, category (and a block by Apna Mart) are the ones of the product it belongs to. */
+/** A new size, the shop's own: name, photo, category (and a block by Apna Mart) are the ones of the product it belongs to. */
 async function addSize(db, store, groupId, s) {
   const productId = newId('pc');
   await db.q(
     `insert into app.products (id, category_id, name, brand, description, subcategory, image_url, owner_store_id, blocked_at, blocked_reason, blocked_by, unit_label, mrp, variant_group_id, variant_position)
-     select $1, p.category_id, p.name, p.brand, p.description, p.subcategory, p.image_url, p.owner_store_id, p.blocked_at, p.blocked_reason, p.blocked_by, $3, $4, p.variant_group_id,
-       (select max(v.variant_position) + 1 from app.products v where v.variant_group_id = p.variant_group_id) from app.products p where p.id = $2`,
-    [productId, groupId, text(s.unitLabel), s.mrp ?? s.price]
+     select $1, p.category_id, p.name, p.brand, p.description, p.subcategory, p.image_url, $5, p.blocked_at, p.blocked_reason, p.blocked_by, $3, $4, p.id,
+       (select coalesce(max(v.variant_position), 0) + 1 from app.products v where v.variant_group_id = p.id) from app.products p where p.id = $2`,
+    [productId, groupId, text(s.unitLabel), s.mrp ?? s.price, store.id]
   );
   await addListing(db, store, productId, s);
 }
@@ -370,18 +375,16 @@ const productBlocked = () => fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden 
 /** Saves a product with its sizes in one go: sizes with an `id` are changed, the others are added. Nothing is removed here. */
 async function updateSizes(c, store, l) {
   const { db, body } = c;
-  if (!l.is_custom) return invalid({ sizes: CATALOGUE_ONLY });
-  await db.one('select p.id from app.products p where p.id = $1 for update', [l.variant_group_id || l.product_id]); // one change at a time
-  const current = l.variant_group_id
-    ? await db.q(`select ${LISTING} ${FROM_LISTINGS} where l.variant_group_id = $1 and not l.is_removed order by l.variant_position, l.id`, [l.variant_group_id])
-    : [await loadMine(db, store.id, l.id)];
+  if (!l.is_custom && SHARED.some((k) => k in body)) return invalid({ name: CATALOGUE_ONLY });
+  const groupId = l.family_id;
+  await db.one('select p.id from app.products p where p.id = $1 for update', [groupId]); // one change at a time
+  const current = await db.q(`select ${LISTING} ${FROM_LISTINGS} where l.store_id = $1 and l.family_id = $2 and not l.is_removed order by l.variant_position, l.id`, [store.id, groupId]);
   const shared = Object.fromEntries(SHARED.filter((k) => k in body).map((k) => [k, body[k]]));
   const problems = { ...(await productDetailProblems(db, shared, { creating: false })), ...sizeProblems(body.sizes, current) };
   if (Object.keys(problems).length) return invalid(problems);
   if (l.is_blocked && body.sizes.some((s) => s.id && s.isActive === true)) return productBlocked();
 
-  const groupId = l.variant_group_id || l.product_id;
-  if (!l.variant_group_id) await db.q('update app.products set variant_group_id = id where id = $1', [groupId]);
+  if (l.is_custom && !l.variant_group_id) await db.q('update app.products set variant_group_id = id where id = $1', [groupId]);
   const changes = body.sizes.filter((s) => s.id).map((s) => [current.find((x) => x.id === s.id), s]);
   const renamed = changes.filter(([x, s]) => 'unitLabel' in s && text(s.unitLabel) !== x.unit_label);
   for (const [x] of renamed) await db.q('update app.products set unit_label = id where id = $1', [x.product_id]); // so two sizes can swap names
@@ -423,10 +426,10 @@ async function changeStock(c, store, l) {
 
 /** Removes a product, or only one of its sizes (`?sizes=all` removes them all). Past orders keep their lines. */
 async function removeProduct({ db, query }, store, l) {
-  const sizes = l.variant_group_id ? (await withSizes(db, [l], { sellable: false }))[0].sizes : [];
+  const { sizes } = (await withSizes(db, [l], { sellable: false }))[0];
   for (const x of query.sizes === 'all' && sizes.length ? sizes : [l]) {
     await db.q('update app.store_products set deleted_at = now(), is_active = false where id = $1', [x.id]);
-    if (x.variant_group_id) await db.q('update app.products set deleted_at = now() where id = $1', [x.product_id]); // frees the size's name
+    if (x.variant_group_id) await db.q('update app.products set deleted_at = now() where id = $1', [x.product_id]); // the shop's own size: frees its name
     await recordStock(db, x.id, 0, 'deleted', x.stock);
   }
   return ok({ id: l.id, deleted: true });

@@ -204,7 +204,7 @@ export default function AdminProductScreen({ navigation, route }) {
               <View key={s.productId} style={i > 0 && styles.divider}>
                 <AdminRow
                   title={s.unitLabel}
-                  subtitle={[t('admin.prod.stockLine', { count: s.stock }), `${t('shop.form.mrp')} ${formatCurrency(s.mrp)}`].join(' · ')}
+                  subtitle={[s.storeName && t('admin.prod.addedBy', { store: s.storeName }), t('admin.prod.stockLine', { count: s.stock }), `${t('shop.form.mrp')} ${formatCurrency(s.mrp)}`].filter(Boolean).join(' · ')}
                   pill={!s.isActive ? <Chip label={t('admin.prod.offByShop')} tone="neutral" /> : s.stock <= 0 ? <Chip label={t('admin.prod.outOfStock')} tone="accent" /> : null}
                   meta={formatCurrency(s.price)}
                   right={<Button title={t('admin.prod.edit')} size="sm" variant="ghost" fullWidth={false} onPress={() => setSheet({ size: s })} accessibilityLabel={t('admin.prod.editSize', { size: s.unitLabel })} testID={`size-edit-${s.productId}`} />}
@@ -223,7 +223,7 @@ export default function AdminProductScreen({ navigation, route }) {
                   title={s.storeName}
                   subtitle={t('admin.prod.stockLine', { count: s.stock })}
                   pill={!s.storeIsLive ? <Chip label={t('admin.store.hiddenStore')} tone="danger" /> : !s.isActive ? <Chip label={t('admin.prod.offByShop')} tone="neutral" /> : s.stock <= 0 ? <Chip label={t('admin.prod.outOfStock')} tone="accent" /> : null}
-                  meta={sizes.some((x) => x.price > s.price) ? t('product.from', { price: formatCurrency(s.price) }) : formatCurrency(s.price)}
+                  meta={s.sizesCount ? t('product.from', { price: formatCurrency(s.price) }) : formatCurrency(s.price)}
                   onPress={() => navigation.navigate('AdminStoreDetail', { id: s.storeId })}
                 />
               </View>

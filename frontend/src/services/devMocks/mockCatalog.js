@@ -136,15 +136,16 @@ export function categoryList({ all = false } = {}) {
 }
 
 // ---- products sold in several sizes: each size is its own product, linked by variantGroupId ----
+const positionOf = (i) => PRODUCT[i.productId].variantPosition || 0;
 /** The same for every size of one product. */
 export const familyOf = (productId) => PRODUCT[productId]?.variantGroupId || productId;
-/** The sizes of a product among `list`, in order; empty when there is only one. */
-export function sizesOf(productId, list) {
-  if (!PRODUCT[productId]?.variantGroupId) return [];
-  const sizes = list.filter((i) => familyOf(i.productId) === familyOf(productId)).sort((a, b) => PRODUCT[a.productId].variantPosition - PRODUCT[b.productId].variantPosition);
+/** Apna Mart's own catalogue product, or a size a shop added to one: its details are not the shop's to change. */
+export const isCatalogue = (productId) => !PRODUCT[familyOf(productId)]?.isCustom;
+/** The sizes the shop of `inv` sells of that product among `list`, in order; empty when there is only one. */
+export function sizesOf(inv, list) {
+  const sizes = list.filter((i) => i.storeId === inv.storeId && familyOf(i.productId) === familyOf(inv.productId)).sort((a, b) => positionOf(a) - positionOf(b));
   return sizes.length > 1 ? sizes : [];
 }
-const positionOf = (i) => PRODUCT[i.productId].variantPosition || 0;
 const shownSize = (a, b) => Number(b.availableQuantity > 0) - Number(a.availableQuantity > 0) || a.price - b.price || positionOf(a) - positionOf(b);
 /** One size stands for its product in a list: in stock first, then the cheapest. */
 export function onePerProduct(list, better = shownSize) {
@@ -203,6 +204,7 @@ function storeDetails(s, at) {
 
 export function storeProduct(inv) {
   const p = PRODUCT[inv.productId];
+  const imageUrl = p.imageUrl || devImage(familyOf(p.id));
   return {
     id: inv.id,
     productId: p.id,
@@ -212,15 +214,15 @@ export function storeProduct(inv) {
     brand: p.brand,
     unitLabel: p.unitLabel,
     description: p.description,
-    imageUrl: p.imageUrl || devImage(p.id),
-    images: p.imageUrl || devImage(p.id) ? [p.imageUrl || devImage(p.id)] : [],
+    imageUrl,
+    images: imageUrl ? [imageUrl] : [],
     categoryId: p.categoryId,
     price: inv.price,
     mrp: inv.mrp ?? p.mrp,
     stockStatus: stockStatus(inv.availableQuantity),
     availableQuantity: inv.availableQuantity,
     maxPerOrder: 10,
-    variants: sizesOf(inv.productId, liveInventory()).map((i) => ({
+    variants: sizesOf(inv, liveInventory()).map((i) => ({
       id: i.id,
       productId: i.productId,
       unitLabel: PRODUCT[i.productId].unitLabel,
@@ -269,7 +271,7 @@ export function presentCart(raw) {
       storeProductId: inv.id,
       name: p.name,
       unitLabel: p.unitLabel,
-      imageUrl: devImage(p.id),
+      imageUrl: p.imageUrl || devImage(familyOf(p.id)),
       price: inv.price,
       quantity: it.quantity,
       lineTotal: inv.price * it.quantity,

@@ -1,7 +1,7 @@
 // DEV-ONLY fake admin endpoints for products and photo uploads (docs/API_CONTRACT_DRAFT.md).
 // The real ones are in supabase/functions/api/admin.js; both run the same contract suites.
 import { fail, load, ok, save } from './mockAuth';
-import { CATEGORY, INVENTORY, PRODUCT, STORE, familyOf, stockStatus, syncCatalog } from './mockCatalog';
+import { CATEGORY, INVENTORY, PRODUCT, STORE, familyOf, isCatalogue, stockStatus, syncCatalog } from './mockCatalog';
 import { devImage } from './devImages';
 
 const invalid = (fieldErrors) => fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
@@ -10,7 +10,7 @@ const validImage = (url) => /^(data:image\/(jpeg|png|webp);base64,|https?:\/\/)/
 
 // ---- products ----
 const live = () => Object.values(PRODUCT).filter((p) => !p.removed);
-const sameAs = (p) => live().some((x) => x.id !== p.id && x.name.toLowerCase() === p.name.toLowerCase() && x.unitLabel.toLowerCase() === p.unitLabel.toLowerCase());
+const sameAs = (p) => live().some((x) => familyOf(x.id) !== familyOf(p.id) && x.name.toLowerCase() === p.name.toLowerCase() && x.unitLabel.toLowerCase() === p.unitLabel.toLowerCase());
 
 /** Every size of a product, in order (just the product itself when it has one size). */
 const familyIds = (p) =>
@@ -21,10 +21,13 @@ const familyIds = (p) =>
 /** A product sold in several sizes is listed once, as its first size. */
 export const isFirstSize = (p) => !p.variantGroupId || familyIds(p)[0] === p.id;
 
+/** The shop that added a product (or a size); null for Apna Mart's catalogue. */
+const ownerOf = (id) => (PRODUCT[id].isCustom ? INVENTORY.find((i) => i.productId === id)?.storeId : null);
+
 function productRow(db, p, storeId) {
   const ids = familyIds(p);
   const invs = INVENTORY.filter((i) => ids.includes(i.productId) && !i.deleted && (!storeId || i.storeId === storeId));
-  const owner = p.isCustom ? INVENTORY.find((i) => i.productId === p.id)?.storeId : null;
+  const owner = ownerOf(p.id);
   const prices = invs.map((i) => i.price);
   const block = db.productBlocks[p.id];
   return {
@@ -32,7 +35,7 @@ function productRow(db, p, storeId) {
     name: p.name,
     brand: p.brand,
     unitLabel: p.unitLabel,
-    imageUrl: p.imageUrl || devImage(p.id),
+    imageUrl: p.imageUrl || devImage(familyOf(p.id)),
     mrp: p.mrp ?? null,
     categoryId: p.categoryId,
     categoryName: CATEGORY[p.categoryId]?.name ?? '—',
@@ -69,11 +72,16 @@ const productDetail = (db, p) => {
       stock,
       stockStatus: stockStatus(stock),
       isActive: own.some((x) => x.isActive),
+      sizesCount: own.length > 1 ? own.length : 0,
     };
   }),
   sizes:
     ids.length > 1
-      ? invs.map((i) => ({ productId: i.productId, unitLabel: PRODUCT[i.productId].unitLabel, price: i.price, mrp: i.mrp ?? PRODUCT[i.productId].mrp, stock: i.availableQuantity, stockStatus: stockStatus(i.availableQuantity), isActive: i.isActive }))
+      ? [...new Set(invs.map((i) => i.productId))].map((id) => {
+          const sold = invs.filter((i) => i.productId === id);
+          const stock = sold.reduce((n, x) => n + x.availableQuantity, 0);
+          return { productId: id, unitLabel: PRODUCT[id].unitLabel, price: Math.min(...sold.map((x) => x.price)), mrp: sold[0].mrp ?? PRODUCT[id].mrp, stock, stockStatus: stockStatus(stock), isActive: sold.some((x) => x.isActive), storeName: PRODUCT[id].isCustom && isCatalogue(id) ? STORE[sold[0].storeId].name : null };
+        })
       : [],
   };
 };
@@ -103,7 +111,7 @@ async function handleProducts(db, user, method, path, body, query, paginate) {
     if ('categoryId' in body && !CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
     if ('mrp' in body && !(body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
     if (body.imageUrl && !validImage(body.imageUrl)) e.imageUrl = 'Upload the photo first.';
-    if (!e.unitLabel && 'unitLabel' in body && familyIds(p).some((id) => id !== p.id && PRODUCT[id].unitLabel.toLowerCase() === String(body.unitLabel).trim().toLowerCase())) e.unitLabel = 'Each size needs a different name.';
+    if (!e.unitLabel && 'unitLabel' in body && familyIds(p).some((id) => id !== p.id && (ownerOf(id) === ownerOf(p.id) || !ownerOf(id) || !ownerOf(p.id)) && PRODUCT[id].unitLabel.toLowerCase() === String(body.unitLabel).trim().toLowerCase())) e.unitLabel = 'Each size needs a different name.';
     if (Object.keys(e).length) return invalid(e);
     // A shop-added product is sold by one shop, so the correction replaces the MRP that shop typed.
     if (p.isCustom && 'mrp' in body) INVENTORY.filter((i) => i.productId === p.id).forEach((i) => db.productOverrides[i.id] && delete db.productOverrides[i.id].mrp);

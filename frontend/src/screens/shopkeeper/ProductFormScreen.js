@@ -1,9 +1,9 @@
 // Add / edit a shop product (F7). params: { id? }.
-// Adding and editing share one layout. Catalogue products: only price, MRP, low-stock alert and visibility
-// are editable here; the other fields are shown locked (details are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
+// Adding and editing share one layout. Catalogue products: only the sizes sold ("How is it sold?"), price, MRP,
+// low-stock alert and visibility are editable here; the other fields are shown locked (details are managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
 // (uploaded first, then saved as imageUrl). Opening stock only on create; later changes go through
 // the stock sheet so they are recorded in stock history ("Mark out of stock" too). Delete asks first.
-// Shop-created products can be sold in several sizes (components/shop/SizesEditor): details are shared,
+// Every product can be sold in several sizes (components/shop/SizesEditor): details are shared,
 // price, MRP, stock and visibility are per size. Sizes are picked from the list of the chosen measurement
 // (Weight / Volume / Count, a form-only field); a shop's own description is at most 30 characters.
 import { useEffect, useRef, useState } from 'react';
@@ -76,15 +76,11 @@ export function productPayload(values, { creating, isCustom }) {
   return creating ? { ...details, stock: values.stock } : details;
 }
 
-/** Shared details plus the sizes: stock only for new ones; a product Apna Mart has hidden keeps its visibility. */
-export function sizesPayload({ sizes, ...v }, { isBlocked = false } = {}) {
+/** The sizes, plus the shared details of a shop's own product: stock only for new ones; a product Apna Mart has hidden keeps its visibility. */
+export function sizesPayload({ sizes, ...v }, { isBlocked = false, isCustom = true } = {}) {
+  const details = { name: v.name, brand: v.brand || null, categoryId: v.categoryId, subcategory: v.subcategory || null, imageUrl: v.imageUrl || null, description: v.description };
   return {
-    name: v.name,
-    brand: v.brand || null,
-    categoryId: v.categoryId,
-    subcategory: v.subcategory || null,
-    imageUrl: v.imageUrl || null,
-    description: v.description,
+    ...(isCustom ? details : {}),
     sizes: sizes.map(({ id, stock, isActive, ...s }) => (id ? { id, ...s, ...(isBlocked ? {} : { isActive }) } : { ...s, isActive, stock: Number(stock) })),
   };
 }
@@ -105,7 +101,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const isCustom = creating || Boolean(p?.isCustom);
   const locked = !isCustom; // Apna Mart's own details: shown, not editable
   const optional = locked ? '—' : t('shop.form.optional');
-  const descriptionMax = Math.max(DESCRIPTION_MAX, p?.isCustom ? (p.description || '').trim().length : 0); // an older, longer one may stay
+  const descriptionMax = Math.max(DESCRIPTION_MAX, (p?.description || '').trim().length); // Apna Mart's, or an older, longer one, may stay
 
   const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
     resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchemaFor(descriptionMax) : productSchema(creating, { isCustom, descriptionMax }))(values, ...rest),
@@ -185,7 +181,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
     try {
-      await saveProduct.mutateAsync({ id, ...(several ? sizesPayload(values, { isBlocked: p?.isBlocked }) : productPayload(values, { creating, isCustom })) });
+      await saveProduct.mutateAsync({ id, ...(several ? sizesPayload(values, { isBlocked: p?.isBlocked, isCustom }) : productPayload(values, { creating, isCustom })) });
       toast.show(creating ? t('shop.form.created') : t('shop.form.saved'), 'success');
       navigation.goBack();
     } catch (e) {
@@ -269,7 +265,7 @@ export default function ProductFormScreen({ navigation, route }) {
         <SegmentedTabs
           value={several ? 'several' : 'one'}
           onChange={(key) => setSeveral(key === 'several')}
-          disabled={locked || Boolean(p?.sizes?.length)} // saved sizes are removed one by one, below
+          disabled={Boolean(p?.sizes?.length)} // saved sizes are removed one by one, below
           tabs={[
             { key: 'one', label: t('shop.sizes.one') },
             { key: 'several', label: t('shop.sizes.several') },

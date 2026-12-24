@@ -1252,7 +1252,7 @@
       "visible": "Visible to customers",
       "visibleOn": "Customers can see and order it.",
       "visibleOff": "Hidden – customers can't see it.",
-      "catalogueNote": "Name, brand and pack size come from the Apna Mart catalogue. You set your price, MRP and availability.",
+      "catalogueNote": "Name, brand and pack size come from the Apna Mart catalogue. You set the sizes you sell, your price, MRP and availability.",
       "adjustStock": "Adjust stock",
       "create": "Add product",
       "created": "Product added",

@@ -92,14 +92,12 @@ describe('shopkeeper', () => {
     expect((await shop.getProduct(rice.id)).sizes).toEqual(saved.sizes);
   });
 
-  it('turns a product sold in one size into several; catalogue products can not', async () => {
+  it('turns a product sold in one size into several', async () => {
     const single = await shop.createProduct({ name: 'Plain Poha', unitLabel: '500 g', categoryId: 'cat_staples', description: '', price: 40, mrp: null, stock: 5 });
     expect(single.sizes).toEqual([]);
     const grown = await shop.updateProduct(single.id, { sizes: [{ id: single.id }, { unitLabel: '1 kg', price: 75, stock: 4 }] });
     expect(labels(grown.sizes)).toEqual(['500 g', '1 kg']);
     expect(grown.id).toBe(single.id);
-    const catalogue = (await shop.getProducts({ pageSize: 50 })).items.find((p) => !p.isCustom);
-    expect(await fieldErrors(shop.updateProduct(catalogue.id, { sizes: [{ id: catalogue.id }, { unitLabel: '9 kg', price: 75, stock: 4 }] }))).toHaveProperty('sizes');
   });
 
   it('removes one size, can add it again, and removes the product with every size', async () => {
@@ -116,6 +114,61 @@ describe('shopkeeper', () => {
     const five = rice.sizes[1];
     await shop.adjustStock(five.id, { change: 4, reason: 'restock' });
     expect((await shop.getProduct(rice.id)).sizes.map((s) => s.availableQuantity)).toEqual([25, 12, 0]);
+  });
+});
+
+describe('an Apna Mart catalogue product', () => {
+  const bhujia = async () => (await shop.getProducts({ q: 'Aloo Bhujia' })).items;
+  const grow = async () => {
+    const [p] = await bhujia();
+    return shop.updateProduct(p.id, { sizes: [{ id: p.id, price: 57 }, { unitLabel: '400 g', price: 110, mrp: 120, stock: 6 }] });
+  };
+
+  it('can be sold in several sizes; its details and own pack size stay with Apna Mart', async () => {
+    const p = await grow();
+    expect(p).toMatchObject({ name: 'Aloo Bhujia', isCustom: false });
+    expect(p.sizes.map((s) => [s.unitLabel, s.price, s.canRename])).toEqual([['200 g', 57, false], ['400 g', 110, true]]);
+    const own = await shop.getProduct(p.sizes[1].id);
+    expect(own).toMatchObject({ name: 'Aloo Bhujia', brand: p.brand, categoryId: p.categoryId, isCustom: false, availableQuantity: 6 });
+    expect(own.imageUrl).toBe(p.imageUrl);
+    expect(await bhujia()).toHaveLength(1);
+
+    const change = (body) => fieldErrors(shop.updateProduct(p.id, body));
+    expect(Object.keys(await change({ name: 'Mine', sizes: [{ id: p.id }] }))).toEqual(['name']);
+    expect(Object.keys(await change({ sizes: [{ id: p.id, unitLabel: '250 g' }] }))).toEqual(['sizes.0.unitLabel']);
+    expect(Object.keys(await change({ sizes: [{ unitLabel: '200 G', price: 5, stock: 1 }] }))).toEqual(['sizes.0.unitLabel']);
+    expect(await fieldErrors(shop.updateProduct(own.id, { name: 'Mine' }))).toHaveProperty('name');
+    const renamed = await shop.updateProduct(p.id, { sizes: [{ id: p.id, unitLabel: '200 g' }, { id: own.id, unitLabel: '500 g' }] });
+    expect(labels(renamed.sizes)).toEqual(['200 g', '500 g']);
+  });
+
+  it('shows customers both sizes in this shop only, and goes back to one size', async () => {
+    const p = await grow();
+    const listed = async (id) => {
+      const res = await api.get(`/stores/${id}/products`, { query: { ...at.query, q: 'Aloo Bhujia' } });
+      return (res.data ?? res).items;
+    };
+    const inShop = async (id) => (await listed(id)).map((x) => [x.unitLabel, labels(x.variants)]);
+    expect(await inShop(STORE)).toEqual([['200 g', ['200 g', '400 g']]]);
+    for (const id of ['1', '3']) for (const [, variants] of await inShop(id)) expect(variants).toEqual([]);
+    await shop.deleteProduct(p.sizes[1].id);
+    expect((await bhujia())[0]).toMatchObject({ id: p.id, sizes: [] });
+    expect(await inShop(STORE)).toEqual([['200 g', []]]);
+  });
+
+  it('is one product for the admin, whose edits and blocks cover the added size', async () => {
+    const p = await grow();
+    await as('admin_dev');
+    const list = (await admin.getProducts({ q: 'Aloo Bhujia' })).items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ productId: p.productId, isCustom: false, sizesCount: 2, possibleDuplicate: false });
+    const detail = await admin.getProduct(p.productId);
+    expect(detail.sizes.map((s) => [s.unitLabel, Boolean(s.storeName)])).toEqual([['200 g', false], ['400 g', true]]);
+    expect(detail.stores.find((s) => s.storeId === STORE).sizesCount).toBe(2);
+    await admin.updateProduct(p.productId, { name: 'Aloo Bhujia Sev' });
+    await admin.setProductBlocked(p.productId, true, 'Wrong label');
+    await as('shop_dev');
+    expect(await shop.getProduct(p.sizes[1].id)).toMatchObject({ name: 'Aloo Bhujia Sev', isBlocked: true });
   });
 });
 

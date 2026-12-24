@@ -79,20 +79,20 @@ export function hoursLabel(hours = []) {
 // ---------------------------------------------------------------- products
 /** Columns of app.listings with numbers as numbers. `l` = listings, `s` = stores (for the name). */
 export const LISTING = `l.id, l.store_id, l.product_id, l.price::float8 as price, l.mrp::float8 as mrp, l.stock, l.low_stock_threshold, l.is_active,
-  l.name, l.brand, l.unit_label, l.description, l.subcategory, l.image_url, l.category_id, l.category_name, l.is_custom, l.is_blocked, l.is_sellable, l.variant_group_id, s.name as store_name`;
+  l.name, l.brand, l.unit_label, l.description, l.subcategory, l.image_url, l.category_id, l.category_name, l.is_custom, l.is_blocked, l.is_sellable, l.variant_group_id, l.family_id, s.name as store_name`;
 export const stockStatus = (qty) => (qty <= 0 ? 'out_of_stock' : qty <= 5 ? 'low_stock' : 'in_stock');
 
-/** Gives every row the sizes of its product (`sizes`); empty when it is sold in one size only. */
+/** Gives every row the sizes its shop sells of that product (`sizes`); empty when it is sold in one size only. */
 export async function withSizes(db, rows, { sellable = true } = {}) {
-  const groups = [...new Set(rows.map((r) => r.variant_group_id).filter(Boolean))];
-  if (!groups.length) return rows;
+  if (!rows.length) return rows;
+  const distinct = (k) => json([...new Set(rows.map((r) => r[k]))]);
   const all = await db.q(
     `select ${LISTING} from app.listings l join app.stores s on s.id = l.store_id
-     where l.variant_group_id in (select jsonb_array_elements_text($1::text::jsonb)) and ${sellable ? 'l.is_sellable' : 'not l.is_removed'} order by l.variant_position, l.id`,
-    [json(groups)]
+     where l.store_id in (select jsonb_array_elements_text($1::text::jsonb)::int) and l.family_id in (select jsonb_array_elements_text($2::text::jsonb)) and ${sellable ? 'l.is_sellable' : 'not l.is_removed'} order by l.variant_position, l.id`,
+    [distinct('store_id'), distinct('family_id')]
   );
   return rows.map((r) => {
-    const sizes = r.variant_group_id ? all.filter((x) => x.variant_group_id === r.variant_group_id) : [];
+    const sizes = all.filter((x) => x.store_id === r.store_id && x.family_id === r.family_id);
     return { ...r, sizes: sizes.length > 1 ? sizes : [] };
   });
 }
