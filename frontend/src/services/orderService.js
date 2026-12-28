@@ -1,4 +1,6 @@
 // /checkout and /orders – docs/API_CONTRACT_DRAFT.md (F6). Totals always come from the backend.
+import { Platform } from 'react-native';
+
 import * as Crypto from 'expo-crypto';
 
 import api from './apiClient';
@@ -55,6 +57,8 @@ export const reorder = async (id) => unwrap(await api.post(`/orders/${encodeURIC
 // ---- Online payment of a `pending_payment` order. The app only reads the status; it can't set it. ----
 const payment = (id) => `/orders/${encodeURIComponent(id)}/payment`;
 export const getPayment = async (id, { signal } = {}) => unwrap(await api.get(payment(id), { signal }));
+/** Opens (or finds again) the gateway's payment page: the answer's `checkoutUrl`. */
+export const startPayment = async (id) => unwrap(await api.post(`${payment(id)}/start`, { returnTo: Platform.OS === 'web' ? 'web' : 'app' }, { timeout: 30_000 }));
 export const cancelPayment = async (id) => unwrap(await api.post(`${payment(id)}/cancel`, {}));
 export const retryPayment = async (id) => unwrap(await api.post(`${payment(id)}/retry`, {}));
 /** DEV MOCK ONLY: stands in for the gateway's result ('success' | 'failure'). No money moves. */

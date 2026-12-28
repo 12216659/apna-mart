@@ -11,6 +11,7 @@ const linking = {
       ProductDetails: 'store/:storeId/product/:productId', // product prices/stock are per store
       OrderDetails: 'order/:orderId',
       OrderTracking: 'order/:orderId/track',
+      Payment: 'order/:orderId/payment', // public/payment-return.html leads back here after paying
       Notifications: 'notifications',
       // shopkeeper
       ShopOrderDetails: 'shop/order/:orderId',

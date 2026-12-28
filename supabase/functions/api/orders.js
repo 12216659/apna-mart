@@ -132,6 +132,7 @@ async function releaseStock(db, o) {
 /** Cancels or rejects an order: stock goes back, codes stop working and a paid order is marked for refund. */
 export async function closeOrder(db, o, status, { reason = null, by = null } = {}) {
   const payment = isPrepaid(o.payment.method) && o.payment.status === 'paid' ? { ...o.payment, status: 'refund_pending', refundRequestedAt: new Date().toISOString() } : o.payment;
+  if (payment.status === 'refund_pending') await db.q("update app.payment_attempts set refund_status = 'requested', refund_requested_at = now() where order_id = $1 and status = 'paid' and refund_status is null", [o.id]);
   await db.q('delete from app.order_otps where order_id = $1', [o.id]);
   await releaseStock(db, o);
   return advance(db, o, status, { payment, ...(status === 'rejected' ? { reject_reason: reason } : { cancel_reason: reason, cancelled_by: by }) });
@@ -146,15 +147,18 @@ async function releaseToShop(c, o) {
 }
 
 // ---------------------------------------------------------------- payments
-// There is no payment gateway yet. A prepaid order waits as `pending_payment` and the shop never sees it
-// until the payment is verified here. Only the `test_payments` development switch can confirm one.
+// A prepaid order waits as `pending_payment` and the shop never sees it until the payment is verified on the
+// server. payments.js talks to the gateway (PhonePe); without one, only the `test_payments` development
+// switch can confirm a payment.
 const METHODS = [
   { id: 'upi', label: 'UPI', description: 'Pay with any UPI app' },
   { id: 'card', label: 'Card', description: 'Debit or credit card' },
   { id: 'cod', label: 'Cash on Delivery', description: 'Pay when it arrives' },
 ];
 /** Pickup is UPI only. Online methods stay unavailable until payments can really be confirmed. */
-const paymentMethods = (fulfilment, s) => METHODS.filter((m) => fulfilment !== 'pickup' || m.id === 'upi').map((m) => ({ ...m, available: m.id === 'cod' ? s.codEnabled : s.testPayments }));
+const paymentMethods = (fulfilment, s) => METHODS.filter((m) => fulfilment !== 'pickup' || m.id === 'upi').map((m) => ({ ...m, available: m.id === 'cod' ? s.codEnabled : s.testPayments || s.onlinePayments }));
+/** Platform settings, and whether a payment gateway is connected. */
+const orderSettings = async (c) => ({ ...(await settings(c.db)), onlinePayments: Boolean(c.gateway) });
 
 const newPayment = (method, total) =>
   isPrepaid(method)
@@ -175,16 +179,34 @@ async function closeUnpaid(db, o, paymentStatus) {
   return closed;
 }
 
+/** Too late to pay. While the gateway hasn't said how an open payment ended, the order waits up to half an hour more. */
+const LATE = `o.status = 'pending_payment' and o.payment_expires_at <= now()
+  and (o.payment_expires_at <= now() - interval '30 minutes' or not exists (select 1 from app.payment_attempts a where a.order_id = o.id and a.status = 'pending'))`;
+
 /** Closes orders whose payment window has passed. Runs before order, cart and shop requests. */
 export async function expirePayments(db) {
-  if (!(await db.one("select 1 as x from app.orders where status = 'pending_payment' and payment_expires_at <= now() limit 1"))) return;
+  if (!(await db.one(`select 1 as x from app.orders o where ${LATE} limit 1`))) return;
   await db.tx(async (tx) => {
-    const late = await tx.q("select id from app.orders where status = 'pending_payment' and payment_expires_at <= now() order by id limit 50 for update skip locked");
+    const late = await tx.q(`select o.id from app.orders o where ${LATE} order by o.id limit 50 for update of o skip locked`);
     for (const { id } of late) await closeUnpaid(tx, await loadOrder(tx, 'o.id = $1', [id]), 'expired');
   });
 }
 
-const paymentView = (o, testMode) => ({
+export async function setPayment(db, o, payment) {
+  await db.q('update app.orders set payment = $2::text::jsonb where id = $1', [o.id, json(payment)]);
+  db.touched?.add(o.user_id);
+  return { ...o, payment };
+}
+
+/** The payment is verified: the order is placed and the shop gets it. `c` needs only db, config and log. */
+export async function confirmPayment(c, o, reference) {
+  const now = new Date().toISOString();
+  const placed = await advance(c.db, o, 'placed', { payment: { ...o.payment, status: 'paid', reference, paidAt: now, amountDue: 0 }, unpaid: false, placed_at: now });
+  await releaseToShop(c, placed);
+  return placed;
+}
+
+export const paymentView = async (db, o, { gateway = null, testMode = false }) => ({
   orderId: o.id,
   orderNumber: o.order_number,
   orderStatus: o.status,
@@ -197,36 +219,32 @@ const paymentView = (o, testMode) => ({
   status: o.payment.status,
   reference: o.payment.reference || null,
   secondsLeft: o.status === 'pending_payment' ? Math.max(0, Math.round((Date.parse(o.payment.expiresAt) - Date.now()) / 1000)) : 0,
-  checkoutUrl: null, // a gateway's hosted payment page goes here
+  gateway: gateway?.name ?? null, // null: online payment is not connected
+  sandbox: Boolean(gateway?.sandbox), // the gateway's test mode: no money moves
+  /** The gateway's payment page, while one is open (POST …/payment/start opens it). */
+  checkoutUrl: gateway && o.status === 'pending_payment' ? ((await db.one("select checkout_url from app.payment_attempts where order_id = $1 and status = 'pending' and expires_at > now()", [o.id]))?.checkout_url ?? null) : null,
   testMode,
 });
 
 async function handlePayment(c, o, action) {
   const { db, method, body } = c;
   if (!isPrepaid(o.payment.method)) return fail(409, 'NOT_ONLINE_PAYMENT', 'This order is not paid online.');
-  const { testPayments } = await settings(db);
-  if (method === 'GET' && !action) return ok(paymentView(o, testPayments));
+  const testPayments = !c.gateway && (await settings(db)).testPayments;
+  const show = async (x) => ok(await paymentView(db, x, { gateway: c.gateway, testMode: testPayments }));
+  if (method === 'GET' && !action) return show(o);
   if (method !== 'POST' || !action) return null;
   const finished = () => fail(409, 'PAYMENT_CLOSED', 'This payment is already finished.');
-  const setPayment = async (payment) => {
-    await db.q('update app.orders set payment = $2::text::jsonb where id = $1', [o.id, json(payment)]);
-    return { ...o, payment };
-  };
   if (action === 'test-result' && !testPayments) return notFound('Test payments are switched off.');
   if (o.status !== 'pending_payment') return finished();
 
-  if (action === 'cancel') return ok(paymentView(await closeUnpaid(db, o, 'cancelled'), testPayments));
-  if (action === 'retry') return ok(paymentView(await setPayment({ ...o.payment, status: 'pending' }), testPayments));
+  if (action === 'cancel') return show(await closeUnpaid(db, o, 'cancelled'));
+  if (action === 'retry') return show(await setPayment(db, o, { ...o.payment, status: 'pending' }));
   if (action !== 'test-result') return null;
   // Stands in for the gateway's signed webhook (development only).
   if (o.payment.status !== 'pending') return finished();
-  if (body.result === 'failure') return ok(paymentView(await setPayment({ ...o.payment, status: 'failed' }), testPayments));
+  if (body.result === 'failure') return show(await setPayment(db, o, { ...o.payment, status: 'failed' }));
   if (body.result !== 'success') return fail(400, 'VALIDATION_ERROR', 'result must be success or failure.');
-  const now = new Date().toISOString();
-  const payment = { ...o.payment, status: 'paid', reference: `${o.payment.method.toUpperCase()}-${randomHex(6).toUpperCase()}`, paidAt: now, amountDue: 0 };
-  const placed = await advance(db, o, 'placed', { payment, unpaid: false, placed_at: now });
-  await releaseToShop(c, placed);
-  return ok(paymentView(placed, testPayments));
+  return show(await confirmPayment(c, o, `${o.payment.method.toUpperCase()}-${randomHex(6).toUpperCase()}`));
 }
 
 // ---------------------------------------------------------------- pickup slots and travel estimates
@@ -336,7 +354,7 @@ async function placeOrder(c, user) {
     return ok(orderView(await loadOrder(db, 'o.id = $1', [seen.order_id])), 200, { meta: { replayed: true } });
   }
 
-  const config = await settings(db);
+  const config = await orderSettings(c);
   const e = {};
   if (!['delivery', 'pickup'].includes(request.fulfilment)) e.fulfilment = 'Choose delivery or pickup.';
   if (!(await db.one('select 1 as x from app.stores where id = $1', [storeKey(request.storeId)]))) e.storeId = 'Choose which store to check out.';
@@ -535,10 +553,10 @@ export async function handleOrders(c) {
   const user = await requireUser(c);
 
   if (method === 'POST' && path === '/checkout/preview') {
-    const preview = await buildPreview(db, user, body, await settings(db));
+    const preview = await buildPreview(db, user, body, await orderSettings(c));
     return preview ? ok(preview) : fail(409, 'CART_EMPTY', 'Your cart is empty.');
   }
-  if (method === 'GET' && path === '/checkout/payment-methods') return ok(paymentMethods(query.fulfilment, await settings(db)));
+  if (method === 'GET' && path === '/checkout/payment-methods') return ok(paymentMethods(query.fulfilment, await orderSettings(c)));
   if (method === 'POST' && path === '/orders') {
     if (user.role !== 'customer') throw new Abort(fail(403, 'FORBIDDEN', 'Only customers can place orders.'));
     return placeOrder(c, user);

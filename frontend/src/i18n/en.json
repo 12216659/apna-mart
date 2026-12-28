@@ -490,7 +490,23 @@
       "offline": "Offline",
       "not_eligible": "Can’t take deliveries"
     },
-    "spentCompleted": "{{amount}} completed"
+    "spentCompleted": "{{amount}} completed",
+    "refund": {
+      "waiting": "Refunds to approve",
+      "button": "Refund {{amount}}",
+      "again": "Try refund again",
+      "title": "Refund {{amount}}?",
+      "body": "PhonePe sends the money back to {{name}} for order #{{number}}. This can't be undone.",
+      "confirm": "Yes, refund",
+      "sent": "Refund sent to PhonePe",
+      "declined": "PhonePe declined the refund",
+      "state": {
+        "requested": "The customer paid {{amount}} and this order is closed. The refund waits for your approval.",
+        "processing": "The refund of {{amount}} is on its way. PhonePe will confirm it.",
+        "done": "{{amount}} was refunded to the customer.",
+        "failed": "PhonePe declined the refund of {{amount}}: {{error}}"
+      }
+    }
   },
   "store": {
     "open": "Open",
@@ -1839,6 +1855,14 @@
     "support_reply": {
       "title": "Reply from support",
       "body": "Apna Mart answered your request {{reference}}."
+    },
+    "payment_late": {
+      "title": "Payment will be refunded",
+      "body": "Your payment for order {{number}} came after the order was closed. It will be refunded."
+    },
+    "payment_refunded": {
+      "title": "Refund sent",
+      "body": "₹{{amount}} for order {{number}} is on its way back to you."
     }
   },
   "help": {
@@ -2017,7 +2041,8 @@
       "refunded": "Refunded"
     },
     "neverPaid": "This order was never paid, so it was not sent to the shop.",
-    "refundNote": "A refund of {{amount}} to your original payment method has been requested."
+    "refundNote": "A refund of {{amount}} to your original payment method has been requested.",
+    "sandbox": "Test mode: PhonePe's test page opens and no real money moves."
   },
   "account": {
     "edit": "Edit profile",

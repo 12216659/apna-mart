@@ -10,6 +10,7 @@ import { handleDelivery } from './delivery.js';
 import { signalAll, signalChange } from './live.js';
 import { handleNotifications, pushAll } from './notifications.js';
 import { expirePayments, handleOrders } from './orders.js';
+import { createPayments } from './payments.js';
 import { handleProfile } from './profile.js';
 import { handleShop } from './shop.js';
 import { handleSupport } from './support.js';
@@ -22,9 +23,11 @@ const MAX_BODY = 7 * 1024 * 1024; // a 5 MB photo as base64 (about 6.7 MB), plus
  * config: { otpKey }                        log: (text) → void
  * live: { url, key, publish(topics) }, optional: Supabase Realtime (live.js)
  * push: async (messages) → void, optional: sends Expo push messages
+ * payments: the payment gateway (phonepe.js), optional: without it UPI and card can't be chosen
+ * later: (work: () => Promise) → void, runs work after the response (serverless hosts stop right after it)
  * sms: async (phone, code, minutes) → void, optional: texts a login code (msg91.js); throws when it was not accepted
  */
-export function createApp({ db, storage, config, live = /** @type {{ url: string, key: string, publish: (topics: string[]) => Promise<void> } | null} */ (null), push = /** @type {((messages: any[]) => Promise<void>) | null} */ (null), sms = /** @type {((phone: string, code: string, minutes: number) => Promise<void>) | null} */ (null), log = /** @type {(text: string) => void} */ (() => {}) }) {
+export function createApp({ db, storage, config, live = /** @type {{ url: string, key: string, publish: (topics: string[]) => Promise<void> } | null} */ (null), push = /** @type {((messages: any[]) => Promise<void>) | null} */ (null), payments: gateway = /** @type {any} */ (null), later = /** @type {(work: () => Promise<void>) => void} */ ((work) => void work()), sms = /** @type {((phone: string, code: string, minutes: number) => Promise<void>) | null} */ (null), log = /** @type {(text: string) => void} */ (() => {}) }) {
   const wrap = (d) => ({ q: (text, values = []) => d.q(text, values.map((v) => (v === undefined ? null : v))), one: async (text, values = []) => (await d.q(text, values.map((v) => (v === undefined ? null : v))))[0] ?? null });
   const root = {
     ...wrap(db),
@@ -38,6 +41,11 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
     },
   };
 
+  const payments = gateway ? createPayments({ root, gateway, config, live, log }) : null;
+  const checkPayments = async () => {
+    await payments?.sweep().catch((error) => log(`Payment check failed: ${error?.message || error}`));
+  };
+
   async function route(c) {
     for (const handle of HANDLERS) {
       const response = await handle(c);
@@ -47,7 +55,7 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
   }
 
   /** `path` is the part after /api/v1; header names must be lower case. */
-  return async function handle({ method, path, query = {}, headers = {}, rawBody = '' }) {
+  async function handle({ method, path, query = {}, headers = {}, rawBody = '' }) {
     try {
       if (rawBody.length > MAX_BODY) return fail(413, 'FILE_TOO_LARGE', 'This request is too large.');
       let body = {};
@@ -58,7 +66,13 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
       }
       if (body === null || typeof body !== 'object' || Array.isArray(body)) return fail(400, 'INVALID_JSON', 'The request body must be a JSON object.');
       if (/^\/(cart|checkout|orders|shopkeeper|admin\/products)/.test(path)) await expirePayments(root);
-      const c = { method, path, query, headers, body, storage, config, live, sms, log, db: root };
+      const c = { method, path, query, headers, body, storage, config, live, sms, log, gateway, db: root };
+      if (payments) {
+        if (payments.due()) later(checkPayments);
+        const response = await payments.handle(c);
+        if (response?.next) return await route({ ...c, ...response.next });
+        if (response) return response;
+      }
       // Every change is one transaction. A returned error keeps what was written (wrong-code counters); a thrown one rolls back.
       if (method === 'GET') return await route(c);
       const response = await root.tx((t) => route({ ...c, db: t }));
@@ -72,5 +86,6 @@ export function createApp({ db, storage, config, live = /** @type {{ url: string
       log(`[${requestId}] ${method} ${path}: ${error?.stack || error}`);
       return fail(500, 'SERVER_ERROR', 'Something went wrong. Please try again.', { details: { requestId } });
     }
-  };
+  }
+  return Object.assign(handle, { checkPayments });
 }

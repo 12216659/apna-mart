@@ -249,7 +249,7 @@ Status groups: active = pending_payment, placed, confirmed, preparing, ready, re
 Orders also carry `pickupSlot { startsAt, endsAt } | null`, `arrivedAt | null` and the store's `latitude` / `longitude`.
 
 ### Payments (UPI and card)
-No gateway is chosen yet. The mock runs these rules with a clearly labelled test step; **no money moves**. A real backend must keep the same rules:
+The gateway is PhonePe (`docs/PAYMENTS.md`). The mock runs these rules with a clearly labelled test step; **no money moves**. The rules:
 - A prepaid order reserves its stock but is **invisible to the shop**, has **no OTP** and notifies nobody until the payment is verified **on the server** (the gateway's signed webhook or a server-side status check). The app can only read the status, never set it.
 - After verification: status `placed`, the OTP is created, customer and shop are notified.
 - A payment is open for 10 minutes. Cancelled or expired: the order becomes `cancelled`, the stock is released and the items go back into that store's cart.
@@ -259,13 +259,16 @@ No gateway is chosen yet. The mock runs these rules with a clearly labelled test
 | Method & path | Success `data` | Errors |
 |---|---|---|
 | `GET /orders/:id/payment` | Payment | 409 `NOT_ONLINE_PAYMENT` · 404 |
+| `POST /orders/:id/payment/start` `{ returnTo: "app" \| "web" }` | Payment with `checkoutUrl`: opens the gateway's page, or returns the open one | 409 `PAYMENT_CLOSED`, `PAYMENT_CHECKING`, `PAYMENT_TOO_MANY_TRIES` · 502 `PAYMENT_GATEWAY_FAILED` |
+| `POST /payments/phonepe/webhook` | For PhonePe only | 401 |
+| `POST /admin/orders/:id/refund` | Admin order; `refund { status: "requested \| processing \| done \| failed", amount, error, requestedAt, refundedAt, canRefund }` | 409 `NOTHING_TO_REFUND`, `REFUND_IN_PROGRESS` |
 | `POST /orders/:id/payment/retry` | Payment (`pending` again, after `failed`) | 409 `PAYMENT_CLOSED` |
 | `POST /orders/:id/payment/cancel` | Payment (`cancelled`) | 409 `PAYMENT_CLOSED` |
 | `POST /orders/:id/payment/test-result` `{ result: "success" \| "failure" }` | Payment | **Dev mock only. Must not exist on a real backend** |
 
-`Payment = { orderId, orderNumber, orderStatus, storeId, storeName, fulfilment, method, label, amount, status: "pending | failed | paid | cancelled | expired | refund_pending | refunded", reference, secondsLeft, checkoutUrl, testMode }`
+`Payment = { orderId, orderNumber, orderStatus, storeId, storeName, fulfilment, method, label, amount, status: "pending | failed | paid | cancelled | expired | refund_pending | refunded", reference, secondsLeft, gateway: "phonepe" \| null, sandbox, checkoutUrl, testMode }`
 
-Suggested table `payments`: `id`, `order_id`, `method`, `amount`, `status`, `gateway_order_id`, `gateway_payment_id` (unique), `expires_at`, `paid_at`, `refunded_at`. Orders need `pickup_slot_start`, `pickup_slot_end`, `arrived_at` (all nullable) and the new status `pending_payment`.
+Table `app.payment_attempts`: one row per payment page opened, with its refund. Orders need `pickup_slot_start`, `pickup_slot_end`, `arrived_at` (all nullable) and the new status `pending_payment`.
 
 ### Pickup
 - `slots` are 30-minute windows from the store's own opening hours on the next day it is open, starting at least 20 minutes from now. The chosen slot is checked again when the order is placed.

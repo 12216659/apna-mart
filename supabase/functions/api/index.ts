@@ -3,6 +3,7 @@
 import postgres from 'npm:postgres@3.4.7';
 import { createApp } from './app.js';
 import { msg91 } from './msg91.js';
+import { phonepeFromEnv } from './phonepe.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 // Newer projects provide secret keys as JSON; older ones the service_role key. Server-side only.
@@ -66,6 +67,8 @@ const handle = createApp({
   // Off until `supabase secrets set EXPO_PUSH_ENABLED=true`: needs a build with push credentials.
   push: Deno.env.get('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
   sms: msg91(Deno.env.get('MSG91_AUTHKEY'), Deno.env.get('MSG91_TEMPLATE_ID')), // off until both are set
+  payments: phonepeFromEnv((name: string) => Deno.env.get(name), (text: string) => console.log(text)), // off until all its secrets are set
+  later: (work: () => Promise<void>) => afterResponse(work()),
   log: (text: string) => console.log(text),
 });
 

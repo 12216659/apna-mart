@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- PhonePe sends customers here after paying. It only leads back: into the phone app, or to the website's
+     tab that is still open. Whether the payment worked is decided by the server, never by this page. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Back to Apna Mart</title>
+    <style>
+      body { margin: 0; min-height: 90vh; display: grid; place-content: center; padding: 24px; font: 17px/1.5 system-ui, sans-serif; text-align: center; color: #17231c; }
+      #back:not([hidden]) { display: block; margin: 20px 0; padding: 16px 24px; border-radius: 14px; background: #159447; color: #fff; font-weight: 600; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Go back to Apna Mart</h1>
+      <p id="text">Close this tab. Apna Mart is still open in the other one and shows whether your payment went through.</p>
+      <a id="back" href="apnamart://" hidden>Open Apna Mart</a>
+      <p id="again">No other tab? <a href="/">Open Apna Mart here</a> and look in My Orders.</p>
+    </main>
+    <script>
+      var query = new URLSearchParams(location.search);
+      var order = query.get('order') || '';
+      if (query.get('from') === 'app' && /^[\w-]{1,80}$/.test(order)) {
+        var url = 'apnamart://order/' + order + '/payment';
+        document.getElementById('text').textContent = 'The app shows whether your payment went through. If nothing opens, switch to the app yourself.';
+        document.getElementById('back').href = url;
+        document.getElementById('back').hidden = false;
+        document.getElementById('again').hidden = true;
+        location.replace(url);
+      }
+    </script>
+  </body>
+</html>

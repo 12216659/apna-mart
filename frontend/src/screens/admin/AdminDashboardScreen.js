@@ -7,12 +7,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, ErrorState, Skeleton, useToast } from '../../components/common';
-import { AdminPage, AdminSection, ReasonSheet, tabular } from '../../components/admin/AdminKit';
+import { AdminPage, AdminRow, AdminSection, ReasonSheet, tabular } from '../../components/admin/AdminKit';
 import ApplicationRow from '../../components/admin/ApplicationRow';
 import { useAdminDashboard, useAdminMutations } from '../../hooks/useAdmin';
 import { useAuth } from '../../context/AuthContext';
 import useResponsive from '../../hooks/useResponsive';
 import { errorMessage } from '../../utils/errorMessage';
+import { formatCurrency, formatDateTime } from '../../utils/format';
+import { useLanguage } from '../../context/LanguageContext';
 import { colors, radius, spacing } from '../../theme';
 
 /** One count that opens its list. `lines`: [[label, value, isWarning]]. */
@@ -64,6 +66,7 @@ function Stats({ s, navigation }) {
 
 export default function AdminDashboardScreen({ navigation }) {
   const { t } = useTranslation();
+  const { lang } = useLanguage();
   const toast = useToast();
   const { user } = useAuth();
   const dash = useAdminDashboard();
@@ -101,6 +104,24 @@ export default function AdminDashboardScreen({ navigation }) {
       ) : (
         <>
           <Stats s={d.stats} navigation={navigation} />
+          {d.refunds?.length ? (
+            <AdminSection title={t('admin.refund.waiting')} count={d.pending.refunds}>
+              <View style={styles.list}>
+                {d.refunds.map((r, i) => (
+                  <View key={r.orderId} style={i > 0 && styles.divider}>
+                    <AdminRow
+                      waiting
+                      title={`${t('orders.orderNumber', { number: r.orderNumber })}, ${r.customerName}`}
+                      subtitle={[r.storeName, formatDateTime(r.requestedAt, lang), r.failed ? t('admin.refund.declined') : null].filter(Boolean).join(' · ')}
+                      meta={formatCurrency(r.amount)}
+                      onPress={() => navigation.navigate('AdminOrderDetail', { id: r.orderId })}
+                      testID={`refund-${r.orderId}`}
+                    />
+                  </View>
+                ))}
+              </View>
+            </AdminSection>
+          ) : null}
           <AdminSection title={t('admin.dash.waiting')} count={d.pending.stores + d.pending.partners}>
             {d.queue.length ? (
               <View style={styles.list}>

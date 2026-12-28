@@ -11,11 +11,16 @@
 //   EXPO_PUSH_ENABLED          "true" only with a build that has push credentials
 //   MSG91_AUTHKEY              secret: MSG91 key that texts the login codes
 //   MSG91_TEMPLATE_ID          MSG91 OTP template; no codes are texted until both are set
+//   PHONEPE_ENV                "sandbox" (default, no real money) or "production"
+//   PHONEPE_CLIENT_ID, PHONEPE_CLIENT_SECRET, PHONEPE_CLIENT_VERSION   secret: PhonePe -> Developer Settings -> API keys
+//   PHONEPE_WEBHOOK_USER, PHONEPE_WEBHOOK_PASSWORD                     secret: chosen when creating the PhonePe webhook
+//   WEBSITE_URL                the website customers return to after paying; UPI and card stay off until all of these are set
 //   PORT                       set by Render
 import { createServer } from 'node:http';
 
 import { createApp } from '../functions/api/app.js';
 import { msg91 } from '../functions/api/msg91.js';
+import { phonepeFromEnv } from '../functions/api/phonepe.js';
 
 export const env = (name, fallback = '') => process.env[name] || fallback;
 const BUCKET = 'images';
@@ -72,6 +77,8 @@ export function makeHandler(sql, { log = (text) => console.log(text) } = {}) {
     config: { otpKey: env('OTP_SEAL_KEY', serviceKey) },
     live: publicKey ? { url, key: publicKey, publish } : null,
     push: env('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
+    payments: phonepeFromEnv(env, log),
+    later: (work) => later(work()),
     sms: msg91(env('MSG91_AUTHKEY'), env('MSG91_TEMPLATE_ID')),
     log,
   });

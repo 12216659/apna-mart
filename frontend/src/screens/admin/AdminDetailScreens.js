@@ -354,6 +354,8 @@ export function AdminUserDetailScreen({ navigation, route }) {
   );
 }
 
+const REFUND_TONE = { requested: 'warning', failed: 'danger', processing: 'info', done: 'info' };
+
 /** Paid, to pay, or what happened to the money (refund requested, expired …). */
 const paymentState = (t, payment) => (!payment || payment.status === 'pending' ? t('track.toPay') : t(`payment.status.${payment.status}`, { defaultValue: payment.status }));
 
@@ -362,8 +364,9 @@ export function AdminOrderDetailScreen({ navigation, route }) {
   const { lang } = useLanguage();
   const toast = useToast();
   const q = useAdminItem('order', route.params?.id);
-  const { cancelOrder } = useAdminMutations();
+  const { cancelOrder, refundOrder } = useAdminMutations();
   const [cancelling, setCancelling] = useState(false);
+  const [refunding, setRefunding] = useState(false);
   const o = q.data;
   const back = <BackButton navigation={navigation} />;
   if (q.isLoading) return <Loading title={t('admin.order.title')} back={back} />;
@@ -382,6 +385,7 @@ export function AdminOrderDetailScreen({ navigation, route }) {
         <>
           {back}
           {o.canAdminCancel ? <Button title={t('admin.order.cancel')} variant="outline" size="sm" fullWidth={false} onPress={() => setCancelling(true)} testID="admin-cancel" /> : null}
+          {o.refund?.canRefund ? <Button title={t(o.refund.status === 'failed' ? 'admin.refund.again' : 'admin.refund.button', { amount: formatCurrency(o.refund.amount) })} size="sm" fullWidth={false} onPress={() => setRefunding(true)} testID="admin-refund" /> : null}
         </>
       }
     >
@@ -390,6 +394,7 @@ export function AdminOrderDetailScreen({ navigation, route }) {
         <Chip label={t(`shop.fulfilment.${o.fulfilment}`)} tone="neutral" />
         <Chip label={`${o.payment?.label}: ${paymentState(t, o.payment)}`} tone={o.payment?.status === 'paid' ? 'primary' : 'accent'} />
       </View>
+      {o.refund ? <InlineAlert tone={REFUND_TONE[o.refund.status]} message={t(`admin.refund.state.${o.refund.status}`, { amount: formatCurrency(o.refund.amount), error: o.refund.error || '—' })} style={styles.gapSm} /> : null}
       {o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapSm} /> : null}
       {o.cancelReason ? (
         <InlineAlert tone="info" message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'track.cancel.youCancelled', { reason: o.cancelReason })} style={styles.gapSm} />
@@ -450,6 +455,23 @@ export function AdminOrderDetailScreen({ navigation, route }) {
         }}
         onClose={() => setCancelling(false)}
         testID="admin-cancel-reason"
+      />
+      <ConfirmDialog
+        visible={refunding}
+        title={t('admin.refund.title', { amount: formatCurrency(o.refund?.amount ?? 0) })}
+        message={t('admin.refund.body', { name: o.customer.name, number: o.orderNumber })}
+        confirmLabel={t('admin.refund.confirm')}
+        loading={refundOrder.isPending}
+        onCancel={() => setRefunding(false)}
+        onConfirm={async () => {
+          try {
+            const { refund } = await refundOrder.mutateAsync(o.id);
+            toast.show(t(refund?.status === 'failed' ? 'admin.refund.declined' : 'admin.refund.sent'), refund?.status === 'failed' ? 'error' : 'success');
+          } catch (e) {
+            toast.show(errorMessage(e, t), 'error');
+          }
+          setRefunding(false);
+        }}
       />
     </AdminPage>
   );

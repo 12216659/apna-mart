@@ -194,6 +194,7 @@ export function usePaymentActions(orderId) {
     refresh().catch(() => {}); // a cancelled payment puts the items back in the cart
   };
   return {
+    start: useMutation({ mutationFn: () => orderService.startPayment(orderId), onSuccess }),
     cancel: useMutation({ mutationFn: () => orderService.cancelPayment(orderId), onSuccess }),
     retry: useMutation({ mutationFn: () => orderService.retryPayment(orderId), onSuccess }),
     testResult: useMutation({ mutationFn: (result) => orderService.sendTestPaymentResult(orderId, result), onSuccess }),

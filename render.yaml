@@ -32,3 +32,18 @@ services:
         sync: false
       - key: MSG91_TEMPLATE_ID # MSG91 -> OTP -> Templates: the approved template with ##OTP##
         sync: false
+      # Online payment (docs/PAYMENTS.md). The Supabase function needs the same values.
+      - key: WEBSITE_URL
+        value: https://apna-mart-frontend-nu.vercel.app
+      - key: PHONEPE_ENV # sandbox or production
+        sync: false
+      - key: PHONEPE_CLIENT_ID
+        sync: false
+      - key: PHONEPE_CLIENT_SECRET
+        sync: false
+      - key: PHONEPE_CLIENT_VERSION
+        sync: false
+      - key: PHONEPE_WEBHOOK_USER
+        sync: false
+      - key: PHONEPE_WEBHOOK_PASSWORD
+        sync: false

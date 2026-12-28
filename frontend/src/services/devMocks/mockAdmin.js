@@ -206,7 +206,8 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
         partners: { total: accounts('delivery', 'active', 'suspended'), active: accounts('delivery', 'active') },
         products: { total: products.length, blocked: products.filter((p) => db.productBlocks[p.id]).length },
       },
-      pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db) },
+      pending: { stores: queue.filter((a) => a.type === 'store').length, partners: queue.filter((a) => a.type === 'partner').length, rangeRequests: pendingRangeRequests(db), refunds: 0 },
+      refunds: [], // the mock has no payment gateway, so nothing to send back
       queue: queue.slice(0, 10),
     });
   }

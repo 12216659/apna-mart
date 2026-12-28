@@ -26,7 +26,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ verified. Every data sc
 | 15a | Cart summary of one shop | customer | F6 | R action bar | cart, checkout preview | ☑ |
 | 16 | Address management | customer | F3 | — | addresses, eligibility | ☑ |
 | 17 | Checkout | customer | F6 | — | checkout preview, payment methods, orders | ☑ |
-| 17a | Online payment | customer | F6 | — | order payment | ☑ (test mode; no gateway yet) |
+| 17a | Online payment | customer | F6 | — | order payment | ☑ (PhonePe, docs/PAYMENTS.md) |
 | 18 | Order confirmation | customer | F6 | — | orders/:id | ☑ |
 | 19 | My Orders | customer | F9* | — | orders | ☑ (Track button on active orders) |
 | 20 | Order details | customer | F9 | — | orders/:id | ☑ (incl. cancel before acceptance) |

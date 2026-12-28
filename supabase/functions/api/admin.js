@@ -16,6 +16,31 @@ const CANCELLABLE = ACTIVE_STATUSES.filter((s) => !['picked_up', 'out_for_delive
 const REASON = 'Give a reason (3–300 characters).';
 const goodReason = (reason) => reason.length >= 3 && reason.length <= 300;
 
+// ---------------------------------------------------------------- refunds (sent by payments.js)
+/** Paid orders whose money has to go back and that wait for an admin, oldest first. */
+const refundsToApprove = async (db) =>
+  (await db.q(
+    `select o.id, o.order_number, o.store_name, u.full_name, sum(a.amount)::float8 / 100 as amount, min(a.refund_requested_at) as since, bool_or(a.refund_status = 'failed') as failed
+     from app.payment_attempts a join app.orders o on o.id = a.order_id join app.users u on u.id = o.user_id
+     where a.refund_status in ('requested', 'failed') group by o.id, u.full_name order by since limit 10`
+  )).map((r) => ({ orderId: r.id, orderNumber: r.order_number, storeName: r.store_name, customerName: r.full_name, amount: r.amount, requestedAt: iso(r.since), failed: r.failed }));
+
+/** What happened to the money of one order that has to go back; null when nothing does. */
+async function refundView(c, orderId) {
+  const rows = await c.db.q('select amount, refund_status, refund_error, refund_requested_at, refunded_at from app.payment_attempts where order_id = $1 and refund_status is not null', [orderId]);
+  const status = ['failed', 'requested', 'processing', 'done'].find((s) => rows.some((r) => r.refund_status === s));
+  if (!status) return null;
+  const now = rows.filter((r) => r.refund_status === status);
+  return {
+    status,
+    amount: now.reduce((n, r) => n + Number(r.amount), 0) / 100,
+    error: now.find((r) => r.refund_error)?.refund_error ?? null,
+    requestedAt: iso(now[0].refund_requested_at),
+    refundedAt: iso(now[0].refunded_at),
+    canRefund: Boolean(c.gateway) && (status === 'failed' || status === 'requested'),
+  };
+}
+
 // ---------------------------------------------------------------- dashboard
 async function dashboard(db) {
   const u = await db.one(`
@@ -30,7 +55,8 @@ async function dashboard(db) {
       (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null) as products, (select count(distinct coalesce(variant_group_id, id))::int from app.products where deleted_at is null and blocked_at is not null) as products_blocked,
       (select count(*)::int from app.store_applications where status in ('pending', 'under_review')) as store_apps,
       (select count(*)::int from app.partner_applications where status = 'pending') as partner_apps,
-      (select count(*)::int from app.range_requests where status = 'pending') as range_requests`);
+      (select count(*)::int from app.range_requests where status = 'pending') as range_requests,
+      (select count(distinct order_id)::int from app.payment_attempts where refund_status in ('requested', 'failed')) as refunds`);
   return ok({
     stats: {
       users: { total: u.total, active: u.active, suspended: u.suspended },
@@ -40,7 +66,8 @@ async function dashboard(db) {
       partners: { total: u.partners, active: u.partners_active },
       products: { total: x.products, blocked: x.products_blocked },
     },
-    pending: { stores: x.store_apps, partners: x.partner_apps, rangeRequests: x.range_requests },
+    pending: { stores: x.store_apps, partners: x.partner_apps, rangeRequests: x.range_requests, refunds: x.refunds },
+    refunds: await refundsToApprove(db),
     queue: (await listApplications(db, { status: 'open' }, 10)).items,
   });
 }
@@ -289,7 +316,7 @@ async function handleOrder(c, admin) {
   if (!o) return notFound('Order not found.');
   const present = async (x) => {
     const u = await db.one('select id, full_name, phone from app.users where id = $1', [x.user_id]);
-    return { ...orderView(x), customer: { id: u.id, name: u.full_name, phoneMasked: maskPhone(u.phone) }, canAdminCancel: CANCELLABLE.includes(x.status) };
+    return { ...orderView(x), customer: { id: u.id, name: u.full_name, phoneMasked: maskPhone(u.phone) }, canAdminCancel: CANCELLABLE.includes(x.status), refund: await refundView(c, x.id) };
   };
   if (method === 'GET' && !m[2]) return ok(await present(o));
   if (method !== 'POST' || !m[2]) return null;

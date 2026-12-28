@@ -30,6 +30,8 @@ const ICONS = {
   order_collected_by_partner: 'bag-check-outline',
   order_pickup_verified: 'shield-checkmark-outline',
   order_cancelled_admin: 'close-circle-outline',
+  payment_late: 'card-outline',
+  payment_refunded: 'card-outline',
   new_order: 'notifications-outline',
   customer_arrived: 'walk-outline',
   order_cancelled_by_customer: 'close-circle-outline',

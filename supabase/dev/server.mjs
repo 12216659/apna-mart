@@ -5,7 +5,9 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { phonepe, phonepeFromEnv } from '../functions/api/phonepe.js';
 import { createBackend } from './backend.mjs';
+import { SIMULATED_KEYS, phonepeSimulator } from './phonepe.mjs';
 
 const port = Number(process.env.PORT) || 54330;
 const testing = process.argv.includes('--test'); // in memory, quiet, and can be reset over HTTP
@@ -13,8 +15,14 @@ const dataDir = testing ? undefined : process.env.DEV_DB_DIR || join(homedir(), 
 const assets = new URL('../../frontend/assets/', import.meta.url);
 if (dataDir && process.argv.includes('--reset')) await rm(dataDir, { recursive: true, force: true });
 
+// Payments: PhonePe's own sandbox when its keys are in the environment, else a simulated PhonePe page on this server.
+const website = process.env.WEBSITE_URL || 'http://localhost:8084'; // the app started as `apna-mart-web-api`
+const realKeys = !testing && phonepeFromEnv((name) => (name === 'WEBSITE_URL' ? website : name === 'PHONEPE_ENV' ? 'sandbox' : process.env[name]), console.log); // never real money from here
+const simulator = testing || realKeys ? null : phonepeSimulator({ origin: `http://localhost:${port}`, refundsTake: 5000, webhook: (headers, body) => backend.handle({ method: 'POST', path: '/payments/phonepe/webhook', headers, rawBody: JSON.stringify(body) }) });
+const payments = realKeys || (simulator && phonepe({ ...SIMULATED_KEYS, website, request: simulator.request }));
+
 const devLog = [];
-const options = { dataDir, imageBase: process.env.IMAGE_BASE || `http://localhost:${port}`, log: (text) => (testing ? devLog.push(text) : console.log(text)) };
+const options = { dataDir, payments: payments || null, imageBase: process.env.IMAGE_BASE || `http://localhost:${port}`, log: (text) => (testing ? devLog.push(text) : console.log(text)) };
 if (dataDir) await mkdir(join(dataDir, '..'), { recursive: true });
 const backend = await createBackend(options).catch(async (error) => {
   // Being killed in the middle of a write can leave the files unreadable. Keep them aside and start again.
@@ -48,6 +56,14 @@ const server = createServer(async (req, res) => {
   }
   let rawBody = '';
   for await (const chunk of req) rawBody += chunk;
+  const paying = simulator && /^\/phonepe\/([\w-]+)$/.exec(pathname);
+  if (paying) {
+    const page = simulator.page(paying[1]);
+    if (!page) return send(404, 'No such payment (the simulator forgets them when it restarts).', 'text/plain');
+    if (req.method !== 'POST') return send(200, page, 'text/html; charset=utf-8');
+    await simulator.pay(paying[1], new URLSearchParams(rawBody).get('state') === 'COMPLETED' ? 'COMPLETED' : 'FAILED');
+    return res.writeHead(303, { Location: simulator.orders.get(paying[1]).returnUrl }).end();
+  }
   const path = pathname.replace(/^.*?\/api\/v1/, '');
   const started = Date.now();
   const { status, body } = await backend.handle({ method: req.method, path, query: Object.fromEntries(searchParams), headers: req.headers, rawBody });

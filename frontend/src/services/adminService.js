@@ -33,6 +33,8 @@ export const setSuspended = async (id, suspended, reason) => unwrap(await api.po
 // One order, opened from a customer, store or partner. (The live orders list was removed from the admin panel.)
 export const getOrder = async (id, { signal } = {}) => unwrap(await api.get(`/admin/orders/${enc(id)}`, { signal }));
 export const cancelOrder = async (id, reason) => unwrap(await api.post(`/admin/orders/${enc(id)}/cancel`, { reason }));
+/** Sends a paid order's money back through the payment gateway → the order. */
+export const refundOrder = async (id) => unwrap(await api.post(`/admin/orders/${enc(id)}/refund`, {}, { timeout: 30_000 }));
 
 // ---- store service-range change requests ----
 export const getRangeRequests = async (opts = {}) => unwrap(await api.get('/admin/range-requests', page(opts)));

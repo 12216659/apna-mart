@@ -162,4 +162,5 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - **Private schema `app`**, not exposed by the Data API; RLS is on with no policies, so the function is the only way in. Every request checks the session (token hashes in `app.sessions`) and the role.
 - **`store_status.is_live`** is the single answer to "may customers see this store?": store active and owner's account active. Suspending a shopkeeper closes the store everywhere at once.
 - **Writes run in one transaction**; admin actions are kept in `admin_audit_log`, account changes in `account_status_history`.
-- **Not connected yet:** SMS gateway and payment gateway. Until then login codes can't reach a phone and online payment (so store pickup) is unavailable on a live project.
+- **Payments** (`payments.js`, `phonepe.js`) don't run in one transaction like the rest: they wait for PhonePe, so each step is a short transaction of its own. See `docs/PAYMENTS.md`.
+- **Needs keys:** SMS (MSG91) and payments (PhonePe). Until they are set, login codes can't reach a phone and online payment (so store pickup) is unavailable on a live project.

@@ -86,6 +86,7 @@ export function useAdminMutations() {
     setStoreActive: useMutation({ mutationFn: ({ id, active, reason }) => admin.setStoreActive(id, active, reason), onSettled: refreshAll }),
     setSuspended: useMutation({ mutationFn: ({ id, suspended, reason }) => admin.setSuspended(id, suspended, reason), onSettled: refreshCatalogue }),
     cancelOrder: useMutation({ mutationFn: ({ id, reason }) => admin.cancelOrder(id, reason), onSettled: refreshAll }),
+    refundOrder: useMutation({ mutationFn: admin.refundOrder, onSettled: refreshAll }),
     // Catalogue changes also affect what customers and shops see.
     createCategory: useMutation({ mutationFn: admin.createCategory, onSettled: () => Promise.all([refreshAll(), qc.invalidateQueries({ queryKey: ['categories'] })]) }),
     updateCategory: useMutation({

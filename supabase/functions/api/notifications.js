@@ -17,6 +17,8 @@ const PREF_FOR = {
   order_collected: 'orderUpdates',
   order_pickup_verified: 'orderUpdates',
   order_cancelled_admin: 'orderUpdates',
+  payment_late: 'orderUpdates',
+  payment_refunded: 'orderUpdates',
   order_collected_by_partner: 'newOrders',
   customer_arrived: 'newOrders',
   new_order: 'newOrders',
