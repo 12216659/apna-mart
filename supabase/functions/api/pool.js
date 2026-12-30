@@ -5,6 +5,12 @@
 // A job is one query or one transaction.
 
 /**
+ * Settings for the `postgres` driver behind the pooler. fetch_types: on every new connection the driver would ask
+ * for the array types, and if that fails nothing catches it and the server stops. We have no array columns.
+ */
+export const DRIVER = { prepare: false, fetch_types: false, idle_timeout: 20, connect_timeout: 10 };
+
+/**
  * `open` makes a `postgres` pool with `max` well above `limit`. When the database does not answer a query within
  * `seconds`, the query fails and all connections are replaced. Only waiting for the database counts, not other
  * work inside a transaction. Never use the pool itself inside `begin`: use what `begin` passes in.

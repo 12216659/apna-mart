@@ -4,11 +4,11 @@ import { test } from 'node:test';
 
 import postgres from 'postgres';
 
-import { createPool } from '../functions/api/pool.js';
+import { DRIVER, createPool } from '../functions/api/pool.js';
 import { makeServer } from '../render/api.mjs';
 import { fakePooler } from './fakePooler.mjs';
 
-const open = (url) => () => postgres(url, { prepare: false, max: 10, idle_timeout: 20, connect_timeout: 10, fetch_types: false });
+const open = (url) => () => postgres(url, { ...DRIVER, max: 10 });
 
 /** Many requests at once: plain queries, queries with values and transactions. Returns [expected, received] pairs. */
 const load = (pool, count = 60) =>
@@ -26,6 +26,14 @@ test('a query never goes out on a connection that still waits for an answer', { 
   t.after(async () => (await pool.end(), await pooler.close()));
   for (const [expected, received] of await load(pool)) assert.equal(received, expected);
   assert.equal(pooler.state.early, 0);
+});
+
+test('a new connection asks nothing of its own: the driver would crash the server if that failed', { timeout: 15_000 }, async (t) => {
+  const pooler = await fakePooler();
+  const pool = createPool(open(pooler.url), { limit: 5, seconds: 5, log: () => {} });
+  t.after(async () => (await pool.end(), await pooler.close()));
+  await pool.unsafe('select 1', []);
+  assert.deepEqual(pooler.state.queries, ['select 1']);
 });
 
 test('a failed transaction is rolled back and gives its place back', { timeout: 15_000 }, async (t) => {
