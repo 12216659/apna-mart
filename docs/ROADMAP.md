@@ -44,4 +44,4 @@
 - Q4 Font: Urbanist (closest to image) + Noto Telugu/Devanagari fallbacks?
 - Q5 Admin: Expo web in the same app (recommended per prompt) vs separate web app?
 - Q6 OK to use TanStack Query inside hooks for caching/retry/pagination?
-- Q7 Web admin token storage: needs backend httpOnly refresh cookie support (SecureStore isn't available on web).
+- Q7 Web admin token storage: needs backend httpOnly refresh cookie support (SecureStore isn't available on web). Until then the web session is in the tab's `sessionStorage`: it survives a reload and ends with the tab.

@@ -1,5 +1,5 @@
 // Opens the payment gateway's page. On a phone: the browser, where UPI apps work. On the website: a tab of
-// its own, because loading another page here would sign the customer out (web logins live in memory only).
+// its own, so the order stays open here and is up to date when the customer comes back.
 // Browsers block tabs that open after waiting for the server, so the tab opens with the press itself.
 import { Linking, Platform } from 'react-native';
 
@@ -15,7 +15,7 @@ export function preparePaymentPage() {
         throw new Error('Not a payment page');
       }
       if (tab) tab.location.replace(url);
-      else if (web) window.location.assign(url); // tabs are blocked here: paying still works, signing in again follows
+      else if (web) window.location.assign(url); // tabs are blocked here: paying still works
       else await Linking.openURL(url);
     },
     cancel: () => tab?.close(),

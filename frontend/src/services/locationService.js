@@ -1,4 +1,5 @@
 // Device location (expo-location) + geocoding adapter. No UI here.
+import { Platform } from 'react-native';
 import * as Location from 'expo-location';
 
 import { reverseGeocode, searchPlaces, isGeocoderConfigured } from './geocoder';
@@ -11,11 +12,31 @@ function mapPermission(res) {
   return PERMISSION.UNKNOWN;
 }
 
+// Safari before iOS 16 can't be asked about permission: only its own location prompt tells.
+const promptOnly = () => Platform.OS === 'web' && !globalThis.navigator?.permissions?.query && Boolean(globalThis.navigator?.geolocation);
+let promptAnswer = PERMISSION.UNKNOWN;
+
+function askByPrompt() {
+  const REFUSED = 1; // GeolocationPositionError.PERMISSION_DENIED; other errors mean "allowed, but no position yet"
+  return new Promise((resolve) => {
+    const settle = (answer) => {
+      promptAnswer = answer;
+      resolve(answer);
+    };
+    globalThis.navigator.geolocation.getCurrentPosition(
+      () => settle(PERMISSION.GRANTED),
+      (e) => settle(e?.code === REFUSED ? PERMISSION.DENIED : PERMISSION.GRANTED)
+    );
+  });
+}
+
 export async function getPermission() {
+  if (promptOnly()) return promptAnswer;
   return mapPermission(await Location.getForegroundPermissionsAsync());
 }
 
 export async function requestPermission() {
+  if (promptOnly()) return askByPrompt();
   return mapPermission(await Location.requestForegroundPermissionsAsync());
 }
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <noscript> You need to enable JavaScript to run this app. </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+    <script id="old-browser-check">
+      // Written for very old browsers on purpose: the app itself is newer JavaScript they can't read.
+      (function () {
+        try {
+          new Function('class A { static b = 1; #c = 2; d() { return this.#c; } } var e; e ??= 1;');
+        } catch (error) {
+          document.getElementById('root').innerHTML =
+            '<p style="margin:auto;padding:32px;max-width:360px;font:17px/1.5 -apple-system,sans-serif;text-align:center">' +
+            'Apna Mart needs a newer browser. Please update your phone (on iPhone: Settings, General, Software Update) and open this page again.</p>';
+        }
+      })();
+    </script>
+  </body>
+</html>

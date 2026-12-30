@@ -8,6 +8,7 @@ import env from '../config/env';
 import { API_PATHS, REQUEST_TIMEOUT_MS } from '../config/constants';
 import { ERROR_CODES } from '../config/errorCodes';
 import * as storage from './storageService';
+import { createWaker } from './serverWake';
 
 export { ERROR_CODES };
 
@@ -16,6 +17,25 @@ const MOCK_BASE_URL = 'https://dev-mock.apnamart.invalid/api/v1';
 const mockFetch = __DEV__ && env.useDevMocks ? require('./devMocks').default : null;
 const baseUrl = () => (mockFetch ? MOCK_BASE_URL : env.apiUrl);
 const transport = (url, init) => (mockFetch ? mockFetch(url, init) : fetch(url, init));
+
+const PING_TIMEOUT_MS = 30_000;
+const waker = env.isRelease
+  ? createWaker({
+      isOffline: () => globalThis.navigator?.onLine === false,
+      ping: async () => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), PING_TIMEOUT_MS);
+        try {
+          return (await fetch(`${env.apiUrl}/`, { method: 'GET', signal: controller.signal })).status;
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+    })
+  : null;
+
+/** Called when the app opens, so the server is usually awake before anyone needs it. */
+export const wakeServer = () => waker?.ready();
 
 const STATUS_CODES = {
   400: ERROR_CODES.VALIDATION,
@@ -113,8 +133,11 @@ async function rawRequest(method, path, { body, query, headers = {}, auth = true
     if (accessToken) finalHeaders.Authorization = `Bearer ${accessToken}`;
   }
 
+  if (waker) await waker.ready();
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort('timeout'), timeout);
+  if (signal?.aborted) controller.abort('caller');
   const abortFromCaller = () => controller.abort('caller');
   signal?.addEventListener?.('abort', abortFromCaller);
 
@@ -137,6 +160,7 @@ async function rawRequest(method, path, { body, query, headers = {}, auth = true
     signal?.removeEventListener?.('abort', abortFromCaller);
   }
 
+  if (response.status < 500) waker?.answered();
   const text = await response.text();
   let data = null;
   if (text) {

@@ -23,10 +23,10 @@ const CODE_MESSAGES = {
 function PhoneLogin({ navigation }) {
   const { t } = useTranslation();
   const { verifyOtp } = useAuth();
-  const otp = usePhoneOtp('phone_login');
+  const otp = usePhoneOtp('phone_login', undefined, { remember: true });
   const [failure, setFailure] = useState(null); // { message, signup? }
   const [verifying, setVerifying] = useState(false);
-  const { control, handleSubmit, setError, formState } = useForm({ resolver: zodResolver(phoneLoginSchema), defaultValues: { phone: '' }, mode: 'onTouched' });
+  const { control, handleSubmit, setError, formState } = useForm({ resolver: zodResolver(phoneLoginSchema), defaultValues: { phone: otp.sent ? sanitizePhoneInput(otp.sent.phone) : '' }, mode: 'onTouched' });
 
   const showError = (e) => {
     if (e?.code === 'NO_ACCOUNT') otp.reset(); // the code was right, so it is used up
@@ -49,7 +49,8 @@ function PhoneLogin({ navigation }) {
     setVerifying(true);
     setFailure(null);
     try {
-      await verifyOtp(otp.sent.verificationId, code); // RootNavigator switches to the role's navigator
+      await verifyOtp(otp.sent.verificationId, code);
+      otp.forget(); // RootNavigator switches to the role's navigator
     } catch (e) {
       showError(e);
     } finally {

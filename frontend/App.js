@@ -28,8 +28,10 @@ import RootNavigator from './src/navigation/RootNavigator';
 import linking from './src/navigation/linking';
 import { colors } from './src/theme';
 import { ERROR_CODES } from './src/config/errorCodes';
+import { wakeServer } from './src/services/apiClient';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+wakeServer();
 
 const NO_RETRY = new Set([ERROR_CODES.UNAUTHORIZED, ERROR_CODES.FORBIDDEN, ERROR_CODES.NOT_FOUND, ERROR_CODES.VALIDATION, ERROR_CODES.CONFLICT, ERROR_CODES.NOT_CONFIGURED]);
 

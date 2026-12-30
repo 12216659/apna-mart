@@ -1,4 +1,5 @@
 // Landing: brand, hero, value proposition, Get Started / Login, and partner entry points.
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Illustration, LanguageMenu, Logo, OptionRow, SectionHeader } from '../../components/common';
 import env from '../../config/env';
+import { isCodeWaiting } from '../../hooks/usePhoneOtp';
 import { colors, radius, spacing } from '../../theme';
 
 // Delivery partner sign-up is hidden for now. Set to true to show the row again.
@@ -13,6 +15,13 @@ const SHOW_DELIVER_CTA = false;
 
 export default function LandingScreen({ navigation }) {
   const { t } = useTranslation();
+
+  // The page was loaded again while the customer read the SMS: back to where the code goes.
+  useEffect(() => {
+    if (!isCodeWaiting('phone_login')) return undefined;
+    const timer = setTimeout(() => navigation.navigate('Login'), 0); // the navigator is still starting up
+    return () => clearTimeout(timer);
+  }, [navigation]);
 
   return (
     <SafeAreaView style={styles.root} edges={['bottom', 'left', 'right']}>

@@ -7,6 +7,9 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import MapUnavailable from './MapUnavailable';
 import env from '../../config/env';
 import { cleanMarkers } from './markers';
+import { canRunMap } from '../../utils/browserSupport';
+
+const supported = canRunMap();
 
 const MARKER = {
   store: ['#159447', '🏪'],
@@ -51,7 +54,7 @@ const AppMap = forwardRef(function AppMap({ initialCenter, initialZoom = 16, onC
   }));
 
   useEffect(() => {
-    if (!env.mapStyleUrl || !container.current) return undefined;
+    if (!supported || !env.mapStyleUrl || !container.current) return undefined;
     const m = new MapLibreMap({
       container: container.current,
       style: env.mapStyleUrl,
@@ -114,6 +117,7 @@ const AppMap = forwardRef(function AppMap({ initialCenter, initialZoom = 16, onC
   }, [markerJson, fitMarkers]);
 
   if (!env.mapStyleUrl) return <MapUnavailable reason="notConfigured" style={style} />;
+  if (!supported) return <MapUnavailable style={style} />;
   if (failed) return <MapUnavailable reason="loadFailed" style={style} />;
   // maplibre's CSS sets `position: relative` on its container, so it fills a positioned wrapper.
   return (

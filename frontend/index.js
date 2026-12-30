@@ -1,3 +1,4 @@
+import './src/polyfills'; // first: the libraries below use these features
 import { registerRootComponent } from 'expo';
 
 import App from './App';

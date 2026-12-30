@@ -71,7 +71,7 @@ npx expo start --web    # run in the browser
 npm run android         # Android emulator
 ```
 
-> On web, a page reload logs you out (tokens aren't kept on web). Log in again and move around inside the app.
+> On web, the login survives a page reload and ends when the tab is closed.
 
 ## Test accounts (development only)
 

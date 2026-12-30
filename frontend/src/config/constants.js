@@ -22,6 +22,7 @@ export const LANGUAGES = Object.freeze([
 export const STORAGE_KEYS = Object.freeze({
   ACCESS_TOKEN: 'am.accessToken',
   REFRESH_TOKEN: 'am.refreshToken',
+  SENT_CODE: 'am.sentCode', // web only
   ONBOARDED: 'am.onboarded',
   LANGUAGE: 'am.language',
   SELECTED_LOCATION: 'am.selectedLocation',
