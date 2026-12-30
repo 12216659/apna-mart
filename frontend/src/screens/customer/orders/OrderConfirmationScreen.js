@@ -1,6 +1,7 @@
 // Order confirmation (F6) – always re-fetched from GET /orders/:id, never built from local state.
 // Also serves as the basic order view from My Orders until full Order details arrive in F9.
-// params: { orderId, justPlaced? }
+// params: { orderId, justPlaced?, paidNow? } – paidNow: opens with the "Payment successful" animation.
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import { AppText, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Scr
 import CartItemRow from '../../../components/order/CartItemRow';
 import DeliveryCodeCard from '../../../components/order/DeliveryCodeCard';
 import PaymentInfoCard from '../../../components/order/PaymentInfoCard';
+import PaymentSuccess from '../../../components/order/PaymentSuccess';
 import { slotLabel } from '../../../components/order/PickupSlots';
 import PriceBreakdown from '../../../components/order/PriceBreakdown';
 import StatusBadge from '../../../components/order/StatusBadge';
@@ -19,11 +21,12 @@ import { formatCurrency, formatDateTime } from '../../../utils/format';
 import { colors, radius, spacing } from '../../../theme';
 
 export default function OrderConfirmationScreen({ navigation, route }) {
-  const { orderId, justPlaced: fromCheckout = false } = route.params || {};
+  const { orderId, justPlaced: fromCheckout = false, paidNow = false } = route.params || {};
   const { t } = useTranslation();
   const { lang } = useLanguage();
   const order = useOrder(orderId);
   const o = order.data;
+  const [celebrating, setCelebrating] = useState(Boolean(paidNow));
   // Cancelled while this page is open (by the shop or Apna Mart): show the order, not "Order placed!".
   const justPlaced = fromCheckout && !['cancelled', 'rejected'].includes(o?.status);
 
@@ -171,6 +174,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
           </View>
         </View>
       </ScrollView>
+      {celebrating && justPlaced && wasPaid ? <PaymentSuccess amount={formatCurrency(o.total)} detail={t('orders.orderNumber', { number: o.orderNumber })} onDone={() => setCelebrating(false)} /> : null}
     </Screen>
   );
 }

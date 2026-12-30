@@ -5,7 +5,7 @@ UPI and card are paid on PhonePe's own page (Standard Checkout v2). They stay sw
 ## How it works
 
 1. The customer orders with UPI or card. The order waits as `pending_payment`, its stock is reserved and the shop can't see it.
-2. **Pay** opens PhonePe's page: in the phone's browser from the app, in a new tab from the website.
+2. **Pay** opens PhonePe's page: in the phone's browser from the app, in the same tab on the website. Afterwards the customer comes back to the order: "Confirming your payment…", then "Payment successful" and the order page.
 3. When it is paid, PhonePe calls our webhook. The server then **asks PhonePe itself** whether that is true and compares the amount. Only then is the order placed: the shop is notified, the customer gets the OTP and open screens refresh at once.
 4. If the webhook is lost, the open payment screen asks every 4 seconds and a background check runs while the API is in use.
 

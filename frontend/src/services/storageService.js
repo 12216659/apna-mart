@@ -61,6 +61,9 @@ async function secureDelete(key) {
   await SecureStore.deleteItemAsync(key);
 }
 
+/** Web: false when the browser refused to store the sign-in, so leaving this page would sign the person out. */
+export const loginSurvivesPageLoad = () => isWeb && !memory.has(STORAGE_KEYS.ACCESS_TOKEN) && !memory.has(STORAGE_KEYS.REFRESH_TOKEN);
+
 export async function getTokens() {
   const [accessToken, refreshToken] = await Promise.all([
     secureGet(STORAGE_KEYS.ACCESS_TOKEN),

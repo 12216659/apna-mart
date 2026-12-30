@@ -1,20 +1,23 @@
-// Online payment of a prepaid order (params: { orderId }). The app never decides that something was
+// Online payment of a prepaid order (params: { orderId, returned? }; returned: the gateway just sent the customer back). The app never decides that something was
 // paid: it shows the backend's payment status and moves on when the backend has verified it.
 // The customer pays on the gateway's own page (PhonePe) while this screen waits for the result. In development
 // builds the mock backend offers two clearly labelled test results instead; nothing is charged.
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import { AppText, Button, Card, EmptyState, ErrorState, Header, InlineAlert, Screen, SectionHeader, Skeleton, useToast } from '../../../components/common';
 import env from '../../../config/env';
+import { useCart } from '../../../context/CartContext';
 import useCountdown, { formatSeconds } from '../../../hooks/useCountdown';
 import { PENDING_PAYMENT, usePayment, usePaymentActions } from '../../../hooks/useOrders';
 import { errorMessage } from '../../../utils/errorMessage';
 import { formatCurrency } from '../../../utils/format';
 import { preparePaymentPage } from '../../../utils/openPaymentPage';
 import { colors, radius, spacing } from '../../../theme';
+
+const CONFIRM_MS = 15_000; // after this, someone who came back without paying can pay again
 
 /** Re-mounted (key) with every answer from the backend, so it always counts from the server's value. */
 function TimeLeft({ seconds }) {
@@ -28,17 +31,30 @@ function TimeLeft({ seconds }) {
 }
 
 export default function PaymentScreen({ navigation, route }) {
-  const { orderId } = route.params || {};
+  const { orderId, returned } = route.params || {};
   const { t } = useTranslation();
   const toast = useToast();
   const q = usePayment(orderId);
   const { start, cancel, retry, testResult } = usePaymentActions(orderId);
   const p = q.data;
   const paid = p?.status === 'paid';
+  const over = Boolean(p) && !paid && p.orderStatus !== PENDING_PAYMENT;
+  const [confirming, setConfirming] = useState(Boolean(returned));
+  const { refresh: refreshCart } = useCart();
 
   useEffect(() => {
-    if (paid) navigation.reset({ index: 1, routes: [{ name: 'CustomerTabs' }, { name: 'OrderConfirmation', params: { orderId, justPlaced: true } }] });
+    if (paid) navigation.reset({ index: 1, routes: [{ name: 'CustomerTabs' }, { name: 'OrderConfirmation', params: { orderId, justPlaced: true, paidNow: true } }] });
   }, [paid, navigation, orderId]);
+
+  useEffect(() => {
+    if (over) refreshCart().catch(() => {}); // cancelled or out of time: the items are back in the cart
+  }, [over, refreshCart]);
+
+  useEffect(() => {
+    if (!returned) return undefined;
+    const timer = setTimeout(() => setConfirming(false), CONFIRM_MS);
+    return () => clearTimeout(timer);
+  }, [returned]);
 
   const goOrders = () => navigation.navigate('CustomerTabs', { screen: 'OrdersTab' });
   const busy = start.isPending || cancel.isPending || retry.isPending || testResult.isPending;
@@ -74,6 +90,21 @@ export default function PaymentScreen({ navigation, route }) {
     }
   };
 
+  if (confirming && !q.error && (!p || paid || (p.orderStatus === PENDING_PAYMENT && p.status === 'pending'))) {
+    return (
+      <Screen>
+        <View style={styles.confirming} accessible accessibilityLiveRegion="polite" testID="payment-confirming">
+          <ActivityIndicator size="large" color={colors.primary} />
+          <AppText variant="h2" align="center">
+            {t('payment.confirming')}
+          </AppText>
+          <AppText variant="body" color={colors.textSecondary} align="center">
+            {t('payment.confirmingBody')}
+          </AppText>
+        </View>
+      </Screen>
+    );
+  }
   if (q.isLoading || paid) {
     return (
       <Screen>
@@ -155,6 +186,7 @@ export default function PaymentScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  confirming: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl },
   amount: { alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xxl },
   badge: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
   badgeOff: { backgroundColor: colors.dangerTint },

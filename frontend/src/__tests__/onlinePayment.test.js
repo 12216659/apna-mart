@@ -1,6 +1,8 @@
 // Paying through the gateway's own page (Payment screen) and the admin's refund button. The API is
 // replaced here; its rules are tested in supabase/tests/payments.test.mjs.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { readFileSync } from 'fs';
+
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -9,8 +11,10 @@ import * as admin from '../services/adminService';
 import * as orders from '../services/orderService';
 import { LanguageProvider } from '../context/LanguageContext';
 import { ToastProvider } from '../components/common';
+import { STORAGE_KEYS } from '../config/constants';
 import linking from '../navigation/linking';
 import PaymentScreen from '../screens/customer/checkout/PaymentScreen';
+import OrderConfirmationScreen from '../screens/customer/orders/OrderConfirmationScreen';
 import OrderDetailsScreen from '../screens/customer/orders/OrderDetailsScreen';
 import { AdminOrderDetailScreen } from '../screens/admin/AdminDetailScreens';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
@@ -22,7 +26,8 @@ jest.mock('../services/orderService');
 jest.mock('../services/adminService');
 const mockPage = { open: jest.fn(async () => {}), cancel: jest.fn() };
 jest.mock('../utils/openPaymentPage', () => ({ preparePaymentPage: () => mockPage }));
-jest.mock('../context/CartContext', () => ({ useCart: () => ({ refresh: async () => {} }) }));
+const mockRefreshCart = jest.fn(async () => {});
+jest.mock('../context/CartContext', () => ({ useCart: () => ({ refresh: mockRefreshCart }) }));
 jest.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', role: 'admin', fullName: 'Asha Admin' } }) }));
 
 const URL_ = 'https://mercury.phonepe.com/page/1';
@@ -94,8 +99,63 @@ describe('payment screen', () => {
     expect(screen.queryByTestId('payment-open')).toBeNull();
   });
 
+  it('back from the gateway: confirms first, and offers to pay again when nothing was paid', async () => {
+    jest.useFakeTimers();
+    try {
+      orders.getPayment.mockResolvedValue(WAITING);
+      await show(PaymentScreen, { orderId: 'o1', returned: '1' });
+      expect(screen.getByText('Confirming your payment…')).toBeTruthy();
+      expect(screen.queryByTestId('payment-open')).toBeNull();
+      await act(async () => jest.advanceTimersByTime(16_000));
+      expect(screen.getByTestId('payment-open')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('back from the gateway: a failed payment shows at once', async () => {
+    orders.getPayment.mockResolvedValue({ ...WAITING, status: 'failed' });
+    await show(PaymentScreen, { orderId: 'o1', returned: '1' });
+    expect(await screen.findByTestId('payment-retry')).toBeTruthy();
+  });
+
+  it('out of time: the cart loads again, because the items are back in it', async () => {
+    orders.getPayment.mockResolvedValue(WAITING);
+    await show(PaymentScreen, { orderId: 'o1' });
+    await screen.findByTestId('payment-open');
+    expect(mockRefreshCart).not.toHaveBeenCalled();
+    await act(async () => client.setQueryData(['payment', 'o1'], { ...WAITING, status: 'expired', orderStatus: 'cancelled' }));
+    await waitFor(() => expect(mockRefreshCart).toHaveBeenCalled());
+  });
+
+  it('the return page finds the sign-in under the key the app uses', () => {
+    expect(readFileSync('public/payment-return.html', 'utf8')).toContain(`getItem('${STORAGE_KEYS.ACCESS_TOKEN}')`);
+  });
+
   it('has an address, so the gateway can send the customer back to it', () => {
     expect(linking.config.screens.Payment).toBe('order/:orderId/payment');
+  });
+});
+
+describe('payment successful', () => {
+  const PAID = { ...ORDER, status: 'placed', refund: null, payment: { method: 'upi', label: 'UPI', status: 'paid' } };
+
+  it('plays once over the order page after paying, and a tap skips it', async () => {
+    orders.getOrder.mockResolvedValue(PAID);
+    await show(OrderConfirmationScreen, { orderId: 'o1', justPlaced: true, paidNow: true });
+    await fireEvent.press(await screen.findByRole('alert', { name: /Payment successful.*AM1/ }));
+    await waitFor(() => expect(screen.queryByTestId('payment-success')).toBeNull());
+    expect(screen.getByText('Order placed!')).toBeTruthy();
+  });
+
+  it.each([
+    ['cash on delivery', PAID, { justPlaced: true }],
+    ['an unpaid order', { ...PAID, payment: { ...PAID.payment, status: 'pending' } }, { justPlaced: true, paidNow: true }],
+  ])('is not shown for %s', async (_, order, params) => {
+    orders.getOrder.mockResolvedValue(order);
+    await show(OrderConfirmationScreen, { orderId: 'o1', ...params });
+    expect(await screen.findByText('Order placed!')).toBeTruthy();
+    expect(screen.queryByTestId('payment-success')).toBeNull();
   });
 });
 

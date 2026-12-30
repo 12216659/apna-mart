@@ -156,6 +156,20 @@ export default function HomeScreen({ navigation }) {
             <View style={styles.heroTail} />
             <ErrorState error={home.error} onRetry={home.refetch} />
           </>
+        ) : !data ? (
+          // No location chosen yet, e.g. when the app opened on an order.
+          <>
+            <View style={styles.heroTail} />
+            <View style={styles.body}>
+              <EmptyState
+                icon="location-outline"
+                title={t('location.setupTitle')}
+                body={t('location.setupBody')}
+                actionLabel={t('location.pickerTitle')}
+                onAction={() => navigation.navigate('AddressList', { mode: 'select' })}
+              />
+            </View>
+          </>
         ) : noStores ? (
           <>
             <View style={styles.heroTail} />

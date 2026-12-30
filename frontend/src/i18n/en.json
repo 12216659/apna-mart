@@ -2011,6 +2011,9 @@
       "cancelled": "Payment cancelled",
       "expired": "Payment time ran out"
     },
+    "success": "Payment successful",
+    "confirming": "Confirming your payment…",
+    "confirmingBody": "This takes only a few seconds. Please don't close this page.",
     "openPage": "Pay with {{method}}",
     "openFailed": "We couldn't open the payment page. Please try again.",
     "notConnected": "Online payment isn't connected yet, so this order can't be paid. Cancel it to get your items back in the cart.",
