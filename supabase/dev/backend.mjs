@@ -15,7 +15,7 @@ export const DEV_PASSWORD = 'Test@1234'; // local sample accounts only; never us
 const HOSTED_ONLY = '-- hosted-only';
 const FIRST_SCHEMA = '20261216133331_core_schema.sql';
 
-export async function createBackend({ dataDir, imageBase = 'http://localhost:54330', log = () => {}, push = null, live = null, sms = null, payments = null, later = undefined, devSwitches = true, seed = true } = {}) {
+export async function createBackend({ dataDir, imageBase = 'http://localhost:54330', log = () => {}, push = null, live = null, sms = null, payments = null, later = undefined, devSwitches = true, checkCodes = false, seed = true } = {}) {
   const pg = await PGlite.create({ dataDir, extensions: { pg_trgm } });
   const adapter = (x) => ({ q: async (text, values) => (await x.query(text, values)).rows });
   const db = { ...adapter(pg), tx: (fn) => pg.transaction((t) => fn(adapter(t))) };
@@ -58,7 +58,7 @@ export async function createBackend({ dataDir, imageBase = 'http://localhost:543
         images.delete(url.split('/images/')[1]);
       },
     },
-    config: { otpKey: 'local-development-only' },
+    config: { otpKey: 'local-development-only', checkCodes },
     push,
     live,
     sms,

@@ -34,6 +34,13 @@ async function sendCode(c, phone, code) {
   }
 }
 
+/**
+ * Phone codes are not checked for now: any 6 digits pass and nothing is texted (the owner's choice until SMS is set up).
+ * To check them again, pass `checkCodes: true` in the config of functions/api/index.ts and render/api.mjs.
+ * Admin accounts always need the real code; without that, knowing the admin's number would open the Admin Panel.
+ */
+const mustCheck = async (c, phone) => c.config.checkCodes === true || Boolean(await c.db.one("select 1 as x from app.users where phone = $1 and role = 'admin'", [phone]));
+
 const codeHash = (id, code) => sha256(`${id}:${code}`);
 
 export async function startVerification(c, { userId = null, applicationId = null, phone, purpose }) {
@@ -55,7 +62,7 @@ export async function startVerification(c, { userId = null, applicationId = null
     MAX_ATTEMPTS,
   ]);
   await sendSms(c, phone, `${purpose} code: ${code}`);
-  await sendCode(c, phone, code);
+  if (await mustCheck(c, phone)) await sendCode(c, phone, code);
   return { verificationId: id, sent: true, phoneMasked: maskPhone(phone), expiresIn: OTP_TTL_S, resendAfter: RESEND_AFTER_S, attemptsLeft: MAX_ATTEMPTS };
 }
 
@@ -77,9 +84,11 @@ const tooSoon = (wait) => fail(429, 'OTP_RESEND_TOO_SOON', 'Please wait before r
 const expired = () => fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
 
 /** Null when the code is right; otherwise the error (a wrong try is counted). The caller has locked the row. */
-async function checkCode(db, v, code) {
+async function checkCode(c, v, code) {
+  const { db } = c;
   if (!v) return expired();
   if (new Date(v.expires_at) < new Date()) return fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.');
+  if (/^\d{6}$/.test(String(code ?? '')) && !(await mustCheck(c, v.phone))) return null;
   const tooMany = fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
   if (v.attempts_left <= 0) return tooMany;
   if (constantTimeEqual(await codeHash(v.id, String(code ?? '')), v.code_hash)) return null;
@@ -93,10 +102,11 @@ const dropVerification = (db, id) => db.q('delete from app.verifications where i
 /** Codes of a signed-in account (profile.js). They are never accepted by the public /auth/otp/verify. */
 const ACCOUNT_PURPOSES = ['change_phone', 'set_password', 'delete_account'];
 /** Uses up a code sent to this user for this purpose → { verification } or { error }. */
-export async function takeCode(db, { verificationId, code }, purpose, userId) {
+export async function takeCode(c, { verificationId, code }, purpose, userId) {
+  const { db } = c;
   const v = await lockVerification(db, verificationId);
   if (!v || v.purpose !== purpose || v.user_id !== userId) return { error: expired() };
-  const error = await checkCode(db, v, code);
+  const error = await checkCode(c, v, code);
   if (error) return { error };
   await dropVerification(db, v.id);
   return { verification: v };
@@ -145,7 +155,7 @@ async function registerWithOtp(c) {
   if (v && (v.purpose !== 'register' || v.phone !== body.phone)) return expired();
   // Checked before the code so a taken username never uses up the OTP.
   if (await db.one('select 1 as x from app.users where username = $1 and not (phone = $2 and not phone_verified)', [username, text(body.phone)])) return usernameTaken();
-  const wrong = await checkCode(db, v, body.code);
+  const wrong = await checkCode(c, v, body.code);
   if (wrong) return wrong;
   await dropVerification(db, v.id);
   // An older sign-up that never proved this number does not block its real owner.
@@ -202,7 +212,7 @@ async function verifyOtp(c) {
   const v = await lockVerification(db, body.verificationId);
   // A sign-up code is only ever used by POST /auth/register, together with the account details.
   if (v?.purpose === 'register' || ACCOUNT_PURPOSES.includes(v?.purpose)) return expired();
-  const wrong = await checkCode(db, v, body.code);
+  const wrong = await checkCode(c, v, body.code);
   if (wrong) return wrong;
   await dropVerification(db, v.id);
   if (verifyHandlers[v.purpose]) return verifyHandlers[v.purpose](c, v);

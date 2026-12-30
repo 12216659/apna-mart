@@ -739,7 +739,7 @@
     "sessionExpired": "यह सत्यापन समाप्त हो गया है। कृपया फिर से शुरू करें।",
     "waitBeforeResend": "दूसरा कोड माँगने से पहले {{seconds}} सेकंड रुकें।",
     "changeNumber": "नंबर बदलें",
-    "devHint": "डेव मॉक: कोड Metro कंसोल में छपा है।",
+    "devHint": "टेस्ट मोड: कोई भी 6 अंक चलेंगे।",
     "send": "OTP भेजें",
     "codeSent": "OTP भेजा गया",
     "enterCode": "OTP डालें",

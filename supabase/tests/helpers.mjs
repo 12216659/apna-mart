@@ -8,7 +8,7 @@ export const ADDRESS = { type: 'home', house: 'Flat 2', street: 'Main Road', are
 
 export async function start(options) {
   const logs = [];
-  const backend = await createBackend({ log: (t) => logs.push(t), ...options });
+  const backend = await createBackend({ log: (t) => logs.push(t), checkCodes: true, ...options });
   async function call(method, path, { token, body, query = {}, headers = {} } = {}) {
     const res = await backend.handle({ method, path, query, rawBody: body === undefined ? '' : JSON.stringify(body), headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
     return { status: res.status, data: res.body.data, error: res.body.error, meta: res.body.meta };

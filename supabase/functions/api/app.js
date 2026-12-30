@@ -20,7 +20,7 @@ const MAX_BODY = 7 * 1024 * 1024; // a 5 MB photo as base64 (about 6.7 MB), plus
 
 /**
  * db: { q(text, values) → rows, tx(fn) }    storage: { put(path, bytes, type) → url, remove(url) }
- * config: { otpKey }                        log: (text) → void
+ * config: { otpKey, checkCodes? }           log: (text) → void
  * live: { url, key, publish(topics) }, optional: Supabase Realtime (live.js)
  * push: async (messages) → void, optional: sends Expo push messages
  * payments: the payment gateway (phonepe.js), optional: without it UPI and card can't be chosen

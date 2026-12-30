@@ -164,6 +164,14 @@ export function startVerification({ userId, phone, purpose, applicationId = null
   return otpPayload(id);
 }
 
+// Phone codes are not checked for now, like the real API (supabase/functions/api/auth.js): any 6 digits pass,
+// except for admin accounts. Tests of the real rules switch the check on.
+let checkCodes = false;
+export const setCheckCodes = (on) => {
+  checkCodes = on;
+};
+const mustCheck = (phone) => checkCodes || db.users.some((u) => u.phone === phone && u.role === 'admin');
+
 /**
  * Checks a typed code against a verification. Returns an error response, or null when it is correct.
  * The caller deletes the verification, so a correct code can only ever be used once.
@@ -171,6 +179,7 @@ export function startVerification({ userId, phone, purpose, applicationId = null
 export async function checkCode(v, code) {
   if (!v) return fail(410, 'VERIFICATION_EXPIRED', 'This verification has expired. Please start again.');
   if (v.expiresAt < now()) return fail(410, 'OTP_EXPIRED', 'This code has expired. Request a new one.');
+  if (/^\d{6}$/.test(String(code ?? '')) && !mustCheck(v.phone)) return null;
   if (v.attemptsLeft <= 0) return fail(429, 'OTP_ATTEMPTS_EXCEEDED', 'Too many wrong attempts. Request a new code.');
   if (constantTimeEqual(String(code ?? ''), v.code)) return null;
   v.attemptsLeft -= 1;

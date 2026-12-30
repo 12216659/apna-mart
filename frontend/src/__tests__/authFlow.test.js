@@ -9,11 +9,12 @@ jest.mock('expo-constants', () => ({
 const SecureStore = require('expo-secure-store');
 const auth = require('../services/authService');
 const { getMe } = require('../services/userService');
-const { resetMockDb } = require('../services/devMocks/mockAuth');
+const { resetMockDb, setCheckCodes } = require('../services/devMocks/mockAuth');
 const { DEV_PASSWORD } = require('../services/devMocks/seed');
 
 let smsCodes = [];
 beforeEach(async () => {
+  setCheckCodes(true);
   await resetMockDb();
   SecureStore.__store.clear();
   smsCodes = [];
@@ -26,6 +27,22 @@ afterEach(() => jest.restoreAllMocks());
 
 const lastCode = () => smsCodes[smsCodes.length - 1];
 const newUser = { fullName: 'Asha Rao', username: 'asha_r', phone: '+919811122233', password: 'secret12' };
+
+describe('while phone codes are not checked (the default for now)', () => {
+  beforeEach(() => setCheckCodes(false));
+  const wrong = () => (lastCode() === '111111' ? '222222' : '111111');
+
+  it('any 6 digits log a customer in; fewer digits do not', async () => {
+    const otp = await auth.requestPhoneOtp('+919000000001', 'phone_login');
+    await expect(auth.verifyOtp(otp.verificationId, '12')).rejects.toMatchObject({ code: 'OTP_INVALID' });
+    expect((await auth.verifyOtp(otp.verificationId, wrong())).user.role).toBe('customer');
+  });
+
+  it('an admin number still needs the real code', async () => {
+    const otp = await auth.requestPhoneOtp('+919000000005', 'phone_login');
+    await expect(auth.verifyOtp(otp.verificationId, wrong())).rejects.toMatchObject({ code: 'OTP_INVALID' });
+  });
+});
 
 describe('signup → OTP → session', () => {
   it('registers, never returns the code, verifies and stores tokens', async () => {

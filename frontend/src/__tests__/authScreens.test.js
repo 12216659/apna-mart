@@ -9,7 +9,7 @@ import LandingScreen from '../screens/auth/LandingScreen';
 import ShopManagerOptionsScreen from '../screens/auth/ShopManagerOptionsScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
-import { load, resetMockDb } from '../services/devMocks/mockAuth';
+import { load, resetMockDb, setCheckCodes } from '../services/devMocks/mockAuth';
 import * as storage from '../services/storageService';
 
 jest.mock('expo-constants', () => ({
@@ -35,6 +35,7 @@ const renderWith = (Screen, navigation) =>
   );
 
 beforeEach(async () => {
+  setCheckCodes(true); // the real rules; they are off by default for now
   await resetMockDb();
   await storage.clearTokens();
   jest.spyOn(console, 'log').mockImplementation(() => {});

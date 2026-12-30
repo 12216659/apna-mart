@@ -91,6 +91,8 @@ Log in with the **username or the phone number**.
 
 Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. The local server prints them in its own terminal. A live backend never logs codes.
 
+**For now phone codes are not checked:** any 6 digits work for sign-up, login, password reset and account changes, on the live site too once deployed, and no SMS is sent. Admin numbers still need the real code. Delivery and pickup codes are still checked. Before launch, pass `checkCodes: true` in the config of `supabase/functions/api/index.ts` and `supabase/render/api.mjs`, and set `checkCodes` to true in `frontend/src/services/devMocks/mockAuth.js`.
+
 ## Order flows to try
 
 **Home delivery**

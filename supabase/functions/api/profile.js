@@ -40,7 +40,7 @@ async function setAvatar(c, user, url) {
 /** The new number is proved first; only then does its owner learn whether another account uses it. */
 async function confirmPhone(c, user) {
   const { db, body } = c;
-  const { error, verification: v } = await takeCode(db, body, 'change_phone', user.id);
+  const { error, verification: v } = await takeCode(c, body, 'change_phone', user.id);
   if (error) return error;
   await db.q("delete from app.users where phone = $1 and not phone_verified and role = 'customer'", [v.phone]); // a sign-up that never proved it
   if (await db.one('select 1 as x from app.users where phone = $1 and id <> $2', [v.phone, user.id])) return phoneExists();
@@ -54,7 +54,7 @@ async function firstPassword(c, user) {
   const { db, body } = c;
   if (user.password_hash) return fail(409, 'PASSWORD_EXISTS', 'This account already has a password. Change it with your current password.');
   if (!PASSWORD_RE.test(body.newPassword || '')) return invalidField('newPassword', 'Password too weak.');
-  const { error } = await takeCode(db, body, 'set_password', user.id);
+  const { error } = await takeCode(c, body, 'set_password', user.id);
   if (error) return error;
   await setPassword(db, user.id, body.newPassword);
   return ok({ ...(await createSession(db, user.id)), user: publicUser(await loadUser(db, 'id', user.id)) });
@@ -69,7 +69,7 @@ async function deleteAccount(c, user) {
   await db.q('select pg_advisory_xact_lock(hashtext($1))', [`order:${user.id}`]); // the same lock as placing an order
   const n = await openOrders(db, user.id);
   if (n) return ordersFirst(n);
-  const { error } = await takeCode(db, body, 'delete_account', user.id);
+  const { error } = await takeCode(c, body, 'delete_account', user.id);
   if (error) return error;
 
   await endSessions(db, user.id);

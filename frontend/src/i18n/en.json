@@ -739,7 +739,7 @@
     "sessionExpired": "This verification has expired. Please start again.",
     "waitBeforeResend": "Please wait {{seconds}} seconds before requesting another code.",
     "changeNumber": "Change number",
-    "devHint": "Dev mock: the code is printed in the Metro console.",
+    "devHint": "Test mode: any 6 digits work.",
     "send": "Send OTP",
     "codeSent": "OTP sent",
     "enterCode": "Enter OTP",
