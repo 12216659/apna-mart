@@ -34,7 +34,7 @@ All money arrives in SamiBaz's PhonePe account. Paying the shops their share is 
 | `PHONEPE_ENV` | `sandbox` for testing, `production` for real money |
 | `PHONEPE_CLIENT_ID`, `PHONEPE_CLIENT_SECRET`, `PHONEPE_CLIENT_VERSION` | from step 2 |
 | `PHONEPE_WEBHOOK_USER`, `PHONEPE_WEBHOOK_PASSWORD` | from step 3 |
-| `WEBSITE_URL` | `https://apna-mart-frontend-nu.vercel.app` |
+| `WEBSITE_URL` | `https://www.samibaz.com` |
 
 5. Test in sandbox: a payment that works, one that fails, a refund. The payment page says "Test mode" while `PHONEPE_ENV` is `sandbox`. **In sandbox, orders are placed without real money**, so don't leave it on once real shops are selling.
 6. Send PhonePe the test app for their sign-off. They then give production keys. Create a second webhook with Test Mode off, replace the keys, set `PHONEPE_ENV` to `production`, and pay and refund one small real order.

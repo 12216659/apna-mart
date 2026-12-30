@@ -34,7 +34,7 @@ services:
         sync: false
       # Online payment (docs/PAYMENTS.md). The Supabase function needs the same values.
       - key: WEBSITE_URL
-        value: https://apna-mart-frontend-nu.vercel.app
+        value: https://www.samibaz.com
       - key: PHONEPE_ENV # sandbox or production
         sync: false
       - key: PHONEPE_CLIENT_ID
