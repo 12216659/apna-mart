@@ -1,4 +1,4 @@
-# APNA MART – Design System (F0 plan)
+# SamiBaz – Design System (F0 plan)
 
 ## 00. Identity v3 – official brand palette, Home as the master reference (Dec 2026, supersedes §0 and §2 colours)
 
@@ -6,7 +6,7 @@ Every screen follows the Home page: one green brand header, white cards on a sof
 
 | Token | Value | Use |
 |---|---|---|
-| `primary` / `primaryDark` / `primaryTint` | `#159447` / `#107438` / `#E7F5EC` | brand green: actions, selected states, headers (`headerTop`) |
+| `primary` / `primaryDark` / `primaryTint` | `#159447` / `#107438` / `#E7F5EC` | brand green: actions and selected states; headers (`headerTop`) use the dark green |
 | `accent` | `#F5A623` | **offers only**: % OFF tags, deal badges, unread counts |
 | `background` / `surface` | `#F5F7F5` / `#FFFFFF` | page background / cards |
 | `textPrimary` / `textMuted` | `#202820` / `#727B72` | text |

@@ -1,4 +1,4 @@
-This is the APNA MART Expo / React Native app (JavaScript). Read `../docs/ARCHITECTURE.md` before changing structure.
+This is the SamiBaz Expo / React Native app (JavaScript). Read `../docs/ARCHITECTURE.md` before changing structure.
 
 ## Project rules (override the generic Expo template guidance)
 

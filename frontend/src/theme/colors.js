@@ -1,4 +1,4 @@
-// Apna Mart visual identity v3 ("Apni Dukaan", docs/DESIGN_SYSTEM.md §2): official brand palette –
+// SamiBaz visual identity v3 ("Apni Dukaan", docs/DESIGN_SYSTEM.md §2): official brand palette –
 // green for brand/actions, orange only for discounts, offers and promotions, white cards on a soft
 // green-grey background. Components must use these tokens, never raw hex. Token NAMES are stable so
 // every screen picks up the identity.
@@ -33,7 +33,8 @@ const colors = Object.freeze({
   coverScrim: 'rgba(16, 116, 56, 0.42)', // dark-green wash over store cover photos (keeps white icons legible)
   glass: 'rgba(255, 255, 255, 0.72)', // frosted panels over the green header / imagery
   glassBorder: 'rgba(255, 255, 255, 0.55)',
-  headerTop: '#159447', // gradient for the customer header
+  headerTop: '#107438', // every green header, dark green
+  brandDot: '#FFD60A', // yellow dot on the \"i\" of the brand name
   headerBottom: '#107438',
   dealBand: '#FFF6E6', // warm band behind the deals rail (orange = offers)
   imageWell: '#F3F6F3', // neutral backdrop behind product photos

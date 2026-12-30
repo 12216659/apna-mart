@@ -1,4 +1,4 @@
-// Help & support (F11): common questions for the signed-in role, then ways to reach Apna Mart.
+// Help & support (F11): common questions for the signed-in role, then ways to reach SamiBaz.
 // Answers describe how the app actually works today.
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';

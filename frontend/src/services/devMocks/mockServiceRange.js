@@ -48,11 +48,11 @@ export async function handleShopServiceRange(db, user, store, method, path, body
     const reason = String(body.reason || '').trim();
     const fieldErrors = {};
     if (!SERVICE_RANGE_OPTIONS.includes(metres)) fieldErrors.serviceRadiusMetres = 'Choose a service range.';
-    else if (metres > max) fieldErrors.serviceRadiusMetres = `Apna Mart currently allows up to ${fmt(max)}.`;
+    else if (metres > max) fieldErrors.serviceRadiusMetres = `SamiBaz currently allows up to ${fmt(max)}.`;
     else if (metres === store.serviceRadiusMetres) fieldErrors.serviceRadiusMetres = 'This is already your service range.';
     if (reason.length > 300) fieldErrors.reason = 'Keep the reason under 300 characters.';
     if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-    if (pendingFor(db, store.id)) return fail(409, 'RANGE_REQUEST_PENDING', 'You already have a range change waiting for Apna Mart. Cancel it to ask for a different range.');
+    if (pendingFor(db, store.id)) return fail(409, 'RANGE_REQUEST_PENDING', 'You already have a range change waiting for SamiBaz. Cancel it to ask for a different range.');
     requests(db).push({
       id: randomIdFor('rng'),
       storeId: store.id,

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Illustration, LanguageMenu, Logo, OptionRow, SectionHeader } from '../../components/common';
+import { AppText, BrandName, Button, Illustration, LanguageMenu, Logo, OptionRow, SectionHeader } from '../../components/common';
 import env from '../../config/env';
 import { isCodeWaiting } from '../../hooks/usePhoneOtp';
 import { colors, radius, spacing } from '../../theme';
@@ -34,9 +34,7 @@ export default function LandingScreen({ navigation }) {
               <Pressable onLongPress={env.enableDevTools ? () => navigation.navigate('DevGallery') : undefined} delayLongPress={800} accessible={false}>
                 <Logo inverse size={36} showName={false} />
               </Pressable>
-              <AppText variant="h2" color={colors.textOnPrimary} style={styles.brand}>
-                {t('app.name')}
-              </AppText>
+              <BrandName style={styles.brand} />
               <LanguageMenu onDark />
             </View>
           </SafeAreaView>
@@ -87,7 +85,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingTop: spacing.md,
   },
-  brand: { marginLeft: spacing.sm, flex: 1, letterSpacing: 1 },
+  brand: { marginLeft: spacing.sm, flex: 1 },
   tagline: { marginTop: spacing.sm },
   illustration: { alignItems: 'center', marginTop: spacing.md },
   content: {

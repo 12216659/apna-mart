@@ -47,11 +47,11 @@ const sentCode = () => console.log.mock.calls.map((c) => String(c[0])).filter((m
 const slow = { timeout: 4000 };
 jest.setTimeout(30000);
 
-describe('Sell on Apna Mart', () => {
+describe('Sell on SamiBaz', () => {
   it('opens the shop manager options from Landing, which no longer lists the application check', async () => {
     const navigation = nav();
     await renderWith(LandingScreen, navigation);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Sell on Apna Mart' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sell on SamiBaz' }));
     expect(navigation.navigate).toHaveBeenCalledWith('ShopManagerOptions');
     expect(screen.queryByText('Check my store application')).toBeNull();
   });

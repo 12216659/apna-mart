@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
+import BrandName from './BrandName';
 import IconButton from './IconButton';
 import Logo from './Logo';
 import { OnBrandContext } from './layoutContext';
@@ -35,9 +36,7 @@ export default function AuthLayout({ title, subtitle, back = true, brand = true,
                 {brand ? (
                   <View style={styles.brand}>
                     <Logo size={44} inverse showName={false} />
-                    <AppText variant="micro" weight="extrabold" color={colors.onPrimaryMuted} style={styles.wordmark}>
-                      {t('home.brand')}
-                    </AppText>
+                    <BrandName />
                   </View>
                 ) : null}
                 <AppText variant="display" color={colors.textOnPrimary} accessibilityRole="header">
@@ -84,7 +83,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  wordmark: { letterSpacing: 1.6 },
   subtitle: { marginTop: spacing.xs },
   cardWrap: { paddingHorizontal: spacing.screen, marginTop: -spacing.xxxl },
   card: {

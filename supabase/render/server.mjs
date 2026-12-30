@@ -14,4 +14,4 @@ for (const name of ['DATABASE_URL', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']
 const open = () => postgres(env('DATABASE_URL'), { ...DRIVER, max: 10 });
 const sql = createPool(open, { limit: 5, seconds: 15, log: (text) => console.log(text) });
 const port = Number(env('PORT', '10000'));
-makeServer(makeHandler(sql), { check: () => sql.unsafe('select 1', []) }).listen(port, () => console.log(`Apna Mart API listening on ${port}`));
+makeServer(makeHandler(sql), { check: () => sql.unsafe('select 1', []) }).listen(port, () => console.log(`SamiBaz API listening on ${port}`));

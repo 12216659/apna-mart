@@ -1,4 +1,4 @@
-// Shop manager options, opened by "Sell on Apna Mart" on Landing: register a shop, or check an
+// Shop manager options, opened by "Sell on SamiBaz" on Landing: register a shop, or check an
 // application that was already sent.
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';

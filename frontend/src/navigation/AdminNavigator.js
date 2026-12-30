@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from '../components/common/AppText';
+import BrandName from '../components/common/BrandName';
 import useResponsive from '../hooks/useResponsive';
 import { useAuth } from '../context/AuthContext';
 import { useAdminDashboard } from '../hooks/useAdmin';
@@ -50,9 +51,7 @@ function Sidebar({ state, navigation }) {
   return (
     <DrawerContentScrollView contentContainerStyle={styles.sidebar} style={styles.sidebarBg}>
       <View style={styles.brand}>
-        <AppText variant="h2" color={colors.textOnPrimary}>
-          Apna Mart
-        </AppText>
+        <BrandName />
         <AppText variant="caption" color={colors.onPrimaryMuted}>
           {t('admin.console')}
         </AppText>

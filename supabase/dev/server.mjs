@@ -71,7 +71,7 @@ const server = createServer(async (req, res) => {
   else res.setHeader('x-dev-log', encodeURIComponent(JSON.stringify(devLog.splice(0))));
   return send(status, JSON.stringify(body));
 });
-server.listen(port, () => console.log(`Apna Mart API (local) on http://localhost:${port}/api/v1 – sample accounts: customer_dev, shop_dev, rider_dev, admin_dev`));
+server.listen(port, () => console.log(`SamiBaz API (local) on http://localhost:${port}/api/v1 – sample accounts: customer_dev, shop_dev, rider_dev, admin_dev`));
 const stop = () => server.close(() => backend.close().then(() => process.exit(0)));
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

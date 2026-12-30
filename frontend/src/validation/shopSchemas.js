@@ -93,7 +93,7 @@ const wholeNumber = (msg, { min = 0, max = 10000 } = {}) =>
     .refine((n) => n >= min && n <= max, msg);
 
 /** Shop-written descriptions are short.
- * `max` is raised to the saved length for an older product written before the limit or one from Apna Mart's catalogue, so it still saves. */
+ * `max` is raised to the saved length for an older product written before the limit or one from SamiBaz's catalogue, so it still saves. */
 export const DESCRIPTION_MAX = 30;
 const shortDescription = (max = DESCRIPTION_MAX) => z.string().trim().max(max, 'shop.v.description');
 

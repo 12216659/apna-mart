@@ -1,6 +1,6 @@
 // Store application: owner details + store details + store pin + service range → OTP on the
 // owner's number → application submitted (status PENDING). The applicant never picks a username or
-// password: an Apna Mart admin allocates the username and the backend sends a temporary password.
+// password: a SamiBaz admin allocates the username and the backend sends a temporary password.
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Controller, useForm, useWatch } from 'react-hook-form';

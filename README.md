@@ -1,4 +1,4 @@
-# APNA MART
+# SamiBaz
 
 Hyperlocal grocery app: customers order from trusted shops within 500 m, for home delivery or store pickup.
 One app, four roles: **Customer**, **Shopkeeper**, **Delivery partner**, **Admin**.

@@ -5,6 +5,7 @@ export { default as AccountLinks } from './AccountLinks';
 export { default as Avatar } from './Avatar';
 export { default as Badge } from './Badge';
 export { default as BottomSheet } from './BottomSheet';
+export { default as BrandName } from './BrandName';
 export { default as Button } from './Button';
 export { default as Card } from './Card';
 export { default as CartButton } from './CartButton';

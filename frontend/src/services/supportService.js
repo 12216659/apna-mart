@@ -1,4 +1,4 @@
-// /support – contact details, and the signed-in person's own requests to Apna Mart.
+// /support – contact details, and the signed-in person's own requests to SamiBaz.
 import api from './apiClient';
 
 const unwrap = (res) => res?.data ?? res;

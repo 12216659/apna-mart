@@ -1,6 +1,6 @@
 // Add / edit a shop product (F7). params: { id? }.
 // Adding and editing share one layout. Catalogue products: everything under "How is it sold?" is the shop's own
-// (sizes, price, MRP, description, stock, visibility); the fields above it are shown locked (managed by Apna Mart). Shop-created products: every field incl. subcategory and photo
+// (sizes, price, MRP, description, stock, visibility); the fields above it are shown locked (managed by SamiBaz). Shop-created products: every field incl. subcategory and photo
 // (uploaded first, then saved as imageUrl). An edited stock is sent as a change (`stockChange`), so orders placed
 // meanwhile still count; it is recorded in stock history like the stock sheet and "Mark out of stock". Delete asks first.
 // Every product can be sold in several sizes (components/shop/SizesEditor): details are shared,
@@ -79,7 +79,7 @@ export function productPayload(values, { creating, isCustom, saved = null }) {
   return creating ? { ...details, stock: values.stock } : details;
 }
 
-/** The sizes and the description, plus the other shared details of a shop's own product. A product Apna Mart has hidden keeps its visibility. */
+/** The sizes and the description, plus the other shared details of a shop's own product. A product SamiBaz has hidden keeps its visibility. */
 export function sizesPayload({ sizes, ...v }, { isBlocked = false, isCustom = true, saved = [] } = {}) {
   const details = { name: v.name, brand: v.brand || null, categoryId: v.categoryId, subcategory: v.subcategory || null, imageUrl: v.imageUrl || null };
   return {
@@ -104,9 +104,9 @@ export default function ProductFormScreen({ navigation, route }) {
   const shownStock = useRef({}); // saved stock per size id, as last shown
   const p = existing.data;
   const isCustom = creating || Boolean(p?.isCustom);
-  const locked = !isCustom; // Apna Mart's own details: shown, not editable
+  const locked = !isCustom; // SamiBaz's own details: shown, not editable
   const optional = locked ? '—' : t('shop.form.optional');
-  const descriptionMax = Math.max(DESCRIPTION_MAX, (p?.description || '').trim().length); // Apna Mart's, or an older, longer one, may stay
+  const descriptionMax = Math.max(DESCRIPTION_MAX, (p?.description || '').trim().length); // SamiBaz's, or an older, longer one, may stay
 
   const { control, handleSubmit, reset, getValues, setError, setValue, clearErrors, formState } = useForm({
     resolver: (values, ...rest) => zodResolver(values.several ? productSizesSchemaFor(descriptionMax) : productSchema(creating, { descriptionMax }))(values, ...rest),

@@ -70,7 +70,7 @@ function AppShell() {
             <LiveUpdates />
             <ToastProvider>
               <View style={{ flex: 1, backgroundColor: colors.background }}>
-                <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking} documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · Apna Mart` : 'Apna Mart') }}>
+                <NavigationContainer ref={navigationRef} theme={navTheme} linking={linking} documentTitle={{ formatter: (options) => (options?.title ? `${options.title} · SamiBaz` : 'SamiBaz') }}>
                   <RootNavigator />
                 </NavigationContainer>
                 <OfflineBanner />

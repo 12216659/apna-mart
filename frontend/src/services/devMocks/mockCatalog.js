@@ -82,7 +82,7 @@ export function syncCatalog(db) {
     i.isActive = o.isActive !== false && !i.deleted;
     i.lowStockThreshold = o.lowStockThreshold ?? 5;
     i.availableQuantity = Math.max(0, i.baseQuantity - (db.sold[i.id] || 0) + (db.stockAdjust[i.id] || 0));
-    i.blocked = Boolean(db.productBlocks[i.productId]); // moderated by Apna Mart (F10b)
+    i.blocked = Boolean(db.productBlocks[i.productId]); // moderated by SamiBaz (F10b)
     i.categoryHidden = CATEGORY[PRODUCT[i.productId]?.categoryId]?.isActive === false;
   });
   // Stores admitted by an admin (F10) join the catalogue like the seed stores.
@@ -144,7 +144,7 @@ export const descriptionOf = (i) => i.description ?? PRODUCT[i.productId].descri
 const positionOf = (i) => PRODUCT[i.productId].variantPosition || 0;
 /** The same for every size of one product. */
 export const familyOf = (productId) => PRODUCT[productId]?.variantGroupId || productId;
-/** Apna Mart's own catalogue product, or a size a shop added to one: its details are not the shop's to change. */
+/** SamiBaz's own catalogue product, or a size a shop added to one: its details are not the shop's to change. */
 export const isCatalogue = (productId) => !PRODUCT[familyOf(productId)]?.isCustom;
 /** The sizes the shop of `inv` sells of that product among `list`, in order; empty when there is only one. */
 export function sizesOf(inv, list) {

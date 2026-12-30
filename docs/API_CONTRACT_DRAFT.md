@@ -1,4 +1,4 @@
-# APNA MART – API Contract (DRAFT, written by the frontend)
+# SamiBaz – API Contract (DRAFT, written by the frontend)
 
 The backend does not exist yet. This file records **exactly what the frontend currently calls and expects**, so the backend can implement it (or we change both sides together). When the backend team produces the real `docs/API_CONTRACT.md`, that file wins and the frontend services are updated to match.
 
@@ -299,7 +299,7 @@ Every `/shopkeeper/*` endpoint except `register` needs a session whose user has 
 // ShopProduct = StoreProduct + 
 { "isActive": true, "lowStockThreshold": 5, "isLowStock": false, "isCustom": false, "subcategory": null, "imageUrl": "https://…" }
 ```
-Catalogue products (`isCustom: false`) come from Apna Mart's master catalogue: the shop sets `price`, `mrp`, `isActive`, `lowStockThreshold` ("minimum stock"), and its own `unitLabel` and `description` (kept for that shop only; other shops and the admin keep the catalogue's). Shop-created products (`isCustom: true`) can also edit `name`, `brand`, `unitLabel`, `categoryId`, `subcategory` (≤40), `imageUrl` (from the upload endpoint), `description`. Inactive products are hidden from customers (and dropped from their favourites); an inactive item already in a cart is reported as unavailable at checkout.
+Catalogue products (`isCustom: false`) come from SamiBaz's master catalogue: the shop sets `price`, `mrp`, `isActive`, `lowStockThreshold` ("minimum stock"), and its own `unitLabel` and `description` (kept for that shop only; other shops and the admin keep the catalogue's). Shop-created products (`isCustom: true`) can also edit `name`, `brand`, `unitLabel`, `categoryId`, `subcategory` (≤40), `imageUrl` (from the upload endpoint), `description`. Inactive products are hidden from customers (and dropped from their favourites); an inactive item already in a cart is reported as unavailable at checkout.
 
 | Method & path | Body / query | Success `data` | Errors |
 |---|---|---|---|

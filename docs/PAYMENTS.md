@@ -18,7 +18,7 @@ UPI and card are paid on PhonePe's own page (Standard Checkout v2). They stay sw
 
 **Refunds:** Admin → Dashboard → *Refunds to approve* → open the order → **Refund**. It shows "on its way" until PhonePe confirms, then "Refunded". A declined refund can be tried again.
 
-All money arrives in Apna Mart's PhonePe account. Paying the shops their share is not automated.
+All money arrives in SamiBaz's PhonePe account. Paying the shops their share is not automated.
 
 ## Connecting your account
 

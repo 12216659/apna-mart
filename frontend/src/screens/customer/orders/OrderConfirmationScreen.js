@@ -27,7 +27,7 @@ export default function OrderConfirmationScreen({ navigation, route }) {
   const order = useOrder(orderId);
   const o = order.data;
   const [celebrating, setCelebrating] = useState(Boolean(paidNow));
-  // Cancelled while this page is open (by the shop or Apna Mart): show the order, not "Order placed!".
+  // Cancelled while this page is open (by the shop or SamiBaz): show the order, not "Order placed!".
   const justPlaced = fromCheckout && !['cancelled', 'rejected'].includes(o?.status);
 
   const goHome = () => navigation.navigate('CustomerTabs', { screen: 'HomeTab' });

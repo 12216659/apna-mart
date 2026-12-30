@@ -375,7 +375,7 @@ export async function handleAuth(method, path, { body = {}, query = {}, headers 
       }
       if (user.suspended) return SUSPENDED();
       if (user.mustChangePassword && user.tempPasswordExpiresAt && Date.parse(user.tempPasswordExpiresAt) < now()) {
-        return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the Apna Mart team to reset your access.');
+        return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the SamiBaz team to reset your access.');
       }
       if (!user.phoneVerified) {
         const otp = startVerification({ userId: user.id, phone: user.phone, purpose: 'login' });

@@ -297,7 +297,7 @@ async function buildPreview(db, user, { storeId, fulfilment, addressId, latitude
   const address = method === 'delivery' ? addresses.find((a) => a.id === addressId) || null : null;
   const items = cart.items.map((it) => ({ ...it, issue: it.availableQuantity <= 0 ? 'OUT_OF_STOCK' : it.quantity > it.availableQuantity ? 'QUANTITY_UNAVAILABLE' : null }));
 
-  if (!s.is_live) block('STORE_UNAVAILABLE', 'This store is not taking orders on Apna Mart right now.');
+  if (!s.is_live) block('STORE_UNAVAILABLE', 'This store is not taking orders on SamiBaz right now.');
   // A store's range can shrink after items were added, so it is checked again here and on placement.
   if (here && !inArea(s)) block('STORE_OUT_OF_RANGE', OUT_OF_RANGE_MESSAGE, { distanceMetres: Math.round(s.distance), serviceRadiusMetres: s.radius_metres });
   if (s.is_live && !isOpen(s)) block('STORE_CLOSED', closedMessage(s), { availability: s.availability });
@@ -425,7 +425,7 @@ async function placeOrder(c, user) {
 /** Puts a past order's items into that shop's cart at today's prices; anything gone or short is reported. */
 async function reorder(db, user, o) {
   const s = await loadStore(db, o.store_id);
-  if (!s.is_live) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on Apna Mart right now.');
+  if (!s.is_live) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on SamiBaz right now.');
   if (!isOpen(s)) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
   const added = [];
   const unavailable = [];

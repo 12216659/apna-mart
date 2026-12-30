@@ -18,7 +18,7 @@ const TIMEOUT_MS = 8000;
 // Public OSM services (e.g. photon.komoot.io) reject the default Android client user agent
 // ("okhttp/x") with 403, so phones identify the app instead. Browsers don't allow setting
 // User-Agent (and send their own), so it is only added on native. No personal data in it.
-export const GEOCODER_USER_AGENT = 'ApnaMart/1.0 (React Native)';
+export const GEOCODER_USER_AGENT = 'SamiBaz/1.0 (React Native)';
 export const geocoderHeaders = (os = Platform.OS) => (os === 'web' ? { Accept: 'application/json' } : { Accept: 'application/json', 'User-Agent': GEOCODER_USER_AGENT });
 
 export const isGeocoderConfigured = () => Boolean(env.geocoderUrl);

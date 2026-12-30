@@ -32,7 +32,7 @@ export const SEED_STORES = [
     hours: HOURS('08:00', '23:00'),
     hoursLabel: '8:00 AM – 11:00 PM',
     minOrderAmount: 199,
-    delivery: { available: true, fee: 0, feeLabel: 'Free delivery', description: 'Delivered by an Apna Mart partner' },
+    delivery: { available: true, fee: 0, feeLabel: 'Free delivery', description: 'Delivered by a SamiBaz partner' },
     pickup: { available: true, fee: 0, instructions: 'Pickup desk near Gate 2.' },
   },
   {

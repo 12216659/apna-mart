@@ -141,7 +141,7 @@ export async function setPassword(db, userId, password) {
   await endSessions(db, userId);
 }
 
-const welcome = (db, user) => notify(db, user.id, 'welcome', { title: 'Welcome to Apna Mart', body: `Hi ${user.full_name}, your account is ready.`, params: { name: user.full_name } });
+const welcome = (db, user) => notify(db, user.id, 'welcome', { title: 'Welcome to SamiBaz', body: `Hi ${user.full_name}, your account is ready.`, params: { name: user.full_name } });
 
 async function registerWithOtp(c) {
   const { db, body } = c;
@@ -198,7 +198,7 @@ async function login(c) {
   }
   if (await blockedFromLogin(db, user)) return suspendedResponse(user);
   if (user.must_change_password && user.temp_password_expires_at && new Date(user.temp_password_expires_at) < new Date()) {
-    return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the Apna Mart team to reset your access.');
+    return fail(403, 'TEMP_PASSWORD_EXPIRED', 'Your temporary password has expired. Ask the SamiBaz team to reset your access.');
   }
   if (!user.phone_verified) {
     const otp = await startVerification(c, { userId: user.id, phone: user.phone, purpose: 'login' });

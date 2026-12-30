@@ -103,7 +103,7 @@ function shopProduct(inv) {
     ...storeProduct(inv),
     subcategory: p.subcategory || null,
     isActive: inv.isActive !== false && !inv.blocked,
-    isBlocked: Boolean(inv.blocked), // hidden by Apna Mart moderation (F10b) – shop can't re-enable
+    isBlocked: Boolean(inv.blocked), // hidden by SamiBaz moderation (F10b) – shop can't re-enable
     lowStockThreshold: inv.lowStockThreshold ?? 5,
     isLowStock: inv.isActive !== false && inv.availableQuantity <= (inv.lowStockThreshold ?? 5),
     isCustom: !isCatalogue(inv.productId),
@@ -174,7 +174,7 @@ function validateStorePatch(body) {
   if ('name' in body && (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 60)) e.name = 'Store name must be 2–60 characters.';
   if ('phone' in body && body.phone && !PHONE_RE.test(body.phone)) e.phone = 'Enter a valid mobile number.';
   // The range is never changed directly: POST /shopkeeper/store/service-range asks an admin.
-  if ('serviceRadiusMetres' in body) e.serviceRadiusMetres = 'Service range changes need Apna Mart approval. Send a range change request.';
+  if ('serviceRadiusMetres' in body) e.serviceRadiusMetres = 'Service range changes need SamiBaz approval. Send a range change request.';
   if ('availability' in body && !STORE_AVAILABILITY.includes(body.availability)) e.availability = 'Choose open, closed or temporarily unavailable.';
   if ('minOrderAmount' in body && !(Number.isInteger(body.minOrderAmount) && body.minOrderAmount >= 0 && body.minOrderAmount <= 5000)) e.minOrderAmount = 'Minimum order must be ₹0–₹5000.';
   if ('hours' in body) {
@@ -194,14 +194,14 @@ function validateStorePatch(body) {
 function validateProduct(body, { creating, isCustom }) {
   const e = {};
   const editsDetails = ['name', 'brand', 'categoryId'].some((k) => k in body);
-  if (!creating && !isCustom && editsDetails) e.name = 'Details of catalogue products are managed by Apna Mart.';
+  if (!creating && !isCustom && editsDetails) e.name = 'Details of catalogue products are managed by SamiBaz.';
   if (creating || (isCustom && 'name' in body)) if (!body.name || String(body.name).trim().length < 2 || String(body.name).length > 80) e.name = 'Name must be 2–80 characters.';
   if (creating || 'unitLabel' in body) if (!body.unitLabel || String(body.unitLabel).trim().length < 1 || String(body.unitLabel).length > 30) e.unitLabel = 'Enter the pack size, e.g. 1 kg.';
   if (creating || (isCustom && 'categoryId' in body)) if (!CATEGORY[body.categoryId]) e.categoryId = 'Choose a category.';
   if ((body.description || '').length > 500) e.description = 'Keep it under 500 characters.';
   if ((creating || isCustom) && (body.subcategory || '').length > 40) e.subcategory = 'Keep it under 40 characters.';
   if ('imageUrl' in body && body.imageUrl != null && !/^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(String(body.imageUrl))) e.imageUrl = 'Upload the photo first.';
-  if (!creating && !isCustom && ('imageUrl' in body || 'subcategory' in body)) e.name = 'Details of catalogue products are managed by Apna Mart.';
+  if (!creating && !isCustom && ('imageUrl' in body || 'subcategory' in body)) e.name = 'Details of catalogue products are managed by SamiBaz.';
   if (creating || 'price' in body) if (!(Number.isFinite(body.price) && body.price > 0 && body.price <= 100000)) e.price = 'Enter a price between ₹1 and ₹1,00,000.';
   if (body.mrp != null && !(Number.isFinite(body.mrp) && body.mrp > 0)) e.mrp = 'Enter a valid MRP.';
   if (creating && !(Number.isInteger(body.stock) && body.stock >= 0 && body.stock <= 10000)) e.stock = 'Opening stock must be 0–10,000.';
@@ -440,7 +440,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       const shared = Object.fromEntries(SHARED.filter((k) => k in body).map((k) => [k, body[k]]));
       const fieldErrors = { ...validateProduct(shared, { creating: false, isCustom }), ...validateSizes(body.sizes, family) };
       if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-      if (inv.blocked && body.sizes.some((s) => s.id && s.isActive === true)) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
+      if (inv.blocked && body.sizes.some((s) => s.id && s.isActive === true)) return fail(409, 'PRODUCT_BLOCKED', 'SamiBaz has hidden this product. Contact support to restore it.');
       const groupId = familyOf(inv.productId);
       if (isCustom) {
         const own = db.shopProducts.find((x) => x.id === inv.id).product;
@@ -470,7 +470,7 @@ export async function handleShop(method, path, { body = {}, query = {}, headers 
       if ('unitLabel' in body && family.some((i) => i.id !== inv.id && unitOf(i).toLowerCase() === String(body.unitLabel).trim().toLowerCase())) fieldErrors.unitLabel = SAME_SIZE;
       if (mrpBelowPrice(body, inv)) fieldErrors.mrp = 'MRP can’t be lower than the price.';
       if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
-      if (body.isActive === true && inv.blocked) return fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
+      if (body.isActive === true && inv.blocked) return fail(409, 'PRODUCT_BLOCKED', 'SamiBaz has hidden this product. Contact support to restore it.');
       saveNumbers(db, inv, body);
       if (isCustom) saveShared();
       else saveDescription(family.map((i) => i.id));

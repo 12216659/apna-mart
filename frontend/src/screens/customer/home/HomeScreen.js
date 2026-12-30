@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   AppText,
+  BrandName,
   CartButton,
   EmptyState,
   ErrorState,
@@ -57,9 +58,7 @@ function TopBar({ navigation, storeCount }) {
           containerStyle={styles.flex}
           testID="home-location"
         >
-          <AppText variant="micro" weight="extrabold" color={colors.onPrimaryMuted} style={styles.brand}>
-            {t('home.brand')}
-          </AppText>
+          <BrandName style={styles.brand} />
           <AppText variant="h1" color={colors.textOnPrimary} numberOfLines={1}>
             {place}
           </AppText>
@@ -296,7 +295,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.md,
   },
-  brand: { letterSpacing: 1.6 },
+  brand: { marginBottom: spacing.xs },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sticky: { backgroundColor: colors.headerTop },

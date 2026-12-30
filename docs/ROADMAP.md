@@ -1,4 +1,4 @@
-# APNA MART – Frontend Roadmap & F0 Report
+# SamiBaz – Frontend Roadmap & F0 Report
 
 ## F0 findings (repo inspection)
 - Folder contains **only** `Screenshot 2026-12-02 131206.png`. No code, no `package.json`, not a git repository.

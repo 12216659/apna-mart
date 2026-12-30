@@ -6,7 +6,7 @@ import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-nat
 import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 
-import { AppText, Button, Logo } from '../../components/common';
+import { AppText, BrandName, Button, Logo } from '../../components/common';
 import { useAuth, AUTH_STATUS } from '../../context/AuthContext';
 import { errorMessage } from '../../utils/errorMessage';
 import { colors, spacing } from '../../theme';
@@ -52,9 +52,7 @@ export default function SplashScreen({ onFinish }) {
       <Animated.View
         style={[styles.text, { opacity: text, transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}
       >
-        <AppText variant="display" color={colors.textOnPrimary} align="center" style={styles.name}>
-          {t('app.name')}
-        </AppText>
+        <BrandName variant="display" letterSpacing={2} />
         <AppText variant="body" color={colors.textOnPrimary} align="center" style={styles.tagline}>
           {t('app.tagline')}
         </AppText>
@@ -74,11 +72,10 @@ export default function SplashScreen({ onFinish }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, overflow: 'hidden' },
-  circleA: { position: 'absolute', width: 420, height: 420, borderRadius: 210, backgroundColor: colors.primaryDark, opacity: 0.35, top: -160, right: -140 },
-  circleB: { position: 'absolute', width: 300, height: 300, borderRadius: 150, backgroundColor: colors.primaryDark, opacity: 0.25, bottom: -120, left: -110 },
+  root: { flex: 1, backgroundColor: colors.headerTop, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, overflow: 'hidden' },
+  circleA: { position: 'absolute', width: 420, height: 420, borderRadius: 210, backgroundColor: colors.primary, opacity: 0.45, top: -160, right: -140 },
+  circleB: { position: 'absolute', width: 300, height: 300, borderRadius: 150, backgroundColor: colors.primary, opacity: 0.35, bottom: -120, left: -110 },
   text: { marginTop: spacing.xl, alignItems: 'center' },
-  name: { letterSpacing: 2 },
   tagline: { marginTop: spacing.xs, opacity: 0.92 },
   failed: { position: 'absolute', bottom: 56, left: spacing.xxl, right: spacing.xxl, gap: spacing.md },
   ghost: { opacity: 0.95 },

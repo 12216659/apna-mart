@@ -1,4 +1,4 @@
-// Seller registration (Sell on Apna Mart): character limits, several store types, state → city
+// Seller registration (Sell on SamiBaz): character limits, several store types, state → city
 // dropdowns, store address lines, PIN code and GSTIN checks — in the form, in the backend, and what
 // the admin sees. Runs on the dev mock and (jest.backend.config.js) on the real backend.
 import { useEffect } from 'react';

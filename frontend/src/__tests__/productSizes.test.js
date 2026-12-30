@@ -117,14 +117,14 @@ describe('shopkeeper', () => {
   });
 });
 
-describe('an Apna Mart catalogue product', () => {
+describe('a SamiBaz catalogue product', () => {
   const bhujia = async () => (await shop.getProducts({ q: 'Aloo Bhujia' })).items;
   const grow = async () => {
     const [p] = await bhujia();
     return shop.updateProduct(p.id, { sizes: [{ id: p.id, price: 57 }, { unitLabel: '400 g', price: 110, mrp: 120, stock: 6 }] });
   };
 
-  it('can be sold in several sizes; its name, brand and category stay with Apna Mart', async () => {
+  it('can be sold in several sizes; its name, brand and category stay with SamiBaz', async () => {
     const p = await grow();
     expect(p).toMatchObject({ name: 'Aloo Bhujia', isCustom: false });
     expect(p.sizes.map((s) => [s.unitLabel, s.price])).toEqual([['200 g', 57], ['400 g', 110]]);

@@ -26,7 +26,7 @@ export const getDashboard = async ({ signal } = {}) => unwrap(await api.get('/sh
 
 export const getStore = async ({ signal } = {}) => unwrap(await api.get('/shopkeeper/store', { signal }));
 export const updateStore = async (patch) => unwrap(await api.patch('/shopkeeper/store', patch));
-/** Ask Apna Mart to change the store's service range (admin approves). */
+/** Ask SamiBaz to change the store's service range (admin approves). */
 export const requestServiceRange = async ({ serviceRadiusMetres, reason }) => unwrap(await api.post('/shopkeeper/store/service-range', { serviceRadiusMetres, reason: reason || undefined }));
 export const cancelServiceRangeRequest = async () => unwrap(await api.delete('/shopkeeper/store/service-range'));
 

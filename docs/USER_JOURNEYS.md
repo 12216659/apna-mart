@@ -1,4 +1,4 @@
-# APNA MART – User Journeys
+# SamiBaz – User Journeys
 
 ## Customer
 1. **First launch:** Splash → Onboarding (3, skippable) → Landing → Sign Up (name, username, mobile number + OTP on the same screen, terms) → Location permission → (granted: GPS + reverse geocode, adjust pin) / (denied: search or drop pin manually) → Confirm → Home.
@@ -12,14 +12,14 @@
 8. **Previous orders:** My Orders › Previous → details with payment block → Get help / Reorder (refills that shop's cart).
 
 ## Shopkeeper
-1. Landing → "Sell on Apna Mart" → Registration (owner, store, category, map pin, image, documents if required) → OTP → **Pending approval** screen (polls/refreshes status; nothing else reachable).
+1. Landing → "Sell on SamiBaz" → Registration (owner, store, category, map pin, image, documents if required) → OTP → **Pending approval** screen (polls/refreshes status; nothing else reachable).
 2. Approved → Dashboard (today's/pending/completed orders, revenue, low stock, open/closed toggle).
 3. New order (push + socket) → Orders › New → details → Accept / Reject (reason) → Preparing → Ready (pickup ready / handoff to partner). Only actions the backend lists as allowed are shown.
 4. Products: add/edit/deactivate, store price, availability, add / adjust stock (no negatives, backend-validated).
 5. Earnings with date filters; Store settings (hours, delivery/pickup config, pickup instructions, notifications).
 
 ## Delivery partner
-1. Landing → "Deliver with Apna Mart" → Registration (identity, vehicle, photo) → OTP → Pending approval.
+1. Landing → "Deliver with SamiBaz" → Registration (identity, vehicle, photo) → OTP → Pending approval.
 2. Approved → Dashboard → go Online (starts foreground location sharing with permission + explanation).
 3. New assignment → Assigned → details (store, customer address, instructions) → Navigation (route to store) → Pickup confirmation → Navigation (route to customer) → Enter customer OTP → backend verifies → success / retry with remaining attempts message.
 4. History with earnings (if applicable); go Offline (stops location updates).

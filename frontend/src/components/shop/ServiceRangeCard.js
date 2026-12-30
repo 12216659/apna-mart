@@ -11,7 +11,7 @@ import { colors, spacing } from '../../theme';
 
 /**
  * The store's service range (shopkeeper, Store settings). The shopkeeper cannot change it directly:
- * they send a request and an Apna Mart admin approves or rejects it. Every value shown here comes
+ * they send a request and a SamiBaz admin approves or rejects it. Every value shown here comes
  * from GET /shopkeeper/store (own range, effective range after the platform cap, latest request).
  */
 export default function ServiceRangeCard({ store }) {

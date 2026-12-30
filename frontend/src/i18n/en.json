@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "APNA MART",
+    "name": "SamiBaz",
     "tagline": "Apni Dukaan, Ab Aapke Paas."
   },
   "common": {
@@ -45,13 +45,13 @@
   "location": {
     "radiusNotice": "Each store delivers within its own range. We show the stores that serve your location.",
     "setupTitle": "Find stores near you",
-    "setupBody": "Apna Mart shows the stores that deliver to your location. Allow location access to find them quickly.",
+    "setupBody": "SamiBaz shows the stores that deliver to your location. Allow location access to find them quickly.",
     "useCurrent": "Use my current location",
     "searchManually": "Search location manually",
     "savedTitle": "Or pick a saved address",
     "locating": "Finding your location…",
     "permissionDenied": "Location permission was denied. You can still search for your location.",
-    "permissionBlocked": "Location access is turned off for Apna Mart. Turn it on in Settings, or search for your location.",
+    "permissionBlocked": "Location access is turned off for SamiBaz. Turn it on in Settings, or search for your location.",
     "openSettings": "Open settings",
     "servicesOff": "Your device's location (GPS) is off. Turn it on, or search for your location.",
     "timeout": "We couldn't get your location. Try again or search manually.",
@@ -205,7 +205,7 @@
       "sendRequest": "Send request",
       "infoRequestedToast": "Request sent to the applicant",
       "approveTitle": "Approve {{name}}",
-      "approveBody": "Choose the shopkeeper's username. Apna Mart creates the account and store, and sends the username with a temporary password by SMS. They must set their own password at first login.",
+      "approveBody": "Choose the shopkeeper's username. SamiBaz creates the account and store, and sends the username with a temporary password by SMS. They must set their own password at first login.",
       "approveAndSend": "Approve and send login",
       "username": "Username",
       "usernameRule": "3–20 lowercase letters, numbers or _, starting with a letter.",
@@ -241,7 +241,7 @@
       "other": "Other reason",
       "unsafe": "Unsafe or restricted item",
       "misleading": "Misleading listing",
-      "notAllowed": "Not allowed on Apna Mart",
+      "notAllowed": "Not allowed on SamiBaz",
       "duplicateProduct": "Duplicate product"
     },
     "store": {
@@ -285,7 +285,7 @@
       "reinstate": "Reinstate",
       "suspendTitle": "Suspend {{name}}?",
       "suspendedToast": "{{name}} is suspended",
-      "reinstatedToast": "{{name}} can use Apna Mart again",
+      "reinstatedToast": "{{name}} can use SamiBaz again",
       "suspendedNote": "Suspended. Reason: {{reason}}",
       "resetAccess": "Reset access",
       "resetTitle": "Reset access for {{name}}?",
@@ -331,7 +331,7 @@
       "cancelTitle": "Cancel order #{{number}}?",
       "cancelBody": "Stock goes back to the store and the customer sees your reason.",
       "cancelled": "Order cancelled",
-      "cancelledByAdmin": "Cancelled by Apna Mart: {{reason}}",
+      "cancelledByAdmin": "Cancelled by SamiBaz: {{reason}}",
       "cancelledByCustomer": "Cancelled by the customer: {{reason}}",
       "title": "Order"
     },
@@ -427,7 +427,7 @@
       "removeBody": "It disappears from every store, cart and search. Past orders keep it. This can’t be undone here; to hide it for a while, use Hide.",
       "removedToast": "{{name}} was removed",
       "source": "Source",
-      "master": "Apna Mart catalogue",
+      "master": "SamiBaz catalogue",
       "subcategory": "Subcategory",
       "stockTotal": "Stock, all stores",
       "added": "Added",
@@ -476,7 +476,7 @@
       "rejectBody": "The shopkeeper sees your reason. Their current range stays."
     },
     "shopkeepers": "Shopkeepers",
-    "customersHint": "Everyone who shops on Apna Mart, newest first.",
+    "customersHint": "Everyone who shops on SamiBaz, newest first.",
     "searchShopkeepers": "Search by name, username, phone or store",
     "orderHistory": "Order history",
     "accountStatus": {
@@ -670,7 +670,7 @@
     "passwordLabel": "Password",
     "passwordPlaceholder": "Enter your password",
     "forgotPassword": "Forgot password?",
-    "noAccount": "New to Apna Mart?",
+    "noAccount": "New to SamiBaz?",
     "haveAccount": "Already have an account?",
     "createAccount": "Create your account",
     "signupSubtitle": "It takes less than a minute.",
@@ -776,10 +776,10 @@
     "heading": "Your Neighbourhood Shopping, Made Easy.",
     "body": "Order from trusted shops near you – home delivery or store pickup.",
     "getStarted": "Get Started",
-    "partnerTitle": "Grow with Apna Mart",
-    "sellCta": "Sell on Apna Mart",
+    "partnerTitle": "Grow with SamiBaz",
+    "sellCta": "Sell on SamiBaz",
     "registerShopCta": "Register as Shop Manager",
-    "deliverCta": "Deliver with Apna Mart",
+    "deliverCta": "Deliver with SamiBaz",
     "applicationStatusCta": "Check my store application"
   },
   "pending": {
@@ -796,7 +796,7 @@
     "title": "Profile",
     "language": "Language",
     "logout": "Log out",
-    "logoutConfirm": "Log out of Apna Mart?",
+    "logoutConfirm": "Log out of SamiBaz?",
     "addresses": "Saved addresses",
     "orders": "My orders",
     "favourites": "Favourites",
@@ -811,7 +811,7 @@
   "map": {
     "unavailable": "The map isn't available right now. You can still search for your location.",
     "notConfigured": "The map isn't set up yet. You can still search for your location.",
-    "needsDevBuild": "The map needs the Apna Mart development build. You can still search for your location.",
+    "needsDevBuild": "The map needs the SamiBaz development build. You can still search for your location.",
     "loadFailed": "The map couldn't load. Check your connection – you can still search for your location."
   },
   "address": {
@@ -859,7 +859,7 @@
     "changeLocation": "Change location",
     "notifications": "Notifications",
     "radiusShort": "Stores that serve your location",
-    "brand": "APNA MART",
+    "brand": "SamiBaz",
     "tagline": "Apni Dukaan, Ab Aapke Paas",
     "storesNearby_one": "{{count}} store serves this location",
     "storesNearby_other": "{{count}} stores serve this location",
@@ -978,7 +978,7 @@
       "missing": "Not available now: {{items}}. The rest is in your cart.",
       "reduced": "Some quantities were lowered to what is in stock.",
       "nothing": "None of these items are available right now.",
-      "storeGone": "This store is not taking orders on Apna Mart right now."
+      "storeGone": "This store is not taking orders on SamiBaz right now."
     }
   },
   "shop": {
@@ -997,7 +997,7 @@
       "pickup": "Store pickup"
     },
     "reg": {
-      "title": "Sell on Apna Mart",
+      "title": "Sell on SamiBaz",
       "subtitle": "Register your store. We review every store before it goes live.",
       "aboutYou": "About you",
       "yourStore": "Your store",
@@ -1014,7 +1014,7 @@
       "change": "Change",
       "usePin": "Use this location",
       "reviewNote": "After you verify your mobile number, our team reviews your store. You can start selling once it is approved.",
-      "subtitleApply": "Apply to sell. No username or password needed now: Apna Mart reviews your store and sends your login details after approval.",
+      "subtitleApply": "Apply to sell. No username or password needed now: SamiBaz reviews your store and sends your login details after approval.",
       "emailOptional": "Email (optional)",
       "email": "Email",
       "emailPlaceholder": "you@example.com",
@@ -1027,14 +1027,14 @@
       "pinHintRange": "Customers within your service range of this point can order from you.",
       "serviceRange": "Store service range",
       "serviceRangeHint": "How far from your store can you serve customers?",
-      "serviceRangeCap": "Apna Mart currently allows up to {{max}}. You can ask for a larger range later.",
+      "serviceRangeCap": "SamiBaz currently allows up to {{max}}. You can ask for a larger range later.",
       "business": "Business details",
       "gstinOptional": "GSTIN (optional)",
       "fssaiOptional": "FSSAI licence number (optional)",
       "fssaiPlaceholder": "14 digits",
       "reviewNoteApply": "We'll verify your mobile number with a code. Our team then reviews your store; after approval you get your username and a temporary password by SMS.",
       "submitApplication": "Submit application",
-      "phoneExists": "This number already has an Apna Mart account. Please log in instead.",
+      "phoneExists": "This number already has a SamiBaz account. Please log in instead.",
       "alreadyApplied": "You have already applied with this number. Check your application status instead.",
       "storeTypesHint": "Choose all that apply",
       "storeTypesChosen": "{{count}} selected",
@@ -1270,7 +1270,7 @@
       "visible": "Visible to customers",
       "visibleOn": "Customers can see and order it.",
       "visibleOff": "Hidden – customers can't see it.",
-      "catalogueNote": "Name, brand and category come from the Apna Mart catalogue. You set the size, price, MRP, description and stock for your shop.",
+      "catalogueNote": "Name, brand and category come from the SamiBaz catalogue. You set the size, price, MRP, description and stock for your shop.",
       "adjustStock": "Adjust stock",
       "create": "Add product",
       "created": "Product added",
@@ -1340,7 +1340,7 @@
       "saved": "Store settings saved",
       "profile": "Store profile",
       "phone": "Store phone",
-      "addressLocked": "To change the address or map location, contact Apna Mart support – moving a store changes which customers it serves.",
+      "addressLocked": "To change the address or map location, contact SamiBaz support – moving a store changes which customers it serves.",
       "minOrder": "Minimum order value",
       "hours": "Opening hours",
       "days": {
@@ -1359,7 +1359,7 @@
       "closesAt": "Closes at",
       "timeHint": "Use 24-hour time, e.g. 07:00 – 22:00.",
       "fulfilment": "Delivery & pickup",
-      "deliveryHint": "You or Apna Mart partners deliver inside your service range.",
+      "deliveryHint": "You or SamiBaz partners deliver inside your service range.",
       "deliveryFee": "Delivery fee",
       "deliveryFeeHint": "0 = free delivery",
       "deliveryDescription": "Delivery note for customers",
@@ -1377,7 +1377,7 @@
       "title": "Customer pickup OTP",
       "awaiting": "Awaiting customer OTP",
       "verified": "Pickup verified",
-      "ask": "Ask the customer for the 4-digit pickup OTP shown in their Apna Mart app, then verify it here.",
+      "ask": "Ask the customer for the 4-digit pickup OTP shown in their SamiBaz app, then verify it here.",
       "verifiedBy": "Verified by {{name}} · {{time}}",
       "you": "your store",
       "nowHandOver": "Hand over the order, then tap CONFIRM COLLECTION.",
@@ -1397,10 +1397,10 @@
       "sendCode": "Send code",
       "verifyAgain": "Please verify your number again to see your application.",
       "replyTooShort": "Write a little more (at least 3 characters).",
-      "replySent": "Reply sent to the Apna Mart team",
+      "replySent": "Reply sent to the SamiBaz team",
       "noneFound": "No application found",
       "noneFoundBody": "We couldn't find a store application for this number.",
-      "submitted": "Your shopkeeper application has been submitted successfully. Your account will be reviewed by the APNA MART admin team. Login credentials will be provided after approval.",
+      "submitted": "Your shopkeeper application has been submitted successfully. Your account will be reviewed by the SamiBaz admin team. Login credentials will be provided after approval.",
       "yourApplication": "Application status",
       "status": {
         "pending": "Pending",
@@ -1414,13 +1414,13 @@
         "under_review": "Our team is reviewing your store details.",
         "approved": "Your store is approved. Your login details were sent by SMS.",
         "rejected": "Your application was not approved.",
-        "suspended": "Your shopkeeper account is suspended. Please contact Apna Mart support."
+        "suspended": "Your shopkeeper account is suspended. Please contact SamiBaz support."
       },
       "reference": "Reference",
       "submittedOn": "Submitted",
       "mobile": "Mobile number",
       "rejectedReason": "Reason: {{reason}}",
-      "infoRequested": "Apna Mart needs more information",
+      "infoRequested": "SamiBaz needs more information",
       "yourReply": "Your reply",
       "sendReply": "Send reply",
       "loginReady": "You can log in now",
@@ -1430,19 +1430,19 @@
     "range": {
       "title": "Service range",
       "current": "Customers within {{range}} of your store can order.",
-      "capped": "Your approved range is {{own}}, but Apna Mart currently allows up to {{max}}.",
-      "pending": "Waiting for Apna Mart to approve {{range}} (asked on {{date}}).",
+      "capped": "Your approved range is {{own}}, but SamiBaz currently allows up to {{max}}.",
+      "pending": "Waiting for SamiBaz to approve {{range}} (asked on {{date}}).",
       "cancel": "Cancel request",
       "cancelled": "Range request cancelled",
       "rejected": "Your request for {{range}} was not approved: {{reason}}",
       "change": "Request a different range",
       "newRange": "New service range",
-      "maxNote": "Apna Mart allows up to {{max}}. Your current range stays until the change is approved.",
+      "maxNote": "SamiBaz allows up to {{max}}. Your current range stays until the change is approved.",
       "reason": "Why do you need this change? (optional)",
       "reasonPlaceholder": "e.g. We now have a delivery bike",
       "send": "Send request",
       "pick": "Choose the new range.",
-      "sent": "Request sent to Apna Mart"
+      "sent": "Request sent to SamiBaz"
     },
     "sizes": {
       "mode": "How is it sold?",
@@ -1475,7 +1475,7 @@
       "vehicleNumber": "Enter the registration number, e.g. TS09AB1234."
     },
     "reg": {
-      "title": "Deliver with Apna Mart",
+      "title": "Deliver with SamiBaz",
       "subtitle": "Earn by delivering orders from stores near you.",
       "namePlaceholder": "As on your ID",
       "yourVehicle": "Your vehicle",
@@ -1572,11 +1572,11 @@
     },
     "otp": {
       "title": "VERIFY DELIVERY OTP",
-      "body": "Ask {{name}} for the 4-digit OTP shown in their Apna Mart app.",
+      "body": "Ask {{name}} for the 4-digit OTP shown in their SamiBaz app.",
       "complete": "VERIFY OTP & COMPLETE DELIVERY",
       "wrong_one": "Incorrect OTP. Please try again. {{count}} try left.",
       "wrong_other": "Incorrect OTP. Please try again. {{count}} tries left.",
-      "locked": "Too many incorrect OTPs. Call Apna Mart support to complete this delivery.",
+      "locked": "Too many incorrect OTPs. Call SamiBaz support to complete this delivery.",
       "expired": "This OTP has expired. Ask the customer to get a new OTP in their app."
     },
     "done": {
@@ -1601,7 +1601,7 @@
       "work": "Work",
       "vehicle": "Vehicle",
       "pay": "Pay per delivery",
-      "payNote": "Sample rate for development – the real rate is set by Apna Mart.",
+      "payNote": "Sample rate for development – the real rate is set by SamiBaz.",
       "logoutOffline": "You'll go offline and stop sharing your location."
     }
   },
@@ -1735,13 +1735,13 @@
     "none": "There's nothing to set up for this account.",
     "alwaysOn": "Important account messages, such as an application decision, are always sent.",
     "push": "Push on this phone",
-    "pushWhy": "Get order updates even when Apna Mart is closed. Your phone will ask for permission.",
+    "pushWhy": "Get order updates even when SamiBaz is closed. Your phone will ask for permission.",
     "pushEnable": "Turn on push",
     "pushOn": "Push notifications are on for this phone.",
-    "pushDenied": "Notifications are blocked for Apna Mart. Allow them in your phone's settings, then come back.",
+    "pushDenied": "Notifications are blocked for SamiBaz. Allow them in your phone's settings, then come back.",
     "unavailable": {
       "web": "Push isn't available in the browser. You'll still see notifications here while the app is open.",
-      "expoGo": "Push needs the installed Apna Mart app; it doesn't work in Expo Go. In-app notifications still work.",
+      "expoGo": "Push needs the installed SamiBaz app; it doesn't work in Expo Go. In-app notifications still work.",
       "noProject": "Push isn't set up for this build yet. In-app notifications still work.",
       "simulator": "Push only works on a real phone, not an emulator."
     },
@@ -1799,7 +1799,7 @@
     },
     "order_cancelled_admin": {
       "title": "Order cancelled",
-      "body": "Order {{number}} was cancelled by Apna Mart. {{reason}}"
+      "body": "Order {{number}} was cancelled by SamiBaz. {{reason}}"
     },
     "new_order": {
       "title": "New order",
@@ -1815,7 +1815,7 @@
     },
     "application_approved": {
       "title": "You're approved",
-      "body": "You can start using Apna Mart now."
+      "body": "You can start using SamiBaz now."
     },
     "application_rejected": {
       "title": "Application not approved",
@@ -1842,7 +1842,7 @@
       "body": "The customer for order {{number}} is at your store."
     },
     "welcome": {
-      "title": "Welcome to Apna Mart",
+      "title": "Welcome to SamiBaz",
       "body": "Hi {{name}}, your account is ready."
     },
     "order_preparing": {
@@ -1855,7 +1855,7 @@
     },
     "support_reply": {
       "title": "Reply from support",
-      "body": "Apna Mart answered your request {{reference}}."
+      "body": "SamiBaz answered your request {{reference}}."
     },
     "payment_late": {
       "title": "Payment will be refunded",
@@ -1872,7 +1872,7 @@
     "customer": {
       "radius": {
         "q": "Why do I only see some stores?",
-        "a": "Each store delivers within its own service range (set with Apna Mart). You see only the stores whose range covers the location you choose. Change your location from the top of the Home screen to see other stores."
+        "a": "Each store delivers within its own service range (set with SamiBaz). You see only the stores whose range covers the location you choose. Change your location from the top of the Home screen to see other stores."
       },
       "code": {
         "q": "What is the delivery code?",
@@ -1902,11 +1902,11 @@
       },
       "blocked": {
         "q": "Why is a product marked blocked?",
-        "a": "Apna Mart has hidden it from customers in every store. It can't be switched back on from the app."
+        "a": "SamiBaz has hidden it from customers in every store. It can't be switched back on from the app."
       },
       "commission": {
         "q": "How are earnings worked out?",
-        "a": "Earnings shows each completed order with Apna Mart's commission taken off. The commission rate is set by Apna Mart."
+        "a": "Earnings shows each completed order with SamiBaz's commission taken off. The commission rate is set by SamiBaz."
       }
     },
     "delivery": {
@@ -1953,7 +1953,7 @@
     "terms": {
       "service": {
         "title": "The service",
-        "body": "Apna Mart connects you with local stores near you. Each store sets its own prices and stock."
+        "body": "SamiBaz connects you with local stores near you. Each store sets its own prices and stock."
       },
       "orders": {
         "title": "Orders",
@@ -2101,7 +2101,7 @@
       "answered": "Answered",
       "closed": "Closed"
     },
-    "reply": "Apna Mart: {{reply}}"
+    "reply": "SamiBaz: {{reply}}"
   },
   "rating": {
     "title": "How was {{store}}?",

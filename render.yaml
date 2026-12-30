@@ -1,4 +1,4 @@
-# Render Blueprint: the Apna Mart API as a Node web service (code in supabase/, start file supabase/render/server.mjs).
+# Render Blueprint: the SamiBaz API as a Node web service (code in supabase/, start file supabase/render/server.mjs).
 # The database, photo storage and live updates stay on Supabase. Values marked `sync: false` are secrets:
 # Render asks for them when the Blueprint is created; they are never stored in this file.
 services:

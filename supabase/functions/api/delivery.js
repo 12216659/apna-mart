@@ -124,10 +124,10 @@ const lastLocation = (me) => (me.location_at ? { latitude: me.latitude, longitud
 
 const OTP_ERRORS = {
   OTP_INVALID: [400, 'Incorrect OTP. Please try again.'],
-  OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect OTPs. Call Apna Mart support to complete this delivery.'],
+  OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect OTPs. Call SamiBaz support to complete this delivery.'],
   OTP_EXPIRED: [410, 'This OTP has expired. Ask the customer to get a new OTP in their app.'],
   OTP_ALREADY_USED: [409, 'This OTP has already been used.'],
-  OTP_NOT_AVAILABLE: [409, 'There is no delivery OTP for this order. Call Apna Mart support.'],
+  OTP_NOT_AVAILABLE: [409, 'There is no delivery OTP for this order. Call SamiBaz support.'],
 };
 
 async function act(c, user, o, action) {

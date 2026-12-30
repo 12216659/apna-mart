@@ -84,7 +84,7 @@ function validateApplication(db, body) {
   if (!PINCODE_RE.test(text(st.pincode))) e.pincode = 'Enter a valid 6-digit PIN code.';
   if (!Number.isFinite(st.latitude) || !Number.isFinite(st.longitude) || Math.abs(st.latitude) > 90 || Math.abs(st.longitude) > 180) e.storeLocation = 'Pin your store on the map.';
   if (!SERVICE_RANGE_OPTIONS.includes(st.serviceRadiusMetres)) e.serviceRadius = 'Choose a service range.';
-  else if (st.serviceRadiusMetres > max) e.serviceRadius = `Apna Mart currently allows up to ${max >= 1000 ? `${max / 1000} km` : `${max} m`}.`;
+  else if (st.serviceRadiusMetres > max) e.serviceRadius = `SamiBaz currently allows up to ${max >= 1000 ? `${max / 1000} km` : `${max} m`}.`;
   const gstin = text(biz.gstin) && gstinProblem(text(biz.gstin).toUpperCase());
   if (gstin) e.gstin = gstin === 'format' ? 'Enter a valid 15-character GSTIN.' : 'This GSTIN is not valid. Please check each character.';
   if (text(biz.fssai) && !FSSAI_RE.test(text(biz.fssai))) e.fssai = 'Enter the 14-digit FSSAI licence number.';
@@ -95,7 +95,7 @@ async function submit(db, body) {
   const fieldErrors = validateApplication(db, body);
   if (Object.keys(fieldErrors).length) return fail(400, 'VALIDATION_ERROR', 'Please fix the highlighted fields.', { fieldErrors });
   if (db.users.some((u) => u.phone === body.phone)) {
-    const msg = 'This mobile number already has an Apna Mart account. Please log in instead.';
+    const msg = 'This mobile number already has a SamiBaz account. Please log in instead.';
     return fail(409, 'PHONE_EXISTS', msg, { fieldErrors: { phone: msg } });
   }
   if (apps(db).some((a) => applicantOf(db, a).phone === body.phone && OPEN.includes(a.status))) {
@@ -206,7 +206,7 @@ export async function handleShopApplications(db, method, path, body) {
     const a = fromToken(db, body.statusToken);
     if (!a) return fail(401, 'STATUS_TOKEN_EXPIRED', 'Please verify your mobile number again to see your application.');
     const req = [...(a.infoRequests || [])].reverse().find((r) => !r.response);
-    if (!req || !OPEN.includes(a.status)) return fail(409, 'NO_INFO_REQUESTED', 'Apna Mart has not asked for anything more right now.');
+    if (!req || !OPEN.includes(a.status)) return fail(409, 'NO_INFO_REQUESTED', 'SamiBaz has not asked for anything more right now.');
     const message = text(body.message);
     if (message.length < 3 || message.length > 1000) return fail(400, 'VALIDATION_ERROR', 'Write your reply (3–1000 characters).', { fieldErrors: { message: 'Write your reply (3–1000 characters).' } });
     req.response = message;
@@ -297,10 +297,10 @@ async function approve(db, admin, a, body) {
   }
   Object.assign(user, { username, approvalStatus: 'approved', approvalNote: null, storeId, suspended: false });
   const { temporaryPassword, expiresAt } = await issueTemporaryPassword(user);
-  sendSms(who.phone, `Apna Mart: your store "${s.name}" is approved. Username: ${username}. Temporary password: ${temporaryPassword} (valid 72 h). You will set your own password at first login.`);
+  sendSms(who.phone, `SamiBaz: your store "${s.name}" is approved. Username: ${username}. Temporary password: ${temporaryPassword} (valid 72 h). You will set your own password at first login.`);
 
   Object.assign(a, { status: 'approved', reason: null, storeId, decidedAt: nowIso(), decidedBy: admin.id, credentialsSentAt: nowIso() });
-  notify(db, user.id, 'application_approved', { title: 'You’re approved', body: 'You can start using Apna Mart now.', params: { reason: '' }, data: {} });
+  notify(db, user.id, 'application_approved', { title: 'You’re approved', body: 'You can start using SamiBaz now.', params: { reason: '' }, data: {} });
   await save();
   syncCatalog(db);
   return ok({
@@ -327,7 +327,7 @@ export async function handleAdminStoreApplications(db, admin, method, path, body
     if (!u) return fail(404, 'NOT_FOUND', 'User not found.');
     if (u.role !== 'shopkeeper' || u.approvalStatus !== 'approved') return fail(409, 'NOT_ALLOWED', 'Access can only be reset for approved shopkeepers.');
     const { temporaryPassword, expiresAt } = await issueTemporaryPassword(u);
-    sendSms(u.phone, `Apna Mart: your login was reset. Username: ${u.username}. Temporary password: ${temporaryPassword} (valid 72 h). Set a new password when you log in.`);
+    sendSms(u.phone, `SamiBaz: your login was reset. Username: ${u.username}. Temporary password: ${temporaryPassword} (valid 72 h). Set a new password when you log in.`);
     await save();
     return ok({ credentials: { username: u.username, temporaryPassword, expiresAt, sentTo: maskPhone(u.phone), channel: 'sms' } });
   }
@@ -362,7 +362,7 @@ export async function handleAdminStoreApplications(db, admin, method, path, body
     a.reviewStartedAt = a.reviewStartedAt || nowIso();
     a.infoRequests = a.infoRequests || [];
     a.infoRequests.push({ id: randomIdFor('inf'), message, at: nowIso(), by: admin.id });
-    sendSms(applicantOf(db, a).phone, `Apna Mart needs more information about your store application ${a.reference ?? ''}. Open the app → Check application status to reply.`);
+    sendSms(applicantOf(db, a).phone, `SamiBaz needs more information about your store application ${a.reference ?? ''}. Open the app → Check application status to reply.`);
     await save();
     return ok(adminStoreApplication(db, a, { full: true }));
   }
@@ -372,7 +372,7 @@ export async function handleAdminStoreApplications(db, admin, method, path, body
     Object.assign(a, { status: 'rejected', reason, decidedAt: nowIso(), decidedBy: admin.id });
     const legacyUser = a.userId ? db.users.find((u) => u.id === a.userId) : null;
     if (legacyUser) Object.assign(legacyUser, { approvalStatus: 'rejected', approvalNote: reason });
-    sendSms(applicantOf(db, a).phone, `Apna Mart: your store application ${a.reference ?? ''} was not approved. Reason: ${reason}`);
+    sendSms(applicantOf(db, a).phone, `SamiBaz: your store application ${a.reference ?? ''} was not approved. Reason: ${reason}`);
     if (legacyUser) notify(db, legacyUser.id, 'application_rejected', { title: 'Application not approved', body: reason, params: { reason }, data: {} });
     await save();
     return ok(adminStoreApplication(db, a, { full: true }));

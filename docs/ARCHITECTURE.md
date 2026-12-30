@@ -1,4 +1,4 @@
-# APNA MART – Frontend Architecture (F0, awaiting approval)
+# SamiBaz – Frontend Architecture (F0, awaiting approval)
 
 Repository layout (this folder is the repo root):
 ```

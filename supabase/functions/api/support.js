@@ -1,4 +1,4 @@
-// /support – how to reach Apna Mart, and a customer's questions and feedback with the team's answers.
+// /support – how to reach SamiBaz, and a customer's questions and feedback with the team's answers.
 // /admin/support – the team's side (called from handleAdmin, which has already checked the role).
 import { audit, fail, invalid, invalidField, iso, maskPhone, newId, notFound, ok, paged, paging, pick, settings, text } from './lib.js';
 import { limit } from './limits.js';
@@ -77,7 +77,7 @@ export async function handleAdminSupport(c, admin) {
     const reply = text(body.reply);
     if (reply.length < 3 || reply.length > 1000) return invalidField('reply', 'Write 3–1000 characters.');
     await db.q("update app.support_requests set status = 'answered', reply = $2, replied_at = now(), replied_by = $3 where id = $1", [r.id, reply, admin.id]);
-    await notify(db, r.user_id, 'support_reply', { title: 'Reply from support', body: `Apna Mart answered your request ${r.reference}.`, params: { reference: r.reference }, data: { route: 'Help' } });
+    await notify(db, r.user_id, 'support_reply', { title: 'Reply from support', body: `SamiBaz answered your request ${r.reference}.`, params: { reference: r.reference }, data: { route: 'Help' } });
   }
   await audit(db, admin.id, `support_${m[2]}`, 'support_request', r.id);
   return ok(adminView(await load()));

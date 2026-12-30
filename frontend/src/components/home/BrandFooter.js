@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from '../common/AppText';
+import BrandName from '../common/BrandName';
 import { colors, spacing } from '../../theme';
 
 /** End-of-feed sign-off (reference: the big faded tagline + heart at the bottom of Home). */
@@ -13,9 +14,7 @@ export default function BrandFooter() {
       <AppText variant="display" color={colors.watermark} style={styles.tagline}>
         {t('home.tagline')} <Ionicons name="heart" size={30} color={colors.danger} />
       </AppText>
-      <AppText variant="label" color={colors.textMuted} style={styles.brand}>
-        {t('home.brand')}
-      </AppText>
+      <BrandName variant="label" weight="bold" color={colors.textMuted} letterSpacing={2} style={styles.brand} />
       <AppText variant="caption" color={colors.textMuted}>
         {t('home.madeWithLove')}
       </AppText>
@@ -30,5 +29,5 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xl,
   },
   tagline: { fontSize: 38, lineHeight: 44, letterSpacing: -1 },
-  brand: { marginTop: spacing.lg, letterSpacing: 2 },
+  brand: { marginTop: spacing.lg },
 });

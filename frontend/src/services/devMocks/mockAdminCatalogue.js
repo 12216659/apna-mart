@@ -21,7 +21,7 @@ const familyIds = (p) =>
 /** A product sold in several sizes is listed once, as its first size. */
 export const isFirstSize = (p) => !p.variantGroupId || familyIds(p)[0] === p.id;
 
-/** The shop that added a product (or a size); null for Apna Mart's catalogue. */
+/** The shop that added a product (or a size); null for SamiBaz's catalogue. */
 const ownerOf = (id) => (PRODUCT[id].isCustom ? INVENTORY.find((i) => i.productId === id)?.storeId : null);
 
 function productRow(db, p, storeId) {

@@ -248,10 +248,10 @@ export async function handleDelivery(method, path, { body = {}, query = {}, head
         await save(); // a wrong try is counted even though nothing else changes
         const errors = {
           OTP_INVALID: [400, 'Incorrect OTP. Please try again.'],
-          OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect OTPs. Call Apna Mart support to complete this delivery.'],
+          OTP_ATTEMPTS_EXCEEDED: [429, 'Too many incorrect OTPs. Call SamiBaz support to complete this delivery.'],
           OTP_EXPIRED: [410, 'This OTP has expired. Ask the customer to get a new OTP in their app.'],
           OTP_ALREADY_USED: [409, 'This OTP has already been used.'],
-          OTP_NOT_AVAILABLE: [409, 'There is no delivery OTP for this order. Call Apna Mart support.'],
+          OTP_NOT_AVAILABLE: [409, 'There is no delivery OTP for this order. Call SamiBaz support.'],
         };
         const [status, message] = errors[result.code];
         return fail(status, result.code, message, { details: { attemptsLeft: result.attemptsLeft ?? null } });

@@ -173,7 +173,7 @@ it('checks every size and sends only what each one may change', () => {
   const sent = sizesPayload(ok).sizes;
   expect(sent[0]).toEqual({ id: 'sp_1', unitLabel: '1 kg', price: 95, mrp: null, lowStockThreshold: 5, isActive: true });
   expect(sent[1]).toEqual({ unitLabel: '5 kg', price: 95, mrp: null, stock: 3, lowStockThreshold: 5, isActive: true });
-  expect(Object.keys(sizesPayload(ok, { isCustom: false }))).toEqual(['description', 'sizes']); // Apna Mart's details are not sent
+  expect(Object.keys(sizesPayload(ok, { isCustom: false }))).toEqual(['description', 'sizes']); // SamiBaz's details are not sent
   expect(sizesPayload(ok, { saved: [{ id: 'sp_1', availableQuantity: 5 }] }).sizes[0].stockChange).toBe(-2);
   expect(sizesPayload(ok, { isBlocked: true }).sizes[0]).not.toHaveProperty('isActive');
 });
@@ -216,7 +216,7 @@ it('keeps the description of a shop product to 30 characters', async () => {
   expect((await find())[0]).toMatchObject({ unitLabel: '1 kg', description: 'Fresh from the farm' });
 });
 
-it('saves an Apna Mart product whose description is long', async () => {
+it('saves a SamiBaz product whose description is long', async () => {
   const { items } = await shop.getProducts({});
   const details = await Promise.all(items.filter((p) => !p.isCustom).map((p) => shop.getProduct(p.id)));
   const catalogue = details.find((p) => p.description.length > 30);
@@ -267,7 +267,7 @@ it('opens an older product sold as "1 bunch" and saves it unchanged', async () =
   expect(await shop.getProduct(old.id)).toMatchObject({ unitLabel: '1 bunch', price: 9 });
 });
 
-it('shows an Apna Mart product in the layout of the Add page, with only the details above "How is it sold?" locked', async () => {
+it('shows a SamiBaz product in the layout of the Add page, with only the details above "How is it sold?" locked', async () => {
   const p = (await shop.getProducts({ q: 'Aloo Bhujia' })).items[0];
   await openForm(p.id);
   await waitFor(() => expect(value('pf-name')).toBe('Aloo Bhujia'), SLOW);
@@ -276,7 +276,7 @@ it('shows an Apna Mart product in the layout of the Add page, with only the deta
   for (const id of ['pf-cat-cat_snacks', 'pf-measure-weight']) expect(screen.getByTestId(id).props.accessibilityState.disabled).toBe(true);
   expect(screen.queryByTestId('pf-photo')).toBeNull();
   expect(screen.queryByText('Product photo')).toBeNull(); // the stock and the note stand beside the photo
-  expect(screen.getByText(/come from the Apna Mart catalogue/)).toBeTruthy();
+  expect(screen.getByText(/come from the SamiBaz catalogue/)).toBeTruthy();
   expect([value('pf-brand'), shownUnit('pf-unit'), measureChosen('weight'), value('pf-current-stock')]).toEqual(['Haldiram', '200 g', true, String(p.availableQuantity)]);
   await pickUnit('pf-unit', '250 g');
   await type('pf-description', 'Fresh pack');
@@ -286,7 +286,7 @@ it('shows an Apna Mart product in the layout of the Add page, with only the deta
   expect(await shop.getProduct(p.id)).toMatchObject({ unitLabel: '250 g', description: 'Fresh pack', availableQuantity: p.availableQuantity + 5, price: p.price });
 });
 
-it('sells an Apna Mart product in several sizes: every size can be edited, the details above stay locked', async () => {
+it('sells a SamiBaz product in several sizes: every size can be edited, the details above stay locked', async () => {
   const p = (await shop.getProducts({ q: 'Aloo Bhujia' })).items[0];
   await openForm(p.id);
   await waitFor(() => expect(value('pf-name')).toBe('Aloo Bhujia'), SLOW);

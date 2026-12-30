@@ -10,7 +10,7 @@ import { approvalStatus, endSessions } from './session.js';
 const COMPLETED = sqlList(COMPLETED_STATUSES);
 const OPEN = sqlList(ACTIVE_STATUSES);
 const ROLES = { '/admin/customers': 'customer', '/admin/partners': 'delivery', '/admin/shopkeepers': 'shopkeeper' };
-export const STORE_SUSPENDED = 'The store is not available on Apna Mart right now.';
+export const STORE_SUSPENDED = 'The store is not available on SamiBaz right now.';
 
 // ---------------------------------------------------------------- orders in admin lists
 export const orderRow = (o) => ({

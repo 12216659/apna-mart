@@ -1,4 +1,4 @@
-// Help screen: support contacts (set by Apna Mart), a message form and earlier requests with replies.
+// Help screen: support contacts (set by SamiBaz), a message form and earlier requests with replies.
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';

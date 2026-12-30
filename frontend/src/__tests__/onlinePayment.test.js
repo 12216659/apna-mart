@@ -162,9 +162,9 @@ describe('payment successful', () => {
 describe('who cancelled an order', () => {
   it.each([
     ['customer', AdminOrderDetailScreen, 'Cancelled by the customer: Late'],
-    ['admin', AdminOrderDetailScreen, 'Cancelled by Apna Mart: Late'],
+    ['admin', AdminOrderDetailScreen, 'Cancelled by SamiBaz: Late'],
     ['customer', OrderDetailsScreen, 'You cancelled this order: Late'],
-    ['admin', OrderDetailsScreen, 'Cancelled by Apna Mart: Late'],
+    ['admin', OrderDetailsScreen, 'Cancelled by SamiBaz: Late'],
   ])('by the %s', async (cancelledBy, Screen, message) => {
     const order = { ...ORDER, cancelledBy, cancelReason: 'Late' };
     admin.getOrder.mockResolvedValue(order);

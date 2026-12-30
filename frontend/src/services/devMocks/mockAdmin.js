@@ -165,7 +165,7 @@ function applySuspension(db, u) {
   if (u.role === 'shopkeeper') {
     ordersOf(db, u)
       .filter((o) => o.status === 'placed')
-      .forEach((o) => cancelByAdmin(db, o, 'The store is not available on Apna Mart right now.'));
+      .forEach((o) => cancelByAdmin(db, o, 'The store is not available on SamiBaz right now.'));
   }
   if (u.role === 'delivery') {
     const waiting = ordersOf(db, u).find((o) => o.status === 'assigned');
@@ -252,7 +252,7 @@ export async function handleAdmin(method, path, { body = {}, query = {}, headers
     app.decidedAt = new Date().toISOString();
     notify(db, applicant.id, m[2] === 'reject' ? 'application_rejected' : 'application_approved', {
       title: m[2] === 'reject' ? 'Application not approved' : 'You’re approved',
-      body: m[2] === 'reject' ? app.reason : 'You can start using Apna Mart now.',
+      body: m[2] === 'reject' ? app.reason : 'You can start using SamiBaz now.',
       params: { reason: app.reason || '' },
       data: {},
     });

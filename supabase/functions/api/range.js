@@ -37,7 +37,7 @@ export async function handleShopRange(c, user, store) {
   const { maxServiceRadiusMetres: max } = await settings(db);
   const e = {};
   if (!SERVICE_RANGE_OPTIONS.includes(metres)) e.serviceRadiusMetres = 'Choose a service range.';
-  else if (metres > max) e.serviceRadiusMetres = `Apna Mart currently allows up to ${formatRange(max)}.`;
+  else if (metres > max) e.serviceRadiusMetres = `SamiBaz currently allows up to ${formatRange(max)}.`;
   else if (metres === store.service_radius_metres) e.serviceRadiusMetres = 'This is already your service range.';
   if (reason.length > 300) e.reason = 'Keep the reason under 300 characters.';
   if (Object.keys(e).length) return invalid(e);
@@ -46,7 +46,7 @@ export async function handleShopRange(c, user, store) {
      on conflict (store_id) where status = 'pending' do nothing returning id`,
     [newId('rng'), store.id, user.id, store.service_radius_metres, metres, reason || null]
   );
-  if (!rows.length) return fail(409, 'RANGE_REQUEST_PENDING', 'You already have a range change waiting for Apna Mart. Cancel it to ask for a different range.');
+  if (!rows.length) return fail(409, 'RANGE_REQUEST_PENDING', 'You already have a range change waiting for SamiBaz. Cancel it to ask for a different range.');
   return ok(await latestRequest(db, store.id), 201);
 }
 

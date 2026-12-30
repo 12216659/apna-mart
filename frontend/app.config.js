@@ -5,7 +5,7 @@ const APP_ENV = process.env.APP_ENV || 'development';
 
 module.exports = () => ({
   expo: {
-    name: APP_ENV === 'production' ? 'Apna Mart' : `Apna Mart (${APP_ENV})`,
+    name: APP_ENV === 'production' ? 'SamiBaz' : `SamiBaz (${APP_ENV})`,
     slug: 'apna-mart',
     scheme: 'apnamart',
     version: '1.0.0',
@@ -33,19 +33,19 @@ module.exports = () => ({
       'expo-status-bar',
       'expo-secure-store',
       'expo-font',
-      ['expo-splash-screen', { backgroundColor: '#159447', image: './assets/splash-icon.png', imageWidth: 160 }],
+      ['expo-splash-screen', { backgroundColor: '#107438', image: './assets/splash-icon.png', imageWidth: 160 }],
       'expo-localization',
       ['expo-notifications', { color: '#159447' }], // F11: Android notification tint (brand green)
       'expo-image',
       [
         'expo-location',
         {
-          locationWhenInUsePermission: 'Apna Mart uses your location to show the stores that deliver to you and to deliver to the right address.',
+          locationWhenInUsePermission: 'SamiBaz uses your location to show the stores that deliver to you and to deliver to the right address.',
         },
       ],
       '@maplibre/maplibre-react-native',
       // Shopkeepers add product photos from the gallery or camera.
-      ['expo-image-picker', { photosPermission: 'Apna Mart lets shopkeepers add product photos from the gallery.', cameraPermission: 'Apna Mart lets shopkeepers take product photos.' }],
+      ['expo-image-picker', { photosPermission: 'SamiBaz lets shopkeepers add product photos from the gallery.', cameraPermission: 'SamiBaz lets shopkeepers take product photos.' }],
     ],
     extra: {
       appEnv: APP_ENV,

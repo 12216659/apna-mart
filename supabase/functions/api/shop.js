@@ -129,7 +129,7 @@ const shopStore = async (db, s) => ({
   phone: s.phone,
   isOpen: s.availability === 'open',
   availability: s.availability,
-  isActive: s.is_active, // false = taken off the marketplace by Apna Mart
+  isActive: s.is_active, // false = taken off the marketplace by SamiBaz
   hours: storeHours(s.hours),
   hoursLabel: hoursLabel(s.hours),
   minOrderAmount: s.min_order_amount,
@@ -145,7 +145,7 @@ async function updateStore(c, s) {
   const e = {};
   if ('name' in body && (text(body.name).length < 2 || text(body.name).length > 60)) e.name = 'Store name must be 2–60 characters.';
   if (body.phone && !PHONE_RE.test(body.phone)) e.phone = 'Enter a valid mobile number.';
-  if ('serviceRadiusMetres' in body) e.serviceRadiusMetres = 'Service range changes need Apna Mart approval. Send a range change request.';
+  if ('serviceRadiusMetres' in body) e.serviceRadiusMetres = 'Service range changes need SamiBaz approval. Send a range change request.';
   if ('availability' in body && !AVAILABILITY.includes(body.availability)) e.availability = 'Choose open, closed or temporarily unavailable.';
   if ('minOrderAmount' in body && !whole(body.minOrderAmount, 0, 5000)) e.minOrderAmount = 'Minimum order must be ₹0–₹5000.';
   if ('hours' in body) {
@@ -199,7 +199,7 @@ const shopProduct = ({ sizes = [], ...l }) => ({
   ...storeProduct(l),
   subcategory: l.subcategory,
   isActive: l.is_active && !l.is_blocked,
-  isBlocked: l.is_blocked, // hidden by Apna Mart: the shop can't turn it back on
+  isBlocked: l.is_blocked, // hidden by SamiBaz: the shop can't turn it back on
   lowStockThreshold: l.low_stock_threshold,
   isLowStock: isLow(l),
   isCustom: l.is_custom,
@@ -266,7 +266,7 @@ export const SAME_SIZE = 'Each size needs a different name.';
 
 const MAX_PRICE = 100000;
 const validPrice = (v) => Number.isFinite(v) && v > 0 && v <= MAX_PRICE;
-const CATALOGUE_ONLY = 'Details of catalogue products are managed by Apna Mart.';
+const CATALOGUE_ONLY = 'Details of catalogue products are managed by SamiBaz.';
 const DETAILS = ['name', 'brand', 'unitLabel', 'categoryId', 'description', 'subcategory', 'imageUrl'];
 const SHARED = DETAILS.filter((k) => k !== 'unitLabel'); // the same for every size
 /** Details of a catalogue product a shop can't change; it may use its own pack size and description. */
@@ -331,7 +331,7 @@ const addListing = async (db, store, productId, s) => {
   await recordStock(db, id, s.stock, 'initial', s.stock);
   return id;
 };
-/** A new size, the shop's own: name, photo, category (and a block by Apna Mart) are the ones of the product it belongs to. */
+/** A new size, the shop's own: name, photo, category (and a block by SamiBaz) are the ones of the product it belongs to. */
 async function addSize(db, store, groupId, s) {
   const productId = newId('pc');
   await db.q(
@@ -384,7 +384,7 @@ async function saveShopDescription(db, l, body) {
   if ('description' in body) await db.q('update app.store_products x set description = nullif($2, p.description) from app.products p where x.id = $1 and p.id = x.product_id', [l.id, text(body.description)]);
   await db.q('update app.store_products x set description = (select o.description from app.store_products o where o.id = $1) from app.listings m where m.id = x.id and m.store_id = $2 and m.family_id = $3 and not m.is_removed', [l.id, l.store_id, l.family_id]);
 }
-const productBlocked = () => fail(409, 'PRODUCT_BLOCKED', 'Apna Mart has hidden this product. Contact support to restore it.');
+const productBlocked = () => fail(409, 'PRODUCT_BLOCKED', 'SamiBaz has hidden this product. Contact support to restore it.');
 
 /** Saves a product with its sizes in one go: sizes with an `id` are changed, the others are added. Nothing is removed here. */
 async function updateSizes(c, store, l) {

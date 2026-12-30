@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 
 import AppText from './AppText';
+import BrandName from './BrandName';
 import { colors, spacing } from '../../theme';
 
 /**
@@ -21,9 +22,7 @@ export default function Logo({ size = 56, inverse = false, showName = true, show
         <View style={[styles.dot, { width: size * 0.18, height: size * 0.18, borderRadius: size * 0.09 }]} />
       </View>
       {showName ? (
-        <AppText variant="display" color={text} style={styles.name}>
-          {t('app.name')}
-        </AppText>
+        <BrandName variant="display" color={text} letterSpacing={1.5} style={styles.name} />
       ) : null}
       {showTagline ? (
         <AppText variant="body" color={inverse ? colors.textOnPrimary : colors.textSecondary} align="center">
@@ -38,6 +37,6 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center' },
   mark: { alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: '14%', right: '14%', backgroundColor: colors.accent },
-  name: { marginTop: spacing.md, letterSpacing: 1.5 },
+  name: { marginTop: spacing.md },
 });
 

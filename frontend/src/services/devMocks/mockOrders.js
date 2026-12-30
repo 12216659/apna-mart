@@ -49,7 +49,7 @@ function buildPreview(db, user, { storeId, fulfilment, addressId, latitude, long
   // The shopping location the customer is browsing from (sent by the app). A store's range can
   // shrink after items were added, so it is re-checked here and again when the order is placed.
   const here = Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
-  if (s.isActive === false) blockers.push({ code: 'STORE_UNAVAILABLE', message: 'This store is not taking orders on Apna Mart right now.' });
+  if (s.isActive === false) blockers.push({ code: 'STORE_UNAVAILABLE', message: 'This store is not taking orders on SamiBaz right now.' });
   if (here && !serves(s, here)) blockers.push({ code: 'STORE_OUT_OF_RANGE', message: OUT_OF_RANGE_MESSAGE, details: { distanceMetres: Math.round(distanceMetres(here, s)), serviceRadiusMetres: s.radiusMetres } });
   if (!s.isOpen) blockers.push({ code: 'STORE_CLOSED', message: closedMessage(s), details: { availability: s.availability } });
   if (items.some((i) => i.issue)) blockers.push({ code: 'ITEM_UNAVAILABLE', message: 'Some items are no longer available in this quantity. Update your cart to continue.' });
@@ -335,7 +335,7 @@ const LOCATION_STALE_MS = 2 * 60 * 1000;
  */
 async function reorder(db, user, order) {
   const s = STORE[order.store.id];
-  if (!s || s.isActive === false) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on Apna Mart right now.');
+  if (!s || s.isActive === false) return fail(409, 'STORE_UNAVAILABLE', 'This store is not taking orders on SamiBaz right now.');
   if (!s.isOpen) return fail(409, 'STORE_CLOSED', closedMessage(s), { details: { availability: s.availability } });
   const carts = cartsOf(db, user.id);
   const cart = carts[s.id] || newCart(carts, user.id, s.id, s[order.fulfilment].available ? order.fulfilment : s.delivery.available ? 'delivery' : 'pickup');
