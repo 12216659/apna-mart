@@ -332,6 +332,7 @@
       "cancelBody": "स्टॉक स्टोर में वापस जाएगा और ग्राहक आपका कारण देखेगा।",
       "cancelled": "ऑर्डर रद्द",
       "cancelledByAdmin": "Apna Mart ने रद्द किया: {{reason}}",
+      "cancelledByCustomer": "ग्राहक ने रद्द किया: {{reason}}",
       "title": "ऑर्डर"
     },
     "report": {

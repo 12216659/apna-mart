@@ -4,6 +4,7 @@ import postgres from 'npm:postgres@3.4.7';
 import { createApp } from './app.js';
 import { msg91 } from './msg91.js';
 import { phonepeFromEnv } from './phonepe.js';
+import { createPool } from './pool.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 // Newer projects provide secret keys as JSON; older ones the service_role key. Server-side only.
@@ -13,7 +14,8 @@ const serviceKey: string = secretKeys.default || Deno.env.get('SUPABASE_SERVICE_
 const publicKey: string = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}').default || Deno.env.get('SUPABASE_ANON_KEY') || '';
 const BUCKET = 'images';
 
-const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 });
+const open = () => postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 6, idle_timeout: 20, connect_timeout: 10 });
+const sql = createPool(open, { limit: 3, seconds: 15, log: (text: string) => console.log(text) });
 // deno-lint-ignore no-explicit-any
 const adapter = (s: any) => ({ q: (text: string, values: unknown[]) => s.unsafe(text, values) });
 

@@ -92,8 +92,17 @@ const CORS = {
 };
 const MAX_BODY = 8 * 1024 * 1024; // above the API's own 7 MB limit, so the API gives the friendly message
 
-/** Node HTTP server around the API. Answers /api/v1/... like the Supabase function. */
-export function makeServer(handle) {
+/**
+ * Node HTTP server around the API. Answers /api/v1/... like the Supabase function.
+ * `check` asks the database something: while that fails, /healthz answers 503 and Render restarts the service.
+ */
+export function makeServer(handle, { check = async () => {}, checkSeconds = 4 } = {}) {
+  const healthy = async () => {
+    let timer;
+    const late = new Promise((resolve) => (timer = setTimeout(resolve, checkSeconds * 1000, false)));
+    const answer = Promise.resolve(check()).then(() => true, () => false);
+    return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+  };
   return createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS).end();
@@ -101,7 +110,8 @@ export function makeServer(handle) {
     }
     const { pathname, searchParams } = new URL(req.url, 'http://localhost');
     if (pathname === '/' || pathname === '/healthz') {
-      res.writeHead(200, { ...CORS, 'Content-Type': 'text/plain' }).end('ok');
+      const ok = pathname === '/' || (await healthy());
+      res.writeHead(ok ? 200 : 503, { ...CORS, 'Content-Type': 'text/plain' }).end(ok ? 'ok' : 'The database does not answer.');
       return;
     }
     let rawBody = '';

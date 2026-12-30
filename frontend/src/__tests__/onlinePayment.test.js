@@ -11,6 +11,7 @@ import { LanguageProvider } from '../context/LanguageContext';
 import { ToastProvider } from '../components/common';
 import linking from '../navigation/linking';
 import PaymentScreen from '../screens/customer/checkout/PaymentScreen';
+import OrderDetailsScreen from '../screens/customer/orders/OrderDetailsScreen';
 import { AdminOrderDetailScreen } from '../screens/admin/AdminDetailScreens';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 
@@ -95,6 +96,21 @@ describe('payment screen', () => {
 
   it('has an address, so the gateway can send the customer back to it', () => {
     expect(linking.config.screens.Payment).toBe('order/:orderId/payment');
+  });
+});
+
+describe('who cancelled an order', () => {
+  it.each([
+    ['customer', AdminOrderDetailScreen, 'Cancelled by the customer: Late'],
+    ['admin', AdminOrderDetailScreen, 'Cancelled by Apna Mart: Late'],
+    ['customer', OrderDetailsScreen, 'You cancelled this order: Late'],
+    ['admin', OrderDetailsScreen, 'Cancelled by Apna Mart: Late'],
+  ])('by the %s', async (cancelledBy, Screen, message) => {
+    const order = { ...ORDER, cancelledBy, cancelReason: 'Late' };
+    admin.getOrder.mockResolvedValue(order);
+    orders.getOrder.mockResolvedValue(order);
+    await show(Screen, { id: 'o1', orderId: 'o1' });
+    expect(await screen.findByText(message)).toBeTruthy();
   });
 });
 

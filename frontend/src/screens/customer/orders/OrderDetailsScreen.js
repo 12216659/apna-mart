@@ -163,7 +163,7 @@ export default function OrderDetailsScreen({ navigation, route }) {
           {o.status === 'cancelled' && o.cancelReason ? (
             <InlineAlert
               tone="info"
-              message={t('track.cancel.youCancelled', {
+              message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'track.cancel.youCancelled', {
                 reason: o.cancelReason,
               })}
               style={styles.gapMd}

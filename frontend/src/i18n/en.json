@@ -332,6 +332,7 @@
       "cancelBody": "Stock goes back to the store and the customer sees your reason.",
       "cancelled": "Order cancelled",
       "cancelledByAdmin": "Cancelled by Apna Mart: {{reason}}",
+      "cancelledByCustomer": "Cancelled by the customer: {{reason}}",
       "title": "Order"
     },
     "report": {

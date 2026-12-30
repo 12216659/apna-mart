@@ -332,6 +332,7 @@
       "cancelBody": "స్టాక్ స్టోర్‌కు తిరిగి వెళ్తుంది, కస్టమర్ మీ కారణాన్ని చూస్తారు.",
       "cancelled": "ఆర్డర్ రద్దయింది",
       "cancelledByAdmin": "Apna Mart రద్దు చేసింది: {{reason}}",
+      "cancelledByCustomer": "కస్టమర్ రద్దు చేశారు: {{reason}}",
       "title": "ఆర్డర్"
     },
     "report": {

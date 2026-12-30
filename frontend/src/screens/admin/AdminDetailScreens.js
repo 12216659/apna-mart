@@ -397,7 +397,7 @@ export function AdminOrderDetailScreen({ navigation, route }) {
       {o.refund ? <InlineAlert tone={REFUND_TONE[o.refund.status]} message={t(`admin.refund.state.${o.refund.status}`, { amount: formatCurrency(o.refund.amount), error: o.refund.error || '—' })} style={styles.gapSm} /> : null}
       {o.rejectReason ? <InlineAlert tone="danger" message={t('shop.order.rejectedWith', { reason: o.rejectReason })} style={styles.gapSm} /> : null}
       {o.cancelReason ? (
-        <InlineAlert tone="info" message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'track.cancel.youCancelled', { reason: o.cancelReason })} style={styles.gapSm} />
+        <InlineAlert tone="info" message={t(o.cancelledBy === 'admin' ? 'admin.order.cancelledByAdmin' : 'admin.order.cancelledByCustomer', { reason: o.cancelReason })} style={styles.gapSm} />
       ) : null}
 
       <View style={styles.columns}>

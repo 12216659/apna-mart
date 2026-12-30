@@ -24,7 +24,7 @@ All money arrives in Apna Mart's PhonePe account. Paying the shops their share i
 
 1. Register at <https://business.phonepe.com/register>. PhonePe checks the business; its team tells you which documents it needs.
 2. In the PhonePe Business dashboard turn **Test Mode on**. Under **Developer Settings → API keys** find the client id, client secret and client version (ask PhonePe if the version isn't shown).
-3. **Developer Settings → Webhook → Create Webhook**, authentication type **SHA**, with a user name and password you choose:
+3. Do this **after** step 4 is saved on Supabase: PhonePe calls the address at once, and it answers 404 while payments are off. **Developer Settings → Webhook → Create Webhook**, authentication type **SHA**, with a user name and password you choose:
    - URL: `https://lsszglgzwmuvapqubzhs.supabase.co/functions/v1/api/v1/payments/phonepe/webhook` (the Supabase copy of the API, because the free Render server sleeps and PhonePe waits only a few seconds)
    - Events: `checkout.order.completed`, `checkout.order.failed`, `pg.refund.completed`, `pg.refund.failed`
 4. Enter these in **both** places, with the same values: Render → apna-mart-api → Environment, and Supabase → Edge Functions → Secrets. Never put them in the code, a chat or an email.
