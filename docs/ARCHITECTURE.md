@@ -163,4 +163,4 @@ Server data (stores, products, orders) lives in hooks (`useStores`, `useOrder`, 
 - **`store_status.is_live`** is the single answer to "may customers see this store?": store active and owner's account active. Suspending a shopkeeper closes the store everywhere at once.
 - **Writes run in one transaction**; admin actions are kept in `admin_audit_log`, account changes in `account_status_history`.
 - **Payments** (`payments.js`, `phonepe.js`) don't run in one transaction like the rest: they wait for PhonePe, so each step is a short transaction of its own. See `docs/PAYMENTS.md`.
-- **Needs keys:** SMS (MSG91) and payments (PhonePe). Until they are set, login codes can't reach a phone and online payment (so store pickup) is unavailable on a live project.
+- **Needs keys:** login codes (WhatsApp, or SMS through MSG91) and payments (PhonePe). Until they are set, login codes can't reach a phone and online payment (so store pickup) is unavailable on a live project.

@@ -28,7 +28,7 @@ export default function PhoneOtpPanel({ otp, onComplete, onResend }) {
       <OtpInput value={otp.code} onChange={change} autoFocus error={otp.error || undefined} accessibilityLabel={t('otp.codeLabel')} testID="phone-otp-input" />
       <View style={styles.row}>
         <AppText variant="caption" color={colors.textSecondary}>
-          {t('otp.sentTo', { phone: otp.sent.phoneMasked })}
+          {t(otp.sent.channel === 'whatsapp' ? 'otp.sentToWhatsapp' : 'otp.sentTo', { phone: otp.sent.phoneMasked })}
         </AppText>
         {otp.wait > 0 ? (
           <AppText variant="caption" color={colors.textSecondary}>

@@ -9,6 +9,9 @@
 //   SUPABASE_ANON_KEY          publishable key: handed to the app to listen for live updates
 //   OTP_SEAL_KEY               must be the same value the Supabase function uses (delivery/pickup codes)
 //   EXPO_PUSH_ENABLED          "true" only with a build that has push credentials
+//   CHECK_LOGIN_CODES          "true": only the code that was sent passes; otherwise any 6 digits do (admins excepted)
+//   WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN (secret), WHATSAPP_TEMPLATE_NAME, WHATSAPP_TEMPLATE_LANGUAGE (default en_US)
+//                              login codes on WhatsApp (docs/WHATSAPP_CODES.md); used instead of MSG91 once set
 //   MSG91_AUTHKEY              secret: MSG91 key that texts the login codes
 //   MSG91_TEMPLATE_ID          MSG91 OTP template; no codes are texted until both are set
 //   PHONEPE_ENV                "sandbox" (default, no real money) or "production"
@@ -21,6 +24,7 @@ import { createServer } from 'node:http';
 import { createApp } from '../functions/api/app.js';
 import { msg91 } from '../functions/api/msg91.js';
 import { phonepeFromEnv } from '../functions/api/phonepe.js';
+import { whatsappFromEnv } from '../functions/api/whatsapp.js';
 
 export const env = (name, fallback = '') => process.env[name] || fallback;
 const BUCKET = 'images';
@@ -74,12 +78,12 @@ export function makeHandler(sql, { log = (text) => console.log(text) } = {}) {
         if (!res?.ok) log(`Could not delete ${path} from storage.`);
       },
     },
-    config: { otpKey: env('OTP_SEAL_KEY', serviceKey) },
+    config: { otpKey: env('OTP_SEAL_KEY', serviceKey), checkCodes: env('CHECK_LOGIN_CODES') === 'true' },
     live: publicKey ? { url, key: publicKey, publish } : null,
     push: env('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
     payments: phonepeFromEnv(env, log),
     later: (work) => later(work()),
-    sms: msg91(env('MSG91_AUTHKEY'), env('MSG91_TEMPLATE_ID')),
+    sms: whatsappFromEnv(env) || msg91(env('MSG91_AUTHKEY'), env('MSG91_TEMPLATE_ID')),
     log,
   });
 }

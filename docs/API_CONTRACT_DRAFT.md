@@ -31,7 +31,7 @@ Until then the app talks to a **dev-only mock** (`frontend/src/services/devMocks
 
 ## OTP object (returned whenever a code is sent)
 ```json
-{ "verificationId": "ver_abc", "sent": true, "phoneMasked": "+91 98•••••210", "expiresIn": 300, "resendAfter": 30, "attemptsLeft": 5 }
+{ "verificationId": "ver_abc", "sent": true, "phoneMasked": "+91 98•••••210", "expiresIn": 300, "resendAfter": 30, "attemptsLeft": 5, "channel": "whatsapp" }
 ```
 
 ## Auth endpoints

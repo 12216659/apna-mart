@@ -726,6 +726,7 @@
   "otp": {
     "title": "మీ నంబర్‌ను ధృవీకరించండి",
     "subtitle": "{{phone}}కి పంపిన 6 అంకెల కోడ్ ఇవ్వండి.",
+    "subtitleWhatsapp": "{{phone}}కి WhatsApp ద్వారా పంపిన 6 అంకెల కోడ్ ఇవ్వండి.",
     "codeLabel": "6 అంకెల ధృవీకరణ కోడ్",
     "verify": "ధృవీకరించు",
     "resendIn": "{{time}}లో కోడ్ మళ్ళీ పంపవచ్చు",
@@ -745,6 +746,7 @@
     "enterCode": "OTP ఎంటర్ చేయండి",
     "enterAll": "కోడ్‌లోని మొత్తం 6 అంకెలు ఎంటర్ చేయండి.",
     "sentTo": "{{phone}}కు పంపబడింది",
+    "sentToWhatsapp": "{{phone}}కు WhatsApp ద్వారా పంపబడింది",
     "notReceivedIn": "రాలేదా? {{time}}లో మళ్లీ పంపండి"
   },
   "forgot": {

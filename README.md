@@ -91,7 +91,7 @@ Log in with the **username or the phone number**.
 
 Customers log in with **mobile number + OTP**; tap **Use username and password** for the password form. Sign-up and login OTPs, plus every delivery or pickup code, are printed in the **Metro console** as `[DEV MOCK] …`. The local server prints them in its own terminal. A live backend never logs codes.
 
-**For now phone codes are not checked:** any 6 digits work for sign-up, login, password reset and account changes, on the live site too once deployed, and no SMS is sent. Admin numbers still need the real code. Delivery and pickup codes are still checked. Before launch, pass `checkCodes: true` in the config of `supabase/functions/api/index.ts` and `supabase/render/api.mjs`, and set `checkCodes` to true in `frontend/src/services/devMocks/mockAuth.js`.
+**For now phone codes are not checked:** any 6 digits work for sign-up, login, password reset and account changes, on the live site too once deployed, and no SMS is sent. Admin numbers still need the real code. Delivery and pickup codes are still checked. Before launch, follow `docs/WHATSAPP_CODES.md` (codes on WhatsApp, then `CHECK_LOGIN_CODES=true`), and set `checkCodes` to true in `frontend/src/services/devMocks/mockAuth.js`.
 
 ## Order flows to try
 
@@ -139,7 +139,7 @@ supabase/
 ## Before launch
 
 - Deploy the backend, create your admin, and build the app with `ENABLE_DEV_MOCKS=false`.
-- Connect an SMS gateway for OTPs, and your PhonePe account for UPI / card (steps in `docs/PAYMENTS.md`; online payment stays off until then).
+- Connect WhatsApp for OTPs (steps in `docs/WHATSAPP_CODES.md`), and your PhonePe account for UPI / card (steps in `docs/PAYMENTS.md`; online payment stays off until then).
 - Replace the free development map and geocoding services (OpenFreeMap, Photon) with production providers, and add a routing provider (travel times are distance-based estimates today).
 - Add the EAS project ID; make a development build for push notifications and the native map.
 - Have native speakers review the Hindi and Telugu strings; finalise the legal text and support contacts.

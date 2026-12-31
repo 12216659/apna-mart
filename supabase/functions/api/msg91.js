@@ -6,7 +6,7 @@ const TIMEOUT_MS = 8000;
 /** → async (phone, code, minutes), or null while the key or the template is missing. */
 export function msg91(authkey, templateId, { request = fetch } = {}) {
   if (!authkey || !templateId) return null;
-  return async function sendCode(phone, code, minutes) {
+  async function sendCode(phone, code, minutes) {
     const query = new URLSearchParams({ template_id: templateId, mobile: phone.replace(/\D/g, ''), otp: code, otp_expiry: String(minutes), realTimeResponse: '1' });
     const res = await request(`${SEND_URL}?${query}`, {
       method: 'POST',
@@ -17,5 +17,7 @@ export function msg91(authkey, templateId, { request = fetch } = {}) {
     // Refusals can come back as HTTP 200 with another `type`.
     const answer = await res.json().catch(() => null);
     if (!res.ok || answer?.type !== 'success') throw new Error(`MSG91 ${res.status}: ${String(answer?.message || 'no details').slice(0, 200)}`);
-  };
+  }
+  sendCode.channel = 'sms';
+  return sendCode;
 }

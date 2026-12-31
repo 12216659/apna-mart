@@ -5,6 +5,7 @@ import { createApp } from './app.js';
 import { msg91 } from './msg91.js';
 import { phonepeFromEnv } from './phonepe.js';
 import { DRIVER, createPool } from './pool.js';
+import { whatsappFromEnv } from './whatsapp.js';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 // Newer projects provide secret keys as JSON; older ones the service_role key. Server-side only.
@@ -64,11 +65,12 @@ const handle = createApp({
       if (!res?.ok) console.log(`Could not delete ${path} from storage.`);
     },
   },
-  config: { otpKey: Deno.env.get('OTP_SEAL_KEY') || serviceKey },
+  config: { otpKey: Deno.env.get('OTP_SEAL_KEY') || serviceKey, checkCodes: Deno.env.get('CHECK_LOGIN_CODES') === 'true' },
   live: publicKey ? { url, key: publicKey, publish } : null,
   // Off until `supabase secrets set EXPO_PUSH_ENABLED=true`: needs a build with push credentials.
   push: Deno.env.get('EXPO_PUSH_ENABLED') === 'true' ? sendPush : null,
-  sms: msg91(Deno.env.get('MSG91_AUTHKEY'), Deno.env.get('MSG91_TEMPLATE_ID')), // off until both are set
+  // WhatsApp when it is set up, else SMS; off until all settings of one of them are there
+  sms: whatsappFromEnv((name: string) => Deno.env.get(name)) || msg91(Deno.env.get('MSG91_AUTHKEY'), Deno.env.get('MSG91_TEMPLATE_ID')),
   payments: phonepeFromEnv((name: string) => Deno.env.get(name), (text: string) => console.log(text)), // off until all its secrets are set
   later: (work: () => Promise<void>) => afterResponse(work()),
   log: (text: string) => console.log(text),

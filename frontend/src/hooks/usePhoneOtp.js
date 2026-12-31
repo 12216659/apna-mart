@@ -19,7 +19,7 @@ export const isCodeWaiting = (purpose) => Boolean(getSentCode(purpose));
 export default function usePhoneOtp(purpose, request, { remember = false } = {}) {
   const { t } = useTranslation();
   const { requestPhoneOtp } = useAuth();
-  const [sent, setSent] = useState(() => (remember ? getSentCode(purpose) : null)); // { verificationId, phoneMasked, phone, resendAt }
+  const [sent, setSent] = useState(() => (remember ? getSentCode(purpose) : null)); // { verificationId, phoneMasked, channel, phone, resendAt }
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false); // expired or out of attempts → a new code is needed
@@ -49,7 +49,7 @@ export default function usePhoneOtp(purpose, request, { remember = false } = {})
     try {
       const otp = await (request ? request(phone) : requestPhoneOtp(phone, purpose));
       const wait = otp.resendAfter ?? 30;
-      const next = { verificationId: otp.verificationId, phoneMasked: otp.phoneMasked, phone, resendAt: Date.now() + wait * 1000 };
+      const next = { verificationId: otp.verificationId, phoneMasked: otp.phoneMasked, channel: otp.channel ?? null, phone, resendAt: Date.now() + wait * 1000 };
       setSent(next);
       if (remember) rememberSentCode(purpose, next);
       setCode('');

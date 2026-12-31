@@ -726,6 +726,7 @@
   "otp": {
     "title": "अपना नंबर सत्यापित करें",
     "subtitle": "{{phone}} पर भेजा गया 6 अंकों का कोड डालें।",
+    "subtitleWhatsapp": "{{phone}} पर WhatsApp से भेजा गया 6 अंकों का कोड डालें।",
     "codeLabel": "6 अंकों का सत्यापन कोड",
     "verify": "सत्यापित करें",
     "resendIn": "{{time}} में कोड दोबारा भेजें",
@@ -745,6 +746,7 @@
     "enterCode": "OTP डालें",
     "enterAll": "कोड के सभी 6 अंक डालें।",
     "sentTo": "{{phone}} पर भेजा गया",
+    "sentToWhatsapp": "{{phone}} पर WhatsApp से भेजा गया",
     "notReceivedIn": "नहीं मिला? {{time}} में दोबारा भेजें"
   },
   "forgot": {

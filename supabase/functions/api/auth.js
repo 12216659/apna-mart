@@ -23,20 +23,20 @@ export async function sendSms(c, phone, message) {
   if ((await settings(c.db)).logSms) c.log(`[DEV SMS] to ${maskPhone(phone)}: ${message}`);
 }
 
-/** Texts the code to the phone when a gateway is set up. If that fails, the whole request is undone, so the user can simply try again. */
+/** Sends the code to the phone (WhatsApp or SMS) when a sender is set up. If that fails, the whole request is undone, so the user can simply try again. */
 async function sendCode(c, phone, code) {
   if (!c.sms) return;
   try {
     await c.sms(phone, code, OTP_TTL_S / 60);
   } catch (error) {
-    c.log(`SMS code to ${maskPhone(phone)} failed: ${error?.message || error}`);
+    c.log(`Code to ${maskPhone(phone)} failed: ${error?.message || error}`);
     throw new Abort(fail(502, 'SMS_FAILED', 'We could not send the code. Please try again in a moment.'));
   }
 }
 
 /**
- * Phone codes are not checked for now: any 6 digits pass and nothing is texted (the owner's choice until SMS is set up).
- * To check them again, pass `checkCodes: true` in the config of functions/api/index.ts and render/api.mjs.
+ * Phone codes are not checked for now: any 6 digits pass and nothing is sent (the owner's choice until WhatsApp is set up).
+ * To check them, set CHECK_LOGIN_CODES=true on Render and in the Supabase function's secrets (docs/WHATSAPP_CODES.md).
  * Admin accounts always need the real code; without that, knowing the admin's number would open the Admin Panel.
  */
 const mustCheck = async (c, phone) => c.config.checkCodes === true || Boolean(await c.db.one("select 1 as x from app.users where phone = $1 and role = 'admin'", [phone]));
@@ -63,7 +63,9 @@ export async function startVerification(c, { userId = null, applicationId = null
   ]);
   await sendSms(c, phone, `${purpose} code: ${code}`);
   if (await mustCheck(c, phone)) await sendCode(c, phone, code);
-  return { verificationId: id, sent: true, phoneMasked: maskPhone(phone), expiresIn: OTP_TTL_S, resendAfter: RESEND_AFTER_S, attemptsLeft: MAX_ATTEMPTS };
+  // Only while everyone's code is checked: otherwise it would show which numbers are admins.
+  const channel = (c.config.checkCodes === true && c.sms?.channel) || null;
+  return { verificationId: id, sent: true, phoneMasked: maskPhone(phone), expiresIn: OTP_TTL_S, resendAfter: RESEND_AFTER_S, attemptsLeft: MAX_ATTEMPTS, channel };
 }
 
 /**

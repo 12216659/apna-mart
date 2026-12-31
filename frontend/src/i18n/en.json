@@ -726,6 +726,7 @@
   "otp": {
     "title": "Verify your number",
     "subtitle": "Enter the 6-digit code sent to {{phone}}.",
+    "subtitleWhatsapp": "Enter the 6-digit code we sent on WhatsApp to {{phone}}.",
     "codeLabel": "6-digit verification code",
     "verify": "Verify",
     "resendIn": "Resend code in {{time}}",
@@ -745,6 +746,7 @@
     "enterCode": "Enter OTP",
     "enterAll": "Enter all 6 digits of the code.",
     "sentTo": "Sent to {{phone}}",
+    "sentToWhatsapp": "Sent on WhatsApp to {{phone}}",
     "notReceivedIn": "Didn't get it? Resend in {{time}}"
   },
   "forgot": {

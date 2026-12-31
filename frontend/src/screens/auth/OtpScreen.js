@@ -107,7 +107,7 @@ export default function OtpScreen({ navigation }) {
   const blocked = locked || expired;
 
   return (
-    <AuthLayout title={t('otp.title')} subtitle={pv.sent ? t('otp.subtitle', { phone: pv.phoneMasked }) : undefined}>
+    <AuthLayout title={t('otp.title')} subtitle={pv.sent ? t(pv.channel === 'whatsapp' ? 'otp.subtitleWhatsapp' : 'otp.subtitle', { phone: pv.phoneMasked }) : undefined}>
       {!pv.sent ? <InlineAlert message={t('errors.generic')} /> : null}
       <InlineAlert message={error || (expired && !locked ? t('otp.expired') : '')} />
 
